@@ -15,7 +15,7 @@ add('disc',0,.025,0,3.2,.026,3.2,'#38463e');add('disc',0,.048,0,2.85,.025,2.85,'
 // Marker plinths; visual only (walk through them).
 for(const m of world.markers){add('disc',m.x,.04,m.z,1.48,.08,1.48,'#303b35');add('disc',m.x,.086,m.z,1.22,.025,1.22,'#777d68');add('disc',m.x,.102,m.z,1.06,.025,1.06,'#3e5147');}
 function valid(x,z,r=.33){if(Math.abs(x)>world.bounds.x-r||Math.abs(z)>world.bounds.z-r)return false;for(const c of world.colliders){let dx=Math.max(Math.abs(x-c.x)-c.hx,0),dz=Math.max(Math.abs(z-c.z)-c.hz,0);if(dx*dx+dz*dz<r*r)return false;}return true;}
-function drawWorld(r,t,visited){for(const o of world.objects)r.draw(o);world.markers.forEach((m,i)=>{let done=visited.has(i),color=done?'#7cb68f':'#d1b279';r.draw(obj('sphere',m.x,.38+Math.sin(t*2+i)*.12,m.z,.20,.23,.20,color,t,0,0,1));r.draw(obj('disc',m.x,.12,m.z,.67,.018,.67,done?'#658c70':'#9a8457',0,0,0,.25));})}
+function drawWorld(r,t,visited,showMarkers=true){for(const o of world.objects)r.draw(o);if(!showMarkers)return;world.markers.forEach((m,i)=>{let done=visited.has(i),color=done?'#7cb68f':'#d1b279';r.draw(obj('sphere',m.x,.38+Math.sin(t*2+i)*.12,m.z,.20,.23,.20,color,t,0,0,1));r.draw(obj('disc',m.x,.12,m.z,.67,.018,.67,done?'#658c70':'#9a8457',0,0,0,.25));})}
 
 
 export { obj, world, valid, drawWorld };

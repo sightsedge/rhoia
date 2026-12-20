@@ -2,7 +2,7 @@ import { M } from './geometry.js';
 import { obj, valid } from './world.js';
 const player={x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0};
 function updatePlayer(dt,input){const a=input.x,b=input.y,mag=Math.min(1,Math.hypot(a,b)),q=Math.SQRT1_2;const dx=(a+b)*q,dz=(-a+b)*q;let speed=4.6;let alpha=1-Math.exp(-dt*(mag>.01?16:22));player.vx+=(dx*speed-player.vx)*alpha;player.vz+=(dz*speed-player.vz)*alpha;let ox=player.x,oz=player.z;let nx=ox+player.vx*dt,nz=oz+player.vz*dt;if(valid(nx,oz))player.x=nx;else player.vx=0;if(valid(player.x,nz))player.z=nz;else player.vz=0;let moved=Math.hypot(player.x-ox,player.z-oz);player.distance+=moved;if(mag>.06){let goal=Math.atan2(dx,dz),diff=Math.atan2(Math.sin(goal-player.yaw),Math.cos(goal-player.yaw));player.yaw+=diff*(1-Math.exp(-dt*18))}player.phase+=moved*8;return moved;}
-function drawAlmar(r,t){let pace=Math.min(1,Math.hypot(player.vx,player.vz)/4.6),s=Math.sin(player.phase)*pace,bob=Math.abs(Math.sin(player.phase))*pace*.055;let root=M.trs(player.x,bob,player.z,1,1,1,player.yaw);const d=(...args)=>r.draw(obj(...args),root);r.draw(obj('disc',player.x,.025,player.z,.91,.018,.67,'#242e28',player.yaw));
+function drawAlmar(r,t,pose=null){let pace=Math.min(1,Math.hypot(player.vx,player.vz)/4.6),s=Math.sin(player.phase)*pace,bob=Math.abs(Math.sin(player.phase))*pace*.055;let root=M.trs(player.x,bob,player.z,1,1,1,player.yaw);const d=(...args)=>r.draw(obj(...args),root);r.draw(obj('disc',player.x,.025,player.z,.91,.018,.67,'#242e28',player.yaw));
 // Boots and articulated legs.
 for(const side of [-1,1]){let k=s*side*.19;d('cube',side*.145,.28,-k,.17,.48,.19,'#444948',0,k*2);d('cube',side*.145,.105,k*.85+.075,.205,.19,.32,'#303735');}
 d('taper',0,.77,0,.59,.73,.4,'#545c51',0,Math.PI);d('cube',0,.59,0,.60,.105,.42,'#827152');d('cube',0,.59,.23,.14,.13,.06,'#c2a26a');
@@ -10,7 +10,7 @@ d('taper',0,.77,0,.59,.73,.4,'#545c51',0,Math.PI);d('cube',0,.59,0,.60,.105,.42,
 d('taper',0,.64,-.18,.71,.88,.29,'#7b453e',0,.16+pace*.12);d('cube',0,1.035,-.025,.68,.22,.42,'#858579');d('cyl',0,1.15,0,.23,.16,.23,'#444b43');d('sphere',0,1.34,.02,.39,.43,.38,'#ba9471');d('sphere',0,1.445,-.045,.43,.27,.42,'#3e3b32');d('cube',0,1.32,-.16,.37,.25,.09,'#3e3b32');
 for(const side of [-1,1]){let k=s*side;d('sphere',side*.35,1.01,0,.29,.27,.30,'#9b9987');d('cube',side*.37,.78,k*.08,.18,.37,.19,'#4f574f',0,k*.4);d('cube',side*.37,.58,k*.14,.19,.15,.19,'#b99476');}
 // Longsword, worn at right hand, angled back while running.
-let hand=M.mul(root,M.trs(.40,.62,.10,1,1,1,0,-.34,-.50));const sw=(...args)=>r.draw(obj(...args),hand);sw('cube',0,.10,0,.075,.29,.075,'#504538');sw('cube',0,.25,0,.31,.075,.09,'#c0a16b');sw('cube',0,.75,0,.11,.91,.047,'#c4cbca');sw('cube',.012,.76,.027,.027,.87,.012,'#eef0d9');sw('cone',0,1.27,0,.105,.15,.06,'#d0d4c9');
+const swing=pose?Math.sin((pose.progress-.5)*Math.PI)*(pose.combo===2?-1:1)*1.4:0;let hand=M.mul(root,M.trs(.40,.62,.10,1,1,1,swing,pose?1.18:-.34,pose?0:-.50));const sw=(...args)=>r.draw(obj(...args),hand);sw('cube',0,.10,0,.075,.29,.075,'#504538');sw('cube',0,.25,0,.31,.075,.09,'#c0a16b');sw('cube',0,.75,0,.11,.91,.047,'#c4cbca');sw('cube',.012,.76,.027,.027,.87,.012,'#eef0d9');sw('cone',0,1.27,0,.105,.15,.06,'#d0d4c9');
 }
 
 
