@@ -1,5 +1,6 @@
 // Babylon.js adapter: preserves the original Y-up, right-handed geometry and draw interface.
 import { M, cube, cylinder, sphere } from './geometry.js';
+import { cameraFrame } from './control-math.js';
 
 export const BABYLON_VERSION = '8.47.2';
 const CDN = 'https://cdnjs.cloudflare.com/ajax/libs/babylonjs/' + BABYLON_VERSION + '/babylon.js';
@@ -27,8 +28,8 @@ export class BabylonRenderer {
       scene.clearColor=new B.Color4(.064,.091,.089,1);
       scene.skipPointerMovePicking=true;
       scene.autoClear=true;
-      const camera=this.camera=new B.FreeCamera('isometric',new B.Vector3(13,17,13),scene);
-      camera.mode=B.Camera.ORTHOGRAPHIC_CAMERA;camera.minZ=.1;camera.maxZ=100;
+      const camera=this.camera=new B.FreeCamera('elevated-perspective',new B.Vector3(13,17,13),scene);
+      camera.mode=B.Camera.PERSPECTIVE_CAMERA;camera.fovMode=B.Camera.FOVMODE_VERTICAL_FIXED;camera.minZ=.1;camera.maxZ=100;
       camera.setTarget(new B.Vector3(0,.6,0));scene.activeCamera=camera;
       const ambient=new B.HemisphericLight('sky',new B.Vector3(0,1,0),scene);
       ambient.intensity=.58;ambient.groundColor=new B.Color3(.38,.39,.36);
@@ -48,10 +49,10 @@ export class BabylonRenderer {
   begin(cam){
     const w=Math.max(1,this.canvas.clientWidth),h=Math.max(1,this.canvas.clientHeight);
     if(w!==this.width||h!==this.height){this.width=w;this.height=h;this.engine.resize();}
-    const ar=w/h,hh=Math.max(5.8,7.7/Math.max(ar,.6));
-    this.camera.orthoLeft=-hh*ar;this.camera.orthoRight=hh*ar;this.camera.orthoTop=hh;this.camera.orthoBottom=-hh;
-    this.camera.position.set(cam.x+13,17,cam.z+13);
-    this.camera.setTarget(new this.B.Vector3(cam.x,.6,cam.z));
+    const frame=cameraFrame(cam,w/h);
+    this.camera.fov=frame.fov;
+    this.camera.position.set(...frame.eye);
+    this.camera.setTarget(new this.B.Vector3(...frame.target));
     this.cursor=0;
   }
   material(color,glow){

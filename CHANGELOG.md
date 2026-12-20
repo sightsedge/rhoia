@@ -1,5 +1,12 @@
 # RHOIA changelog
 
+## 0.0.1c — Mobile controls & camera
+- Switched Babylon and legacy WebGL to a 58° elevated perspective camera (34° vertical field of view), with the same heading and target framing. Software Canvas fallback uses a matching elevated orthographic approximation.
+- Larger floating joystick anchors to each new touch in the lower-left 55% of the screen, retains its last anchor after release, and resets on resize/reset. Right side remains clear for future combat controls.
+- Removed WASD label from mobile HUD; keyboard support remains for developer testing.
+- Preserved player speed, acceleration, collision, beacon logic and engine version.
+- Added control and camera math regression checks. On-device visual and touch testing remains required.
+
 ## 0.0.1b — Babylon migration (development)
 - Added Babylon.js 8.47.2 as the primary renderer, loaded from a version-pinned CDN.
 - Preserved original movement, collision, camera framing, input, arena geometry, beacons and HUD logic.
