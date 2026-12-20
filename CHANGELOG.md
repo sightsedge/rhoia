@@ -1,5 +1,13 @@
 # RHOIA changelog
 
+## 0.0.4 — Presentation & Readability
+- Removed title/build/debug from gameplay; pause menu contains title, version, renderer, FPS, resume, restart, fullscreen, voice toggle and controls. Minimal encounter counter and temporary victory status.
+- Larger uniformly spaced skill buttons with a larger primary attack. Diamond retained as Refocus and moved to clear top-left space.
+- Right-side empty-space drag pans the camera with bounded offsets and smooth return; movement and skill pointer controls retain priority. Subtle engagement/discharge zoom and restrained discharge shake share the same frame with the overlay.
+- Dialogue and damage text use live actor references and the same camera projection; stacked text above character heads follows movement and knockback, including after camera panning. Added occasional provisional enemy subtitle barks; synthesized speech remains Almar-only.
+- Added preliminary sword anticipation/follow-through, Refocus posture, dodge lean, and enemy stride/weapon/recoil visuals. No changes to damage, Strain thresholds, AI engagement rules, action timings or skill definitions.
+- Direct math and static integration checks; full browser and touchscreen validation remains required. Art and audio remain placeholders.
+
 ## 0.0.3 — Power & Presence
 - Four equal internal Strain bands; diamond shows level and next-threshold progress, doubles as Refocus, displays channel and Collapse cracks.
 - Passive recovery cannot descend levels. Refocus drops exactly one level to 0%; Collapse returns to IV 0%, without healing HP. No Refocus cooldown; 1s/50% movement or 2s/35% in Collapse, interruptible.

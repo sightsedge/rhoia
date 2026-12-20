@@ -7,7 +7,7 @@ import { preferredDistance,selectAttackers } from './enemy-tactics.js';
 export const combat={v:newVitals(),cooldowns:{},action:null,enemies:[],effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,combo:0,comboTimer:0,hitstop:0,message:'',messageTime:0,grace:2};
 const spawns=[[-6,-4],[6,4],[-5,5]];
 function spawnEncounter(){
- combat.enemies=spawns.map(([x,z],i)=>({x,z,id:i,yaw:0,hp:95,maxHP:95,mode:'guard',timer:0,flash:0,stagger:0,attackCD:1.6+i*.65,wait:0,side:i%2?1:-1,orbitTime:0}));
+ combat.enemies=spawns.map(([x,z],i)=>({x,z,id:i,yaw:0,hp:95,maxHP:95,mode:'guard',timer:0,flash:0,stagger:0,attackCD:1.6+i*.65,wait:0,side:i%2?1:-1,orbitTime:0,walkPhase:0,walkBlend:0,speech:null,barkDelay:0,barks:0}));
  combat.grace=1.8;
 }
 export function resetCombat(){
@@ -22,8 +22,8 @@ function effect(id,x,z,dir){combat.effects.push({id,x,z,dir,life:.27,max:.27});}
 function damageEnemy(e,damage,stagger,color){
  if(e.hp<=0)return;
  e.hp=Math.max(0,e.hp-damage);e.flash=.18;e.stagger=Math.max(e.stagger,stagger);e.mode='guard';e.timer=0;e.wait=0;e.attackCD=Math.max(e.attackCD,.65);
- combat.texts.push({x:e.x,z:e.z,value:String(damage),life:.65,color});
- if(e.hp===0){combat.kills++;combat.texts.push({x:e.x,z:e.z,value:'DEFEATED',life:.75,color:'#e1d0a7'});}
+ combat.texts.push({target:e,value:String(damage),life:.65,color});
+ if(e.hp===0){combat.kills++;combat.texts.push({target:e,value:'DEFEATED',life:.75,color:'#e1d0a7'});}
 }
 function discharge(levels){
  if(!levels.length)return;
@@ -41,7 +41,7 @@ function discharge(levels){
   message('STRAIN '+s.roman+' · DISCHARGE');
  }
  const highest=levels[levels.length-1],s=LEVELS[highest-1];
- if(combat.voiceDelay<=0||highest===5){combat.speech={id:++combat.speechSeq,text:s.lines[(combat.speechSeq-1)%s.lines.length],level:highest,life:2.3};combat.voiceDelay=2.5;}
+ if(combat.voiceDelay<=0||highest===5){combat.speech={target:player,id:++combat.speechSeq,text:s.lines[(combat.speechSeq-1)%s.lines.length],level:highest,life:2.3};combat.voiceDelay=2.5;}
  try{navigator.vibrate?.(highest>=4?[35,35,50]:25);}catch{}
 }
 function impact(a){
@@ -83,7 +83,7 @@ function hitPlayer(n,e){
  if(combat.action?.id==='focus'){combat.action=null;combat.refocusInterrupt=.45;message('REFOCUS INTERRUPTED');}
  discharge(levels);
  if(!was&&v.collapsed)message('ARNAGA COLLAPSE');
- combat.texts.push({x:player.x,z:player.z,value:was?'-'+n+' HP':'+'+n+' STRAIN',life:.75,color:'#f19c8b'});
+ combat.texts.push({target:player,value:was?'-'+n+' HP':'+'+n+' STRAIN',life:.75,color:'#f19c8b'});
  if(v.dead){combat.action=null;message('ALMAR HAS FALLEN');}
 }
 function enemyMove(e,dx,dz,dt,speed=1.7){
@@ -92,14 +92,14 @@ function enemyMove(e,dx,dz,dt,speed=1.7){
  for(const [x,z] of candidates){
   const nx=e.x+x*step,nz=e.z+z*step;
   if(!valid(nx,nz,.31)||Math.hypot(player.x-nx,player.z-nz)<.80||combat.enemies.some(o=>o!==e&&o.hp>0&&Math.hypot(o.x-nx,o.z-nz)<.9))continue;
-  e.x=nx;e.z=nz;return true;
+  e.x=nx;e.z=nz;e.walkPhase+=step*8;e.walkBlend=1;return true;
  }
  return false;
 }
 function updateEnemies(dt){
  const level=strainLevel(combat.v),desired=preferredDistance(level),selected=selectAttackers(combat.enemies,player,level,clear);
  for(const e of combat.enemies){
-  if(e.hp<=0)continue;e.flash=Math.max(0,e.flash-dt);e.attackCD=Math.max(0,e.attackCD-dt);
+  if(e.hp<=0)continue;e.walkBlend=Math.max(0,e.walkBlend-dt*7);e.flash=Math.max(0,e.flash-dt);e.attackCD=Math.max(0,e.attackCD-dt);
   if(e.stagger>0){e.stagger=Math.max(0,e.stagger-dt);continue;}
   const dx=player.x-e.x,dz=player.z-e.z,d=Math.hypot(dx,dz),ux=dx/Math.max(.001,d),uz=dz/Math.max(.001,d);
   e.yaw=Math.atan2(dx,dz);
@@ -122,22 +122,26 @@ function updateEnemies(dt){
    continue;
   }
   e.mode='guard';e.wait+=dt;
-  if(selected.has(e.id)){e.mode='commit';e.timer=level===4?2.4:2.0;e.wait=0;continue;}
+  if(selected.has(e.id)){e.mode='commit';e.timer=level===4?2.4:2.0;e.wait=0;if(e.barkDelay<=0&&(e.barks===0||level===5)){const lines=level===5?['Now!','He is exposed!']:['Die, you dog!','On your guard!','Face me!'];e.speech={target:e,id:++combat.speechSeq,text:lines[(e.id+e.barks)%lines.length],level:1,life:1.8};e.barks++;e.barkDelay=9;}continue;}
   if(d>desired+.35)enemyMove(e,dx,dz,dt,1.65);
   else if(d<desired-.35)enemyMove(e,-ux,-uz,dt,level>=3&&level<5?2.1:1.55);
   else {e.orbitTime+=dt;if(!enemyMove(e,-uz*e.side,ux*e.side,dt,.85)){e.side*=-1;e.orbitTime=0;}if(e.orbitTime>3.1+e.id*.4){e.side*=-1;e.orbitTime=0;}}
  }
 }
+function tickPresentation(dt){
+ if(combat.speech)combat.speech.life=Math.max(0,combat.speech.life-dt);
+ for(const e of combat.enemies){e.barkDelay=Math.max(0,e.barkDelay-dt);if(e.speech)e.speech.life=Math.max(0,e.speech.life-dt);}
+ for(const f of combat.discharges)f.life-=dt;combat.discharges=combat.discharges.filter(f=>f.life>0);
+ for(const f of combat.effects)f.life-=dt;combat.effects=combat.effects.filter(f=>f.life>0);
+ for(const t of combat.texts)t.life-=dt;combat.texts=combat.texts.filter(t=>t.life>0);
+}
 export function updateCombat(dt,input){
- if(combat.v.dead)return;
+ if(combat.v.dead){tickPresentation(dt);return;}
  if(combat.hitstop>0){combat.hitstop=Math.max(0,combat.hitstop-dt);return;}
  for(const id of Object.keys(SKILLS))combat.cooldowns[id]=Math.max(0,(combat.cooldowns[id]||0)-dt);
  combat.comboTimer=Math.max(0,combat.comboTimer-dt);combat.messageTime=Math.max(0,combat.messageTime-dt);
  combat.voiceDelay=Math.max(0,combat.voiceDelay-dt);combat.flash=Math.max(0,combat.flash-dt);combat.refocusInterrupt=Math.max(0,combat.refocusInterrupt-dt);
- if(combat.speech)combat.speech.life=Math.max(0,combat.speech.life-dt);
- for(const f of combat.discharges)f.life-=dt;combat.discharges=combat.discharges.filter(f=>f.life>0);
- for(const f of combat.effects)f.life-=dt;combat.effects=combat.effects.filter(f=>f.life>0);
- for(const t of combat.texts)t.life-=dt;combat.texts=combat.texts.filter(t=>t.life>0);
+ tickPresentation(dt);
  const a=combat.action;
  if(a){
   a.t+=dt;
@@ -155,12 +159,13 @@ export function drawEnemies(r,time){
  for(const e of combat.enemies){if(e.hp<=0)continue;
   const c=e.flash>0?'#f3d4b6':e.mode==='windup'?'#bd6754':e.mode==='commit'?'#946053':e.mode==='retreat'?'#665953':'#774b42',body=e.stagger>0?'#a28d70':c;
   r.draw(obj('disc',e.x,.045,e.z,.79,.022,.67,'#2b2724'));
-  r.draw(obj('taper',e.x,.65,e.z,.64,.83,.48,body,e.yaw,Math.PI));
-  r.draw(obj('sphere',e.x,1.15,e.z,.40,.43,.4,'#aa8a70'));
-  r.draw(obj('cube',e.x,1.29,e.z,.43,.22,.42,'#55443e',e.yaw));
-  for(const s of [-1,1]){const x=e.x+Math.cos(e.yaw)*s*.18,z=e.z-Math.sin(e.yaw)*s*.18;r.draw(obj('cube',x,.24,z,.19,.43,.22,'#443c38',e.yaw));}
-  const raised=['guard','windup','commit'].includes(e.mode);r.draw(obj('cube',e.x+Math.cos(e.yaw)*.36+Math.sin(e.yaw)*.19,.82+(raised?.14:0),e.z-Math.sin(e.yaw)*.36+Math.cos(e.yaw)*.19,.09,.7,.12,'#b6ada1',e.yaw,raised?.9:.35));
+  const stride=Math.sin(e.walkPhase)*e.walkBlend,bob=Math.abs(stride)*.055,recoil=e.flash/.18*.12,wind=e.mode==='windup'?1-e.timer/.72:0,follow=e.mode==='recovery'?e.timer/.65:0;
+  r.draw(obj('taper',e.x,.65+bob,e.z,.64,.83,.48,body,e.yaw,Math.PI-recoil+wind*.12));
+  r.draw(obj('sphere',e.x,1.15+bob,e.z,.40,.43,.4,'#aa8a70'));
+  r.draw(obj('cube',e.x,1.29+bob,e.z,.43,.22,.42,'#55443e',e.yaw));
+  for(const s of [-1,1]){const x=e.x+Math.cos(e.yaw)*s*.18+Math.sin(e.yaw)*stride*s*.16,z=e.z-Math.sin(e.yaw)*s*.18+Math.cos(e.yaw)*stride*s*.16;r.draw(obj('cube',x,.24,z,.19,.43,.22,'#443c38',e.yaw,stride*s*.32));}
+  const raised=['guard','windup','commit'].includes(e.mode);r.draw(obj('cube',e.x+Math.cos(e.yaw)*.36+Math.sin(e.yaw)*.19,.82+(raised?.14:0),e.z-Math.sin(e.yaw)*.36+Math.cos(e.yaw)*.19,.09,.7,.12,'#b6ada1',e.yaw+(wind?-.9*wind:follow?1.05*follow:0),raised?.9+wind*.6:follow?1.35:.35));
  }
 }
-export function playerPose(){const a=combat.action;if(!a||a.id==='focus'||a.id==='dodge')return null;return {progress:Math.min(1,a.t/a.duration),id:a.id,combo:a.combo};}
+export function playerPose(){const a=combat.action;if(!a)return null;return {progress:Math.min(1,a.t/a.duration),t:a.t,windup:a.windup,duration:a.duration,id:a.id,combo:a.combo};}
 resetCombat();

@@ -1,12 +1,12 @@
 # RHOIA
 Mobile-first action RPG prototype by Sight's Edge.
 
-Current development build: **0.0.3** (Power & Presence).
+Current development build: **0.0.4** (Presentation & Readability).
 
 ## Run locally
 Serve the repository root over HTTP, e.g. `python -m http.server 8000`, then open http://localhost:8000. Do not open index.html as a local file: ES modules require HTTP on most browsers.
 
-Touch and drag anywhere in the lower-left movement area. The larger joystick appears centered at the touch origin and remains there until the next touch. Keyboard controls remain for developer testing only. Defeat three swordsmen who guard, circle and selectively engage. Tap the four-level Strain diamond to Refocus. Voice ON/OFF toggles temporary device speech. Tap skills for auto-aim, or hold and drag I/II/III or Dodge to direct the cast; release on the cancel zone to abort. Refocus is a self-channel. The HUD shows whether Babylon or the legacy fallback is active. The Babylon 8.47.2 library is loaded from cdnjs; no build step or npm install required. Internet is needed for the Babylon library until it is bundled.
+Touch and drag anywhere in the lower-left movement area. The larger joystick appears centered at the touch origin and remains there until the next touch. Keyboard controls remain for developer testing only. Defeat three swordsmen who guard, circle and selectively engage. Tap the four-level Strain diamond to Refocus. Drag empty space on the right to look around; release to return to Almar. Pause contains build, engine, FPS, restart, fullscreen and the temporary voice toggle. Tap skills for auto-aim, or hold and drag I/II/III or Dodge to direct the cast; release on the cancel zone to abort. Refocus is a self-channel. The pause menu shows whether Babylon or the legacy fallback is active. The Babylon 8.47.2 library is loaded from cdnjs; no build step or npm install required. Internet is needed for the Babylon library until it is bundled.
 
 ## Source
 - src/main.js: startup, loop and HUD
@@ -17,7 +17,9 @@ Touch and drag anywhere in the lower-left movement area. The larger joystick app
 - src/enemy-tactics.js: spacing and attack slots
 - src/voice.js: temporary browser speech synthesis
 - src/skill-input.js: independent skill pointer controls
-- src/combat-overlay.js: projected aiming, telegraphs and damage indicators
+- src/combat-overlay.js: projected aiming, telegraphs and actor-anchored text
+- src/camera-control.js: pointer panning, follow, cinematic zoom
+- src/presentation-math.js: camera, projection and animation helpers
 - src/input.js: floating touch joystick and developer keyboard input
 - src/control-math.js: joystick and camera calculations
 - src/player.js: player movement and character geometry
