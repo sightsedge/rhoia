@@ -35,7 +35,8 @@ export function updateCamera(dt,player,combat,elapsed){
  if(aiming||drag)desired=1;
  if(cinematic&&!combat.reflex){
   desired*=sample.zoom;shake=sample.shake;
-  base.x=easeToward(base.x,player.x,dt,12);base.z=easeToward(base.z,player.z,dt,12);
+  const source=cinematic.source||player;const weight=source===player?0:.45*sample.energy;
+  base.x=easeToward(base.x,player.x*(1-weight)+source.x*weight,dt,12);base.z=easeToward(base.z,player.z*(1-weight)+source.z*weight,dt,12);
  }
  if(combat.reflex){const e=combat.reflex.attacker;desired=.65;shake=0;base.x=easeToward(base.x,player.x*.68+e.x*.32,dt,16);base.z=easeToward(base.z,player.z*.68+e.z*.32,dt,16);offset.x=easeToward(offset.x,0,dt,20);offset.z=easeToward(offset.z,0,dt,20);}
  zoom=easeToward(zoom,desired,dt,combat.reflex?18:cinematic?20:7);

@@ -1,5 +1,6 @@
 import { enemyAttack } from './instinct-math.js';
 import {enemyType} from './enemy-types.js';
+import {practitionerIndicator} from './practitioner.js';
 import {cinemaSample} from './fluidity.js';
 import { projectPoint,textAnchor } from './presentation-math.js';
 import { M } from './geometry.js';
@@ -37,13 +38,33 @@ function onScreen(p){return p&&p[0]>=0&&p[0]<=w&&p[1]>=0&&p[1]<=h;}
 function writeText(s,x,y,color,font,alpha=1){
  ctx.globalAlpha=alpha;ctx.textAlign='center';ctx.textBaseline='bottom';ctx.font=font;ctx.lineJoin='round';ctx.strokeStyle='#111915';ctx.lineWidth=3;ctx.strokeText(s,x,y);ctx.fillStyle=color;ctx.fillText(s,x,y);ctx.globalAlpha=1;
 }
+function drawPractitionerDiamond(e,x,y){
+ const state=practitionerIndicator(e),style=LEVELS[state.level-1],r=Math.max(12,Math.min(18,h*.046)),cy=y-r-3,c=state.collapsed?'#d57e72':style.color;
+ const path=()=>{ctx.beginPath();ctx.moveTo(x,cy-r);ctx.lineTo(x+r,cy);ctx.lineTo(x,cy+r);ctx.lineTo(x-r,cy);ctx.closePath();};
+ ctx.save();ctx.globalAlpha=Math.hypot(e.x-player.x,e.z-player.z)>6?.58:1;
+ path();ctx.fillStyle='#18221ee8';ctx.fill();ctx.strokeStyle=c;ctx.lineWidth=1.3;ctx.stroke();
+ if(state.collapsed){
+  ctx.save();path();ctx.clip();ctx.fillStyle='#a54f49';ctx.fillRect(x-r,cy+r-2*r*state.progress,2*r,2*r*state.progress);ctx.restore();
+  ctx.strokeStyle='#edb1a2';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x-3,cy-r+3);ctx.lineTo(x+2,cy-4);ctx.lineTo(x-2,cy+1);ctx.lineTo(x+4,cy+r-4);ctx.stroke();
+  ctx.fillStyle='#f7ddd1';ctx.font='bold 8px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('HP',x,cy);
+ }else{
+  const points=[[x,cy-r],[x+r,cy],[x,cy+r],[x-r,cy],[x,cy-r]],p=state.progress*4;
+  ctx.beginPath();ctx.moveTo(...points[0]);for(let i=0;i<4;i++){const f=Math.max(0,Math.min(1,p-i));if(f<=0)break;ctx.lineTo(points[i][0]+(points[i+1][0]-points[i][0])*f,points[i][1]+(points[i+1][1]-points[i][1])*f);}
+  ctx.strokeStyle='#f0e2ba';ctx.lineWidth=2.5;ctx.stroke();ctx.fillStyle=c;ctx.font='bold '+Math.round(r*.86)+'px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(style.roman,x,cy);
+  if(state.level>=3){ctx.globalAlpha*=.25+.25*Math.sin((e.walkPhase+e.v.strain)*.8)**2;path();ctx.strokeStyle=c;ctx.lineWidth=4;ctx.stroke();}
+ }
+ ctx.restore();
+ if(state.focus!==null){ctx.strokeStyle='#a8dbb9';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,cy,r+5,-Math.PI/2,-Math.PI/2+Math.PI*2*state.focus);ctx.stroke();}
+ return r*2+12;
+}
 function drawActorText(){
  const actors=[player,...combat.enemies];
  const size=Math.max(11,Math.min(15,h*.036)),lineHeight=size+3;
  for(const actor of actors){
   const isPlayer=actor===player,alive=isPlayer?!combat.v.dead:actor.hp>0,head=isPlayer?1.62:enemyType(actor).head;
   const anchor=project(actor.x,head,actor.z);if(!onScreen(anchor))continue;
-  const [x,y]=anchor,bar=(!isPlayer&&alive),gap=bar?(actor.type==='swordsman'?17:29):7;
+  const [x,y]=anchor,diamond=!isPlayer&&alive&&!!actor.v,bar=(!isPlayer&&alive&&!diamond);let gap=bar?(actor.type==='swordsman'?17:29):7;
+  if(diamond)gap=drawPractitionerDiamond(actor,x,y);
   if(bar){ctx.fillStyle='#191715';ctx.fillRect(x-19,y-7,38,5);ctx.fillStyle=actor.stagger>0?'#d9c6a1':'#cb796a';ctx.fillRect(x-18,y-6,36*actor.hp/actor.maxHP,3);if(actor.type!=='swordsman')writeText(enemyType(actor).label.toUpperCase(),x,y-12,'#c7bca4','600 8px system-ui',.85);}
   const numbers=combat.texts.filter(t=>t.target===actor).slice(-4);
   let top=gap;
@@ -70,6 +91,7 @@ export function drawOverlay(cam,software=false,elapsed=0){
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
  const f=cameraFrame(cam,w/Math.max(1,h));vp=M.mul(software?M.ortho(f.halfHeight*f.aspect,f.halfHeight):perspectiveMatrix(f.fov,f.aspect),M.view(f.eye,f.target));
  for(const e of combat.enemies){if(e.hp<=0)continue;if(e.mode==='windup'){const a=enemyAttack(e),s={shape:'cone',range:a.range,angle:a.angle},d=e.attackDir||facing(e.yaw),fill=e.special?'#e9b66535':'#dc695b36',stroke=e.special?'#f0c581':'#ec8b78';const origin=enemyStrikeOrigin(e);shape(s,origin.x,origin.z,d,fill,stroke);shape({...s,range:a.range*Math.max(.05,1-e.timer/a.windup)},origin.x,origin.z,d,e.special?'#f2c27465':'#e36d5750',null);}}
+ for(const e of combat.enemies){if(!e.v||e.hp<=0)continue;const l=strainLevel(e.v),style=LEVELS[l-1];if(l>1&&l<5){ring(e.x,e.z,.64+l*.12,style.color+'15',style.color+'80');for(let i=0;i<l*5;i++){const a=i*Math.PI*2/(l*5)+elapsed*(.5+l*.19),r=.52+.14*l,p=project(e.x+Math.cos(a)*r,.25+(i%4)*.32,e.z+Math.sin(a)*r);if(p){ctx.globalAlpha=.55;ctx.strokeStyle=style.color;ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(p[0]+Math.cos(a)*5,p[1]-5);ctx.stroke();ctx.globalAlpha=1;}}}if(e.mode==='focus'){ring(e.x,e.z,1,null,'#a8dbb9');ring(e.x,e.z,Math.max(.05,1-e.timer/e.focusDuration),'#a8dbb94a',null);}}
  const level=strainLevel(combat.v),style=LEVELS[level-1],time=elapsed;
  if(level>1&&level<5){
   ring(player.x,player.z,.64+level*.12,style.color+'15',style.color+'80');
@@ -84,11 +106,11 @@ export function drawOverlay(cam,software=false,elapsed=0){
  }
  const cinematic=combat.dischargeCinema;
  if(cinematic&&!combat.reflex){
-  const s=cinemaSample(cinematic),p=s.progress,color=LEVELS[cinematic.level-1].color,center=project(player.x,.7,player.z),collapse=cinematic.level===5;
+  const source=cinematic.source||player,s=cinemaSample(cinematic),p=s.progress,color=LEVELS[cinematic.level-1].color,center=project(source.x,.7,source.z),collapse=cinematic.level===5;
   if(center){
    const pulse=Math.sin(Math.PI*Math.min(1,p/.24)),r=collapse?1.8*(1-p)+.2:.7+.5*(1-p);
-   ctx.globalAlpha=s.energy*(collapse?.65:.3+pulse*.5);ring(player.x,player.z,r,null,color);ring(player.x,player.z,r*.76,null,color);
-   if(!collapse){const count=10+cinematic.level*6;for(let i=0;i<count;i++){const a=i*Math.PI*2/count+p*.7,dist=p<.2?1.25-(p/.2)*.9:.35+(p-.2)*LEVELS[cinematic.level-1].radius*1.8;const pos=project(player.x+Math.cos(a)*dist,.25+((i%5)*.21),player.z+Math.sin(a)*dist);if(!pos)continue;ctx.strokeStyle=color;ctx.lineWidth=1.4+cinematic.level*.24;ctx.beginPath();ctx.moveTo(pos[0],pos[1]);ctx.lineTo(pos[0]+Math.cos(a)*7,pos[1]+Math.sin(a)*7);ctx.stroke();}}
+   ctx.globalAlpha=s.energy*(collapse?.65:.3+pulse*.5);ring(source.x,source.z,r,null,color);ring(source.x,source.z,r*.76,null,color);
+   if(!collapse){const count=10+cinematic.level*6;for(let i=0;i<count;i++){const a=i*Math.PI*2/count+p*.7,dist=p<.2?1.25-(p/.2)*.9:.35+(p-.2)*LEVELS[cinematic.level-1].radius*1.8;const pos=project(source.x+Math.cos(a)*dist,.25+((i%5)*.21),source.z+Math.sin(a)*dist);if(!pos)continue;ctx.strokeStyle=color;ctx.lineWidth=1.4+cinematic.level*.24;ctx.beginPath();ctx.moveTo(pos[0],pos[1]);ctx.lineTo(pos[0]+Math.cos(a)*7,pos[1]+Math.sin(a)*7);ctx.stroke();}}
    ctx.globalAlpha=1;
    const vignette=ctx.createRadialGradient(center[0],center[1],Math.max(10,h*.16),center[0],center[1],Math.max(w,h)*.65);vignette.addColorStop(0,'transparent');vignette.addColorStop(1,collapse?'#080c0bd9':'#1017109c');ctx.globalAlpha=s.energy*(collapse?.8:.34+cinematic.level*.06);ctx.fillStyle=vignette;ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;
   }

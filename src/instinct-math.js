@@ -1,7 +1,7 @@
 import {enemyType,ENEMY_TYPES} from './enemy-types.js';
 export const REFLEX={lead:.18,window:.9,slow:.15,distance:2.5,cost:8,duration:.20};
 export const ENEMY_ATTACKS={regular:ENEMY_TYPES.swordsman.regular,special:ENEMY_TYPES.swordsman.special};
-export function enemyAttack(e){return enemyType(e)[e.special?'special':'regular'];}
+export function enemyAttack(e){return e.committedAttack||enemyType(e)[e.special?'special':'regular'];}
 export function angleDelta(goal,heading){return Math.atan2(Math.sin(goal-heading),Math.cos(goal-heading));}
 function approach(value,target,amount){return value<target?Math.min(target,value+amount):Math.max(target,value-amount);}
 export function turnFactor(angle){const d=Math.abs(angle)*180/Math.PI;return d<=30?1:d<=90?1-.45*(d-30)/60:Math.max(.08,.55-.47*(d-90)/90);}
