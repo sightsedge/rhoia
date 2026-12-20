@@ -11,9 +11,10 @@ import { enableSkills,cancelAim,aiming } from './skill-input.js';
 import { drawOverlay } from './combat-overlay.js';
 import { enablePan,resetCamera,updateCamera } from './camera-control.js';
 import { REFLEX } from './instinct-math.js';
+import {simulationScale,advanceCinema} from './fluidity.js';
 import { updateReflexUI } from './reflex-input.js';
-import { playSwordImpact } from './sword-audio.js';
-let lastSpeech=null,lastImpact=null;
+import { playSwordImpact,playDischarge } from './sword-audio.js';
+let lastSpeech=null,lastImpact=null,lastDischarge=null;
 let renderer,cam={x:0,z:0,zoom:1},last=0,elapsed=0,paused=false,ready=false,frames=0,fpsTime=0,dtSum=0;
 const $=s=>document.querySelector(s),buttons=[...document.querySelectorAll('[data-skill]')],empty=new Set();
 const portrait=matchMedia('(orientation: portrait)');
@@ -26,7 +27,7 @@ function syncControls(){
 }
 function orientationChanged(){last=0;syncControls();}
 portrait.addEventListener?.('change',orientationChanged);window.addEventListener('resize',orientationChanged);document.addEventListener('visibilitychange',orientationChanged);
-function reset(){stopVoice();lastSpeech=null;lastImpact=null;keys.clear();resetAnchor();cancelAim();Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0});resetCamera();Object.assign(cam,{x:0,z:0,zoom:1});resetCombat();elapsed=0;paused=false;$('#pauseCover').hidden=true;previousMode='';syncControls();updateHUD();}
+function reset(){stopVoice();lastSpeech=null;lastImpact=null;lastDischarge=null;keys.clear();resetAnchor();cancelAim();Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0});resetCamera();Object.assign(cam,{x:0,z:0,zoom:1});resetCombat();elapsed=0;paused=false;$('#pauseCover').hidden=true;previousMode='';syncControls();updateHUD();}
 function updateHUD(){
  const v=combat.v,level=strainLevel(v),style=LEVELS[level-1],diamond=$('#strainDiamond'),focus=combat.action?.id==='focus'?combat.action:null;
  diamond.dataset.level=String(level);diamond.style.setProperty('--strain-color',style.color);diamond.setAttribute('aria-label','Refocus, Strain '+style.name+' '+style.roman);
@@ -39,7 +40,8 @@ function updateHUD(){
  const speech=combat.speech;
  if(speech&&speech.life>0&&speech!==lastSpeech&&!suspended()){lastSpeech=speech;speakLine(speech.text,speech.level);}
  const attackStage=combat.action?.id==='attack'?combat.action.combo:nextAttackStage();const attackButton=$('[data-skill=attack]');attackButton.dataset.stage=String(attackStage);$('#attackStage').textContent=['I','II','III'][attackStage-1];attackButton.setAttribute('aria-label','Attack '+['I','II','III'][attackStage-1]);
- if(combat.swordImpact&&combat.swordImpact!==lastImpact&&!suspended()){lastImpact=combat.swordImpact;playSwordImpact(lastImpact.stage,lastImpact.count);}
+ if(combat.swordImpact&&combat.swordImpact!==lastImpact&&!suspended()){lastImpact=combat.swordImpact;playSwordImpact(lastImpact.stage,lastImpact.count,combat.dischargeCinema?.level===5);}
+ if(combat.dischargeAudio&&combat.dischargeAudio!==lastDischarge&&!suspended()){lastDischarge=combat.dischargeAudio;playDischarge(lastDischarge.level);}
  for(const b of buttons){const id=b.dataset.skill,cd=combat.cooldowns[id]||0;b.classList.toggle('unavailable',!available(id));b.querySelector('.cooldown').textContent=cd>.1?cd<1?cd.toFixed(1):String(Math.ceil(cd)):'';}
 }
 $('#reset').addEventListener('click',reset);
@@ -49,7 +51,8 @@ $('#full').addEventListener('click',async()=>{try{if(document.fullscreenElement)
 function render(){renderer.begin(cam);drawWorld(renderer,elapsed,empty,false);drawEnemies(renderer,elapsed);drawAlmar(renderer,elapsed,playerPose(),{level:strainLevel(combat.v),flash:combat.flash});renderer.end?.();drawOverlay(cam,!!renderer.software,elapsed);}
 function frame(ms){const raw=last?(ms-last)/1000:0,dt=Math.min(.05,raw);last=ms;
  if(!suspended()){
-  const wasReflex=!!combat.reflex,simDt=dt*(wasReflex?REFLEX.slow:1);elapsed+=simDt;updateCombat(simDt,readInput());
+  const wasReflex=!!combat.reflex,cinema=combat.dischargeCinema,simDt=dt*simulationScale(cinema,wasReflex,REFLEX.slow);elapsed+=simDt;updateCombat(simDt,readInput());
+  if(cinema&&combat.dischargeCinema===cinema)combat.dischargeCinema=advanceCinema(cinema,raw);
   if(wasReflex)tickReflex(Math.max(0,raw));
   if(aiming&&(!available(aiming.id)||combat.v.dead))cancelAim();
   syncControls();cam=updateCamera(dt,player,combat,elapsed);

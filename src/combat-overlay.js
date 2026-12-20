@@ -1,4 +1,5 @@
 import { enemyAttack } from './instinct-math.js';
+import {cinemaSample} from './fluidity.js';
 import { projectPoint,textAnchor } from './presentation-math.js';
 import { M } from './geometry.js';
 import { cameraFrame,perspectiveMatrix } from './control-math.js';
@@ -76,10 +77,21 @@ export function drawOverlay(cam,software=false,elapsed=0){
   for(let i=0;i<count;i++){const a=i*Math.PI*2/count+time*(.5+level*.19),radius=.52+.14*level+.09*Math.sin(time*(2+level)+i),y=.25+(i%4)*.32+.13*Math.sin(time*4+i),p=project(player.x+Math.cos(a)*radius,y,player.z+Math.sin(a)*radius);if(!p)continue;ctx.strokeStyle=style.color;ctx.globalAlpha=.38+level*.10;ctx.lineWidth=level===4?1.8:1;ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(p[0]+Math.cos(a)*(2+level),p[1]-3-level);ctx.stroke();ctx.globalAlpha=1;}
  }
  for(const f of combat.discharges){
-  const p=1-f.life/f.max,rad=f.radius*(.2+.8*p),c=f.color;ctx.globalAlpha=Math.max(0,1-p);
+  const p=1-f.life/f.max,rad=f.radius*(f.level===5?1-.85*p:.2+.8*p),c=f.color;ctx.globalAlpha=Math.max(0,1-p);
   ring(f.x,f.z,rad,f.level===5?null:c+'30',c);ring(f.x,f.z,Math.max(.1,rad-.3),null,c+'90');
-  const center=project(f.x,.85,f.z);if(center){for(let i=0;i<12;i++){const a=i*Math.PI/6,tip=project(f.x+Math.cos(a)*rad,.25+(1-p)*1.1,f.z+Math.sin(a)*rad);if(!tip)continue;ctx.strokeStyle=c;ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(...center);ctx.lineTo(...tip);ctx.stroke();}}
+  const center=project(f.x,.85,f.z);if(center&&f.level!==5){for(let i=0;i<12;i++){const a=i*Math.PI/6,tip=project(f.x+Math.cos(a)*rad,.25+(1-p)*1.1,f.z+Math.sin(a)*rad);if(!tip)continue;ctx.strokeStyle=c;ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(...center);ctx.lineTo(...tip);ctx.stroke();}}
   ctx.globalAlpha=1;
+ }
+ const cinematic=combat.dischargeCinema;
+ if(cinematic&&!combat.reflex){
+  const s=cinemaSample(cinematic),p=s.progress,color=LEVELS[cinematic.level-1].color,center=project(player.x,.7,player.z),collapse=cinematic.level===5;
+  if(center){
+   const pulse=Math.sin(Math.PI*Math.min(1,p/.24)),r=collapse?1.8*(1-p)+.2:.7+.5*(1-p);
+   ctx.globalAlpha=s.energy*(collapse?.65:.3+pulse*.5);ring(player.x,player.z,r,null,color);ring(player.x,player.z,r*.76,null,color);
+   if(!collapse){const count=10+cinematic.level*6;for(let i=0;i<count;i++){const a=i*Math.PI*2/count+p*.7,dist=p<.2?1.25-(p/.2)*.9:.35+(p-.2)*LEVELS[cinematic.level-1].radius*1.8;const pos=project(player.x+Math.cos(a)*dist,.25+((i%5)*.21),player.z+Math.sin(a)*dist);if(!pos)continue;ctx.strokeStyle=color;ctx.lineWidth=1.4+cinematic.level*.24;ctx.beginPath();ctx.moveTo(pos[0],pos[1]);ctx.lineTo(pos[0]+Math.cos(a)*7,pos[1]+Math.sin(a)*7);ctx.stroke();}}
+   ctx.globalAlpha=1;
+   const vignette=ctx.createRadialGradient(center[0],center[1],Math.max(10,h*.16),center[0],center[1],Math.max(w,h)*.65);vignette.addColorStop(0,'transparent');vignette.addColorStop(1,collapse?'#080c0bd9':'#1017109c');ctx.globalAlpha=s.energy*(collapse?.8:.34+cinematic.level*.06);ctx.fillStyle=vignette;ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;
+  }
  }
  if(aiming){
   const a=aiming,preview=a.id==='attack'?attackPreview(a.dragged?a.dir:null,a.stage):null,s=preview?attackSpec(a.stage):SKILLS[a.id],d=preview?preview.dir:a.dir||(a.id==='dodge'?screenDirection(readInput().x,readInput().y)||facing(player.yaw):aimDirection(a.id));const c=a.cancel?'#fa8174':preview?'#f2d4a0':'#a8e1e8';

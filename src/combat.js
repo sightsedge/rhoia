@@ -1,4 +1,5 @@
 import { player, updatePlayer } from './player.js';
+import {attackFootwork,startDischargeCinema} from './fluidity.js';
 import { valid, obj } from './world.js';
 import { SKILLS } from './skills.js';
 import { COMBO_WINDOW,attackSpec,nextStage,selectAttack,attackVictims } from './swordsmanship.js';
@@ -6,14 +7,14 @@ import { screenDirection,facing,shapeHit,sweptMove,newVitals,addStrain,takeDamag
 import { REFLEX,enemyAttack,directHP,reflexEligible,clockStep,enemyMotionStep,trackAngle,attackPhases } from './instinct-math.js';
 import { LEVELS } from './strain-config.js';
 import { preferredDistance,selectAttackers } from './enemy-tactics.js';
-export const combat={v:newVitals(),cooldowns:{},action:null,enemies:[],effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,reflexTrail:null,hpReveal:0,attackSerial:0};
+export const combat={v:newVitals(),cooldowns:{},action:null,enemies:[],effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,reflexTrail:null,hpReveal:0,attackSerial:0};
 const spawns=[[-6,-4],[6,4],[-5,5]];
 function spawnEncounter(){
  combat.enemies=spawns.map(([x,z],i)=>({x,z,id:i,yaw:Math.atan2(-x,-z),moveYaw:Math.atan2(-x,-z),vx:0,vz:0,hp:95,maxHP:95,mode:'guard',timer:0,flash:0,stagger:0,attackCD:1.6+i*.65,wait:0,side:i%2?1:-1,orbitTime:0,walkPhase:0,walkBlend:0,speech:null,barkDelay:0,barks:0,special:false,lungeRemaining:0,stepX:0,stepZ:0}));
  combat.grace=1.8;
 }
 export function resetCombat(){
- Object.assign(combat,{v:newVitals(),cooldowns:Object.fromEntries(Object.keys(SKILLS).map(k=>[k,0])),action:null,enemies:[],effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,reflexTrail:null,hpReveal:0,attackSerial:0});spawnEncounter();
+ Object.assign(combat,{v:newVitals(),cooldowns:Object.fromEntries(Object.keys(SKILLS).map(k=>[k,0])),action:null,enemies:[],effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,reflexTrail:null,hpReveal:0,attackSerial:0});spawnEncounter();
 }
 function message(s){combat.message=s;combat.messageTime=1.7;}
 function clear(x,z,tx,tz){const dx=tx-x,dz=tz-z,d=Math.hypot(dx,dz),n=Math.ceil(d/.2);for(let i=1;i<n;i++)if(!valid(x+dx*i/n,z+dz*i/n,.03))return false;return true;}
@@ -34,6 +35,7 @@ function damageEnemy(e,damage,stagger,color){
 }
 function discharge(levels){
  if(!levels.length)return;
+ combat.dischargeCinema=startDischargeCinema(levels,combat.dischargeCinema);combat.dischargeAudio={level:Math.max(...levels)};
  for(const level of levels){
   const s=LEVELS[level-1],x=player.x,z=player.z;
   combat.discharges.push({level,x,z,life:.64,max:.64,radius:s.radius,color:s.color});
@@ -85,7 +87,7 @@ export function cast(id,dir,input={x:0,y:0},aim=null){
  combat.action={id,dir,t:0,power,duration:id==='focus'?focusTime:s.windup+(s.duration-s.windup)*recovery,windup:id==='focus'?focusTime:s.windup,hit:false,origin:{x:player.x,z:player.z},combo:stage,target,collapsed:v.collapsed};
  combat.cooldowns[id]=s.cd;
  if(s.strain)discharge(addStrain(v,s.strain));
- if(id!=='focus'){player.vx=0;player.vz=0;}
+ if(id==='attack'){const n=Math.hypot(player.vx,player.vz),cap=3.6*.4*(v.collapsed?.65:1);if(n>cap){player.vx*=cap/n;player.vz*=cap/n;}}else if(id!=='focus'){player.vx=0;player.vz=0;}
  if(id==='dodge')effect(id,player.x,player.z,dir);
  if(v.collapsed&&s.strain)message('ARNAGA COLLAPSE');
  return true;
@@ -246,7 +248,11 @@ export function updateCombat(dt,input){
   a.t+=dt;
   if(a.id==='dodge'||a.id==='reflex'){setFacing(a.dir);player.distance+=sweptMove(player,a.dir,(a.id==='reflex'?a.distance:SKILLS.dodge.range)*Math.min(dt,Math.max(0,a.duration-(a.t-dt)))/a.duration,valid);}
   else if(a.id==='focus'){const m=a.collapsed?.35:.5;updatePlayer(dt,{x:input.x*m,y:input.y*m});}
-  else setFacing(a.dir);
+  else if(a.id==='attack'){
+   const scale=attackFootwork(a.t,attackSpec(a.combo))*(combat.v.collapsed?.65:1);
+   updatePlayer(dt,input,{speedScale:scale,lockYaw:Math.atan2(a.dir.x,a.dir.z)});
+   if(!a.hit)a.origin={x:player.x,z:player.z};
+  }else setFacing(a.dir);
   if(!a.hit&&a.t+1e-8>=a.windup){a.hit=true;impact(a);}
   if(a.t+1e-8>=a.duration){if(a.id==='attack')finishAttack(a.combo);combat.action=null;}
  }else {const m=combat.v.collapsed?.65:1;updatePlayer(dt,{x:input.x*m,y:input.y*m});}
