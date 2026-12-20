@@ -4,7 +4,8 @@ import { player } from './player.js';
 import { SKILLS } from './skills.js';
 import { combat,aimDirection } from './combat.js';
 import { aiming } from './skill-input.js';
-import { facing,screenDirection } from './combat-math.js';
+import { LEVELS } from './strain-config.js';
+import { facing,screenDirection,strainLevel } from './combat-math.js';
 import { readInput } from './input.js';
 const canvas=document.querySelector('#combatOverlay'),ctx=canvas.getContext('2d');
 let w=0,h=0,vp;
@@ -30,7 +31,19 @@ export function drawOverlay(cam,software=false){
  if(w!==nw||h!==nh||canvas.width!==Math.round(nw*dpr)){w=nw;h=nh;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
  const f=cameraFrame(cam,w/Math.max(1,h));vp=M.mul(software?M.ortho(f.halfHeight*f.aspect,f.halfHeight):perspectiveMatrix(f.fov,f.aspect),M.view(f.eye,f.target));
- for(const e of combat.enemies){if(e.hp<=0)continue;if(e.mode==='windup'){ring(e.x,e.z,1.65,'#dc695b36','#ec8b78');ring(e.x,e.z,1.65*Math.max(.05,1-e.timer/.72),'#e36d5750',null);}}
+ for(const e of combat.enemies){if(e.hp<=0)continue;if(e.mode==='windup'){const s={shape:'cone',range:1.65,angle:Math.PI*.66},d=e.attackDir||facing(e.yaw);shape(s,e.x,e.z,d,'#dc695b36','#ec8b78');shape({...s,range:1.65*Math.max(.05,1-e.timer/.72)},e.x,e.z,d,'#e36d5750',null);}}
+ const level=strainLevel(combat.v),style=LEVELS[level-1],time=performance.now()/1000;
+ if(level>1&&level<5){
+  ring(player.x,player.z,.64+level*.12,style.color+'15',style.color+'80');
+  const count=level*5;
+  for(let i=0;i<count;i++){const a=i*Math.PI*2/count+time*(.5+level*.19),radius=.52+.14*level+.09*Math.sin(time*(2+level)+i),y=.25+(i%4)*.32+.13*Math.sin(time*4+i),p=project(player.x+Math.cos(a)*radius,y,player.z+Math.sin(a)*radius);if(!p)continue;ctx.strokeStyle=style.color;ctx.globalAlpha=.38+level*.10;ctx.lineWidth=level===4?1.8:1;ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(p[0]+Math.cos(a)*(2+level),p[1]-3-level);ctx.stroke();ctx.globalAlpha=1;}
+ }
+ for(const f of combat.discharges){
+  const p=1-f.life/f.max,rad=f.radius*(.2+.8*p),c=f.color;ctx.globalAlpha=Math.max(0,1-p);
+  ring(f.x,f.z,rad,f.level===5?null:c+'30',c);ring(f.x,f.z,Math.max(.1,rad-.3),null,c+'90');
+  const center=project(f.x,.85,f.z);if(center){for(let i=0;i<12;i++){const a=i*Math.PI/6,tip=project(f.x+Math.cos(a)*rad,.25+(1-p)*1.1,f.z+Math.sin(a)*rad);if(!tip)continue;ctx.strokeStyle=c;ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(...center);ctx.lineTo(...tip);ctx.stroke();}}
+  ctx.globalAlpha=1;
+ }
  if(aiming){const a=aiming,s=SKILLS[a.id],d=a.dir||(a.id==='dodge'?screenDirection(readInput().x,readInput().y)||facing(player.yaw):aimDirection(a.id));const c=a.cancel?'#fa8174':'#a8e1e8';
  ring(player.x,player.z,s.range,null,c+'80',[4,5]);shape(s,player.x,player.z,d,c+'30',c);}
  for(const f of combat.effects){ctx.globalAlpha=Math.max(0,f.life/f.max);const s=SKILLS[f.id];shape(s,f.x,f.z,f.dir,s.color+'60',s.color);ctx.globalAlpha=1;}

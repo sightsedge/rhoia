@@ -16,15 +16,21 @@ export function sweptMove(p,dir,distance,valid,r=.33){
  return moved;
 }
 
+export function strainLevel(v){return v.collapsed?5:Math.min(4,Math.floor(v.strain/25)+1);}
+
+export function levelProgress(v){return v.collapsed?0:(v.strain-(strainLevel(v)-1)*25)/25;}
+
 export function newVitals(){return {strain:0,hp:100,collapsed:false,dead:false,quiet:0};}
 
-export function addStrain(v,n){if(v.dead||v.collapsed)return;v.strain=Math.min(100,v.strain+Math.max(0,n));v.quiet=0;if(v.strain>=100)v.collapsed=true;}
+export function addStrain(v,n){if(v.dead||v.collapsed||n<=0)return [];const before=strainLevel(v);v.strain=Math.min(100,v.strain+n);v.quiet=0;if(v.strain>=100)v.collapsed=true;return Array.from({length:strainLevel(v)-before},(_,i)=>before+i+1);}
 
-export function takeDamage(v,n){if(v.dead)return;if(v.collapsed){v.hp=Math.max(0,v.hp-n);if(v.hp===0)v.dead=true;}else addStrain(v,n);v.quiet=0;}
+export function takeDamage(v,n){if(v.dead||n<=0)return [];if(v.collapsed){v.hp=Math.max(0,v.hp-n);v.dead=v.hp===0;v.quiet=0;return [];}return addStrain(v,n);}
 
-export function recover(v){if(v.dead)return;if(v.collapsed){v.collapsed=false;v.strain=65;}else v.strain=Math.max(0,v.strain-35);v.quiet=0;}
+export function recover(v){if(v.dead)return;const level=strainLevel(v);v.collapsed=false;v.strain=Math.max(0,level-2)*25;v.quiet=0;}
 
-export function tickVitals(v,dt){if(v.dead||v.collapsed)return;v.quiet+=dt;if(v.quiet>2)v.strain=Math.max(0,v.strain-5*dt);}
+export function tickVitals(v,dt){if(v.dead||v.collapsed)return;const before=v.quiet;v.quiet+=dt;const active=Math.max(0,v.quiet-2)-Math.max(0,before-2);v.strain=Math.max((strainLevel(v)-1)*25,v.strain-5*active);}
+
+export function arnagaPower(level){return [1,1.15,1.35,1.6][Math.min(4,Math.max(1,level))-1];}
 
 export function canStart(v,s,cd,busy){return !v.dead&&!busy&&cd<=0&&!(v.collapsed&&s.strain>0);}
 

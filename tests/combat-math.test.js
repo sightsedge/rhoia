@@ -1,7 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {screenDirection,shapeHit,sweptMove,newVitals,addStrain,takeDamage,recover,tickVitals,canStart,skillTarget} from '../src/combat-math.js';
-test('Collapse and Refocus preserve real HP',()=>{const v=newVitals();addStrain(v,88);addStrain(v,12);assert.equal(v.collapsed,true);assert.equal(v.hp,100);takeDamage(v,20);assert.equal(v.hp,80);recover(v);assert.equal(v.strain,65);assert.equal(v.collapsed,false);assert.equal(v.hp,80);recover(v);assert.equal(v.strain,30);tickVitals(v,3);assert.equal(v.strain,15);});
+import {screenDirection,shapeHit,sweptMove,newVitals,addStrain,takeDamage,recover,tickVitals,canStart,skillTarget,strainLevel,levelProgress,arnagaPower} from '../src/combat-math.js';
+test('level III 80% descends to II 0%',()=>{const v=newVitals();assert.deepEqual(addStrain(v,70),[2,3]);assert.equal(strainLevel(v),3);assert.ok(Math.abs(levelProgress(v)-.8)<1e-9);recover(v);assert.equal(strainLevel(v),2);assert.equal(levelProgress(v),0);});
+test('passive recovery locks level floor',()=>{const v=newVitals();addStrain(v,74);tickVitals(v,100);assert.equal(v.strain,50);assert.equal(strainLevel(v),3);recover(v);assert.equal(v.strain,25);});
+test('Collapse and Refocus preserve real HP',()=>{const v=newVitals();assert.deepEqual(addStrain(v,100),[2,3,4,5]);takeDamage(v,20);tickVitals(v,99);assert.equal(v.hp,80);assert.equal(v.strain,100);recover(v);assert.equal(v.strain,75);assert.equal(v.collapsed,false);assert.equal(v.hp,80);recover(v);assert.equal(v.strain,50);});
+test('power scales by level',()=>{assert.equal(arnagaPower(1),1);assert.equal(arnagaPower(4),1.6);});
 test('Collapse gates only Arnaga',()=>{const v=newVitals();addStrain(v,100);assert.equal(canStart(v,{strain:12},0,false),false);assert.equal(canStart(v,{strain:0},0,false),true);});
 test('screen-space aiming matches movement',()=>{const d=screenDirection(1,0);assert.ok(Math.abs(d.x-Math.SQRT1_2)<1e-10);assert.ok(Math.abs(d.z+Math.SQRT1_2)<1e-10);});
 test('cone and line hit tests',()=>{const d={x:0,z:1},s={shape:'cone',range:3,angle:Math.PI/2},l={shape:'line',range:4,width:1};assert.ok(shapeHit(s,0,0,d,0,2));assert.ok(!shapeHit(s,0,0,d,0,-2));assert.ok(shapeHit(l,0,0,d,.4,3));assert.ok(!shapeHit(l,0,0,d,.8,3));});

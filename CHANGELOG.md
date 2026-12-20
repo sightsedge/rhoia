@@ -1,5 +1,13 @@
 # RHOIA changelog
 
+## 0.0.3 — Power & Presence
+- Four equal internal Strain bands; diamond shows level and next-threshold progress, doubles as Refocus, displays channel and Collapse cracks.
+- Passive recovery cannot descend levels. Refocus drops exactly one level to 0%; Collapse returns to IV 0%, without healing HP. No Refocus cooldown; 1s/50% movement or 2s/35% in Collapse, interruptible.
+- Each upward threshold produces escalating radial damage, stagger, knockback, flash, aura, vibration and provisional dialogue. Multiple crossings emit each pulse; Collapse has a distinct non-damaging break effect.
+- Arnaga power scales with pre-cast level; recovery commitment increases. Collapse normal speed is 65%. No input disruption.
+- Fixed three-swordsman encounter replaces escalating waves. Enemies lock on, maintain spacing, circle, commit, telegraph directional attacks, recover and retreat. One attack slot normally, two in Collapse. Higher Strain increases spacing.
+- Tuning and voice lines are provisional. Device speech depends on browser support; subtitles always available. Full runtime, multitouch, AI and balance require playtesting. No skill redesign.
+
 ## 0.0.2 — Combat prototype
 - Added six actions, directional skill aiming, tap auto-targeting, cancel zone, cooldown feedback, combo, dodge, and interruptible Refocus.
 - Added enemy waves, attack windup indicators, stagger, damage numbers, collision-checked lunges and preliminary sword animation.
