@@ -1,4 +1,5 @@
 import { enemyAttack } from './instinct-math.js';
+import {enemyType} from './enemy-types.js';
 import {cinemaSample} from './fluidity.js';
 import { projectPoint,textAnchor } from './presentation-math.js';
 import { M } from './geometry.js';
@@ -32,7 +33,7 @@ function shape(s,x,z,d,fill,stroke){
  else if(s.shape==='cone'){const a=Math.atan2(d.z,d.x),pts=[[x,y,z]];for(let i=0;i<=28;i++){const q=a-s.angle/2+s.angle*i/28;pts.push([x+Math.cos(q)*s.range,y,z+Math.sin(q)*s.range]);}polygon(pts,fill,stroke);}
  else ring(x,z,1.15,fill,stroke);
 }
-function highlightEnemy(e,color){if(!e||e.hp<=0)return;ring(e.x,e.z,.53,color+'22',color);const p=project(e.x,1.8,e.z);if(p){ctx.beginPath();ctx.moveTo(p[0]-5,p[1]-5);ctx.lineTo(p[0],p[1]);ctx.lineTo(p[0]+5,p[1]-5);ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();}}
+function highlightEnemy(e,color){if(!e||e.hp<=0)return;ring(e.x,e.z,enemyType(e).radius+.22,color+'22',color);const p=project(e.x,enemyType(e).head+.32,e.z);if(p){ctx.beginPath();ctx.moveTo(p[0]-5,p[1]-5);ctx.lineTo(p[0],p[1]);ctx.lineTo(p[0]+5,p[1]-5);ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();}}
 function onScreen(p){return p&&p[0]>=0&&p[0]<=w&&p[1]>=0&&p[1]<=h;}
 function writeText(s,x,y,color,font,alpha=1){
  ctx.globalAlpha=alpha;ctx.textAlign='center';ctx.textBaseline='bottom';ctx.font=font;ctx.lineJoin='round';ctx.strokeStyle='#111915';ctx.lineWidth=3;ctx.strokeText(s,x,y);ctx.fillStyle=color;ctx.fillText(s,x,y);ctx.globalAlpha=1;
@@ -41,10 +42,10 @@ function drawActorText(){
  const actors=[player,...combat.enemies];
  const size=Math.max(11,Math.min(15,h*.036)),lineHeight=size+3;
  for(const actor of actors){
-  const isPlayer=actor===player,alive=isPlayer?!combat.v.dead:actor.hp>0,head=isPlayer?1.62:1.48;
+  const isPlayer=actor===player,alive=isPlayer?!combat.v.dead:actor.hp>0,head=isPlayer?1.62:enemyType(actor).head;
   const anchor=project(actor.x,head,actor.z);if(!onScreen(anchor))continue;
-  const [x,y]=anchor,bar=(!isPlayer&&alive),gap=bar?17:7;
-  if(bar){ctx.fillStyle='#191715';ctx.fillRect(x-19,y-7,38,5);ctx.fillStyle=actor.stagger>0?'#d9c6a1':'#cb796a';ctx.fillRect(x-18,y-6,36*actor.hp/actor.maxHP,3);}
+  const [x,y]=anchor,bar=(!isPlayer&&alive),gap=bar?(actor.type==='swordsman'?17:29):7;
+  if(bar){ctx.fillStyle='#191715';ctx.fillRect(x-19,y-7,38,5);ctx.fillStyle=actor.stagger>0?'#d9c6a1':'#cb796a';ctx.fillRect(x-18,y-6,36*actor.hp/actor.maxHP,3);if(actor.type!=='swordsman')writeText(enemyType(actor).label.toUpperCase(),x,y-12,'#c7bca4','600 8px system-ui',.85);}
   const numbers=combat.texts.filter(t=>t.target===actor).slice(-4);
   let top=gap;
   for(let i=0;i<numbers.length;i++){

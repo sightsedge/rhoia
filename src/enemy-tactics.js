@@ -1,11 +1,29 @@
-export function preferredDistance(level){return [2.8,3.1,3.65,4.15,1.95][Math.min(5,Math.max(1,level))-1];}
-
+import {enemyType} from './enemy-types.js';
+export function preferredDistance(level,e){return enemyType(e).distance[Math.min(5,Math.max(1,level))-1];}
 export function attackSlots(level){return level===5?2:1;}
-
-export function selectAttackers(enemies,p,level,clear){
+export function rearPosition(e,p){const dx=e.x-p.x,dz=e.z-p.z,d=Math.hypot(dx,dz)||1;return (dx*Math.sin(p.yaw||0)+dz*Math.cos(p.yaw||0))/d<-.25;}
+// Reads only observable committed actions, not input or aim.
+export function opening(e,p,action,level){
+ if(level===5)return true;
+ if(level===4)return false;
+ if(action?.id==='focus')return true;
+ if(action&&['attack','beat','edge','arc'].includes(action.id)){
+  if(action.hit&&(!action.connected||action.t>=action.windup+.08))return true;
+  if(rearPosition(e,p))return true;
+ }
+ return level<=2&&rearPosition(e,p)&&(e.wait||0)>2.5;
+}
+export function flankDirection(e,p){
+ const dx=p.x-e.x,dz=p.z-e.z,d=Math.hypot(dx,dz)||1,ux=dx/d,uz=dz/d;
+ const fx=Math.sin(p.yaw||0),fz=Math.cos(p.yaw||0),tx=-uz,tz=ux;
+ const score=tx*(-fx)+tz*(-fz),side=Math.abs(score)>.08?Math.sign(score):e.side||1;
+ return {x:tx*side,z:tz*side};
+}
+export function selectAttackers(enemies,p,level,clear,action=null){
  const living=enemies.filter(e=>e.hp>0),active=living.filter(e=>['commit','windup','recovery','retreat'].includes(e.mode)&&e.stagger<=0);
  const selected=new Set(active.map(e=>e.id)),capacity=Math.max(0,attackSlots(level)-selected.size);
- const eligible=living.filter(e=>!selected.has(e.id)&&e.stagger<=0&&e.attackCD<=0&&e.mode==='guard'&&Math.hypot(e.x-p.x,e.z-p.z)<=preferredDistance(level)+.8&&clear(e.x,e.z,p.x,p.z));
- eligible.sort((a,b)=>(b.wait||0)-(a.wait||0)||Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z)||a.id-b.id);
+ const eligible=living.filter(e=>!selected.has(e.id)&&e.stagger<=0&&e.attackCD<=0&&e.mode==='guard'&&Math.hypot(e.x-p.x,e.z-p.z)<=preferredDistance(level,e)+.8&&clear(e.x,e.z,p.x,p.z)&&(e.type!=='skirmisher'||((e.openTime||0)>=.12&&opening(e,p,action,level))));
+ const priority=e=>(e.wait||0)+(e.type==='skirmisher'&&action?.id==='focus'?2:0)+(e.type==='vanguard'&&level>=3&&level<5?1.5:0);
+ eligible.sort((a,b)=>priority(b)-priority(a)||Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z)||a.id-b.id);
  for(const e of eligible.slice(0,capacity))selected.add(e.id);return selected;
 }

@@ -6,15 +6,18 @@ import { COMBO_WINDOW,attackSpec,nextStage,selectAttack,attackVictims } from './
 import { screenDirection,facing,shapeHit,sweptMove,newVitals,addStrain,takeDamage,recover,tickVitals,canStart,skillTarget,strainLevel,arnagaPower } from './combat-math.js';
 import { REFLEX,enemyAttack,directHP,reflexEligible,clockStep,enemyMotionStep,trackAngle,attackPhases } from './instinct-math.js';
 import { LEVELS } from './strain-config.js';
-import { preferredDistance,selectAttackers } from './enemy-tactics.js';
-export const combat={v:newVitals(),cooldowns:{},action:null,enemies:[],effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,reflexTrail:null,hpReveal:0,attackSerial:0};
+import { preferredDistance,selectAttackers,opening,flankDirection,rearPosition } from './enemy-tactics.js';
+import { enemyType,nextEnemySpecial,resistsInterrupt,ENCOUNTERS } from './enemy-types.js';
+import { M } from './geometry.js';
+export const combat={encounter:'baseline',v:newVitals(),cooldowns:{},action:null,enemies:[],effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,reflexTrail:null,hpReveal:0,attackSerial:0};
 const spawns=[[-6,-4],[6,4],[-5,5]];
 function spawnEncounter(){
- combat.enemies=spawns.map(([x,z],i)=>({x,z,id:i,yaw:Math.atan2(-x,-z),moveYaw:Math.atan2(-x,-z),vx:0,vz:0,hp:95,maxHP:95,mode:'guard',timer:0,flash:0,stagger:0,attackCD:1.6+i*.65,wait:0,side:i%2?1:-1,orbitTime:0,walkPhase:0,walkBlend:0,speech:null,barkDelay:0,barks:0,special:false,lungeRemaining:0,stepX:0,stepZ:0}));
+ const types=ENCOUNTERS[combat.encounter].types;
+ combat.enemies=types.map((type,i)=>{const [x,z]=types.length===1?[0,4]:spawns[i],hp=enemyType({type}).hp;return {x,z,type,id:i,yaw:Math.atan2(-x,-z),moveYaw:Math.atan2(-x,-z),vx:0,vz:0,hp,maxHP:hp,mode:'guard',timer:0,flash:0,stagger:0,attackCD:1.6+i*.65,wait:0,side:i%2?1:-1,orbitTime:0,walkPhase:0,walkBlend:0,speech:null,barkDelay:0,barks:0,special:false,lungeRemaining:0,stepX:0,stepZ:0,attackCount:0,openTime:0};});
  combat.grace=1.8;
 }
-export function resetCombat(){
- Object.assign(combat,{v:newVitals(),cooldowns:Object.fromEntries(Object.keys(SKILLS).map(k=>[k,0])),action:null,enemies:[],effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,reflexTrail:null,hpReveal:0,attackSerial:0});spawnEncounter();
+export function resetCombat(encounter='baseline'){
+ Object.assign(combat,{encounter:Object.hasOwn(ENCOUNTERS,encounter)?encounter:'baseline',v:newVitals(),cooldowns:Object.fromEntries(Object.keys(SKILLS).map(k=>[k,0])),action:null,enemies:[],effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,reflexTrail:null,hpReveal:0,attackSerial:0});spawnEncounter();
 }
 function message(s){combat.message=s;combat.messageTime=1.7;}
 function clear(x,z,tx,tz){const dx=tx-x,dz=tz-z,d=Math.hypot(dx,dz),n=Math.ceil(d/.2);for(let i=1;i<n;i++)if(!valid(x+dx*i/n,z+dz*i/n,.03))return false;return true;}
@@ -27,9 +30,12 @@ export function aimDirection(id){return id==='attack'?attackPreview().dir:skillT
 export function available(id){return !combat.reflex&&canStart(combat.v,SKILLS[id],combat.cooldowns[id]||0,combat.action!==null);}
 function setFacing(dir){player.yaw=Math.atan2(dir.x,dir.z);}
 function effect(id,x,z,dir,stage=0){combat.effects.push({id,x,z,dir,stage,life:.27,max:.27});}
-function damageEnemy(e,damage,stagger,color){
+function damageEnemy(e,damage,stagger,color,source='skill'){
  if(e.hp<=0)return;
- e.hp=Math.max(0,e.hp-damage);e.vx=e.vz=0;e.lungeRemaining=0;e.flash=.18;e.stagger=Math.max(e.stagger,stagger);e.mode='guard';e.timer=0;e.wait=0;e.attackCD=Math.max(e.attackCD,.65);
+ e.hp=Math.max(0,e.hp-damage);e.flash=.18;
+ if(e.hp===0||!resistsInterrupt(e,source)){
+  e.vx=e.vz=0;e.lungeRemaining=0;e.stagger=Math.max(e.stagger,stagger*enemyType(e).stagger);e.mode='guard';e.timer=0;e.wait=0;e.attackCD=Math.max(e.attackCD,.65);
+ }else combat.texts.push({target:e,value:'BRACED',life:.45,color:'#d7c5a2'});
  combat.texts.push({target:e,value:String(damage),life:.65,color});
  if(e.hp===0){combat.kills++;combat.texts.push({target:e,value:'DEFEATED',life:.75,color:'#e1d0a7'});}
 }
@@ -44,8 +50,8 @@ function discharge(levels){
   for(const e of combat.enemies){
    if(e.hp<=0)continue;const dx=e.x-x,dz=e.z-z,d=Math.hypot(dx,dz);
    if(d>s.radius+.3||!clear(x,z,e.x,e.z))continue;
-   damageEnemy(e,s.damage,s.stagger,s.color);
-   if(e.hp>0&&d>1e-5)sweptMove(e,{x:dx/d,z:dz/d},s.knockback,(nx,nz,r)=>valid(nx,nz,r)&&combat.enemies.every(o=>o===e||o.hp<=0||Math.hypot(o.x-nx,o.z-nz)>.62),.31);
+   damageEnemy(e,s.damage,s.stagger,s.color,'discharge');
+   if(e.hp>0&&d>1e-5)sweptMove(e,{x:dx/d,z:dz/d},s.knockback*enemyType(e).knockback,(nx,nz,r)=>valid(nx,nz,r)&&combat.enemies.every(o=>o===e||o.hp<=0||Math.hypot(o.x-nx,o.z-nz)>enemyType(e).radius+enemyType(o).radius),enemyType(e).radius);
   }
   message('STRAIN '+s.roman+' · DISCHARGE');
  }
@@ -65,9 +71,10 @@ function impact(a){
  const victims=a.id==='attack'?attackVictims(s,origin,a.dir,combat.enemies,a.target,clear):combat.enemies.filter(e=>e.hp>0&&shapeHit(s,origin.x,origin.z,a.dir,e.x,e.z,.30)&&clear(origin.x,origin.z,e.x,e.z));
  for(const e of victims){
   let damage=Math.round(s.damage*(a.power||1));
-  damageEnemy(e,damage,s.stagger||.13,s.color);
+  damageEnemy(e,damage,s.stagger||.13,s.color,a.id);
   count++;
  }
+ a.connected=count>0;
  if(count){combat.hitstop=a.id==='attack'?s.hitstop:.045;if(a.id==='attack')combat.swordImpact={stage:a.combo,count};try{navigator.vibrate?.(a.id==='attack'?12+a.combo*9:18);}catch{}}
 }
 export function cast(id,dir,input={x:0,y:0},aim=null){
@@ -119,7 +126,7 @@ function beginReflex(e,damage){
 export function resolveReflex(direction){
  const q=combat.reflex;if(!q||q.lead>0)return false;
  combat.reflex=null;const e=q.attacker;
- e.mode='recovery';e.timer=.65;e.attackCD=1.75;
+ e.mode='recovery';e.timer=enemyType(e).recovery;e.attackCD=enemyType(e).cooldown;
  const succeeded=direction===q.route.name,wasFocus=combat.action?.id==='focus';
  combat.action=null;player.vx=0;player.vz=0;
  if(!succeeded)resetCombo();
@@ -140,8 +147,8 @@ export function resolveReflex(direction){
  return succeeded;
 }
 export function tickReflex(realDt){const q=combat.reflex;if(q&&clockStep(q,realDt))resolveReflex(null);}
-function enemyValid(e,x,z,r=.31){
- return valid(x,z,r)&&Math.hypot(player.x-x,player.z-z)>=.80&&combat.enemies.every(o=>o===e||o.hp<=0||Math.hypot(o.x-x,o.z-z)>=.9);
+function enemyValid(e,x,z,r=enemyType(e).radius){
+ return valid(x,z,r)&&Math.hypot(player.x-x,player.z-z)>=.49+r&&combat.enemies.every(o=>o===e||o.hp<=0||Math.hypot(o.x-x,o.z-z)>=.28+r+enemyType(o).radius);
 }
 function animateEnemyStep(e,ox,oz,dt){
  const dx=e.x-ox,dz=e.z-oz,moved=Math.hypot(dx,dz);
@@ -173,23 +180,24 @@ function stopEnemy(e,dt){enemyMove(e,0,0,dt,0);}
 function lungeEnemy(e,distance,dt){
  if(distance<=0)return;
  const ox=e.x,oz=e.z;
- sweptMove(e,e.attackDir,distance,(x,z,r)=>enemyValid(e,x,z,r),.31);
+ sweptMove(e,e.attackDir,distance,(x,z,r)=>enemyValid(e,x,z,r),enemyType(e).radius);
  e.lungeRemaining=Math.max(0,e.lungeRemaining-distance);
  animateEnemyStep(e,ox,oz,dt);
 }
 // Predict the same collision-clamped final strike origin used by the lunge.
 export function enemyStrikeOrigin(e){
  const p={x:e.x,z:e.z};
- if(e.special&&e.attackDir&&e.lungeRemaining>0)sweptMove(p,e.attackDir,e.lungeRemaining,(x,z,r)=>enemyValid(e,x,z,r),.31);
+ if(e.special&&e.attackDir&&e.lungeRemaining>0)sweptMove(p,e.attackDir,e.lungeRemaining,(x,z,r)=>enemyValid(e,x,z,r),enemyType(e).radius);
  return p;
 }
 function updateEnemies(dt,slowOnly=false){
- const level=strainLevel(combat.v),desired=preferredDistance(level),selected=selectAttackers(combat.enemies,player,level,clear);
+ const level=strainLevel(combat.v),selected=selectAttackers(combat.enemies,player,level,clear,combat.action);
  for(const e of combat.enemies){
   if(e.hp<=0||e===combat.reflex?.attacker||(slowOnly&&e.mode!=='guard'))continue;e.walkBlend=Math.max(0,e.walkBlend-dt*7);e.flash=Math.max(0,e.flash-dt);e.attackCD=Math.max(0,e.attackCD-dt);
-  if(e.stagger>0){e.stagger=Math.max(0,e.stagger-dt);e.vx=e.vz=0;continue;}
+  if(e.stagger>0){e.stagger=Math.max(0,e.stagger-dt);e.vx=e.vz=0;e.openTime=0;continue;}
+  const profile=enemyType(e),desired=preferredDistance(level,e);
   const dx=player.x-e.x,dz=player.z-e.z,d=Math.hypot(dx,dz),ux=dx/Math.max(.001,d),uz=dz/Math.max(.001,d);
-  if(e.mode!=='windup'&&d>.001)e.yaw=trackAngle(e.yaw,Math.atan2(dx,dz),dt,7);
+  if(e.mode!=='windup'&&d>.001)e.yaw=trackAngle(e.yaw,Math.atan2(dx,dz),dt,profile.faceRate);
   if(e.mode==='windup'){
    const attack=enemyAttack(e),phases=attackPhases(attack,e.timer,dt);
    if(phases.trackDt>0&&d>.001){const yaw=trackAngle(Math.atan2(e.attackDir.x,e.attackDir.z),Math.atan2(dx,dz),phases.trackDt,attack.turnRate);e.attackDir=facing(yaw);}
@@ -200,31 +208,39 @@ function updateEnemies(dt,slowOnly=false){
     e.lungeRemaining=0;
     const landed=shapeHit({shape:'cone',range:attack.range,angle:attack.angle},e.x,e.z,e.attackDir||{x:ux,z:uz},player.x,player.z,.18)&&clear(e.x,e.z,player.x,player.z);
     if(reflexEligible(strainLevel(combat.v),e.special,landed,invulnerable())&&beginReflex(e,attack.damage))return;
-    e.mode='recovery';e.timer=.65;e.attackCD=level===5?1.1:1.75;
+    e.mode='recovery';e.timer=profile.recovery;e.attackCD=level===5?profile.collapseCD:profile.cooldown;
     if(landed)hitPlayer(attack.damage,e);
    }
    continue;
   }
-  if(e.mode==='recovery'){stopEnemy(e,dt);e.timer-=dt;if(e.timer<=0){e.mode='retreat';e.timer=1.35;}continue;}
-  if(e.mode==='retreat'){e.timer-=dt;if(d>=desired-.18||e.timer<=0){stopEnemy(e,dt);e.mode='guard';e.wait=0;}else enemyMove(e,-ux,-uz,dt,2.2);continue;}
+  if(e.mode==='recovery'){stopEnemy(e,dt);e.timer-=dt;if(e.timer<=0){e.mode='retreat';e.timer=profile.retreatTime;}continue;}
+  if(e.mode==='retreat'){e.timer-=dt;if(d>=desired-.18||e.timer<=0){stopEnemy(e,dt);e.mode='guard';e.wait=0;}else enemyMove(e,-ux,-uz,dt,profile.retreat);continue;}
   if(e.mode==='commit'){
    e.timer-=dt;
-   const nextSpecial=(combat.attackSerial+1)%3===2,reach=nextSpecial?1.9:1.35;
+   const nextSpecial=nextEnemySpecial(e,combat.attackSerial),reach=profile[nextSpecial?'special':'regular'].reach;
+   if(e.type==='skirmisher'&&level===4){stopEnemy(e,dt);e.mode='retreat';e.timer=profile.retreatTime;e.attackCD=.7;continue;}
    if(d<=reach&&clear(e.x,e.z,player.x,player.z)){
     stopEnemy(e,dt);
     if(Math.hypot(e.vx,e.vz)<=.12){
-     e.vx=e.vz=0;e.mode='windup';e.special=(++combat.attackSerial%3===2);const a=enemyAttack(e);e.timer=a.windup;e.lungeRemaining=a.lunge||0;
+     e.vx=e.vz=0;e.mode='windup';e.special=nextSpecial;e.attackCount++;if(e.type==='swordsman')combat.attackSerial++;const a=enemyAttack(e);e.timer=a.windup;e.lungeRemaining=a.lunge||0;
      const tx=player.x-e.x,tz=player.z-e.z,n=Math.hypot(tx,tz);e.attackDir=n>.001?{x:tx/n,z:tz/n}:facing(e.yaw);e.yaw=Math.atan2(e.attackDir.x,e.attackDir.z);
     }
    }else if(e.timer<=0||d>desired+2.8){stopEnemy(e,dt);e.mode='retreat';e.timer=.8;e.attackCD=.9;}
-   else enemyMove(e,dx,dz,dt,3.4);
+   else enemyMove(e,dx,dz,dt,profile.locomotion.maxSpeed);
    continue;
   }
   e.mode='guard';e.wait+=dt;
-  if(!slowOnly&&selected.has(e.id)){e.mode='commit';e.timer=level===4?2.4:2.0;e.wait=0;if(e.barkDelay<=0&&(e.barks===0||level===5)){const lines=level===5?['Now!','He is exposed!']:['Die, you dog!','On your guard!','Face me!'];e.speech={target:e,id:++combat.speechSeq,text:lines[(e.id+e.barks)%lines.length],level:1,life:1.8};e.barks++;e.barkDelay=9;}enemyMove(e,dx,dz,dt,3.4);continue;}
-  if(d>desired+.35)enemyMove(e,dx,dz,dt,1.65);
-  else if(d<desired-.35)enemyMove(e,-ux,-uz,dt,level>=3&&level<5?2.2:1.55);
-  else {e.orbitTime+=dt;if(!enemyMove(e,-uz*e.side,ux*e.side,dt,1.1)){e.side*=-1;e.orbitTime=0;}if(e.orbitTime>3.1+e.id*.4){e.side*=-1;e.orbitTime=0;}}
+  if(e.type==='skirmisher')e.openTime=opening(e,player,combat.action,level)?Math.min(.4,e.openTime+dt):0;
+  if(!slowOnly&&selected.has(e.id)){e.mode='commit';e.timer=e.type==='vanguard'?3.2:level===4?2.4:2.0;e.wait=0;e.openTime=0;if(e.barkDelay<=0&&(e.barks===0||level===5)){const lines=level===5?['Now!','He is exposed!']:['Die, you dog!','On your guard!','Face me!'];e.speech={target:e,id:++combat.speechSeq,text:lines[(e.id+e.barks)%lines.length],level:1,life:1.8};e.barks++;e.barkDelay=9;}enemyMove(e,dx,dz,dt,profile.locomotion.maxSpeed);continue;}
+  if(e.type==='skirmisher'){
+   if(d<desired-.35)enemyMove(e,-ux,-uz,dt,profile.retreat);
+   else if(d>desired+.45)enemyMove(e,dx,dz,dt,profile.approach);
+   else if(rearPosition(e,player)&&level<4)stopEnemy(e,dt);
+   else {const flank=flankDirection(e,player);if(!enemyMove(e,flank.x,flank.z,dt,profile.orbit))e.side*=-1;}
+  }else if(d>desired+.35)enemyMove(e,dx,dz,dt,profile.approach);
+  else if(d<desired-.35)enemyMove(e,-ux,-uz,dt,e.type==='vanguard'?profile.retreat:level>=3&&level<5?2.2:1.55);
+  else if(e.type==='vanguard')stopEnemy(e,dt);
+  else {e.orbitTime+=dt;if(!enemyMove(e,-uz*e.side,ux*e.side,dt,profile.orbit)){e.side*=-1;e.orbitTime=0;}if(e.orbitTime>3.1+e.id*.4){e.side*=-1;e.orbitTime=0;}}
  }
 }
 function tickPresentation(dt){
@@ -260,8 +276,21 @@ export function updateCombat(dt,input){
  if(combat.grace>0)combat.grace=Math.max(0,combat.grace-dt);else updateEnemies(dt);
  if(!combat.cleared&&combat.enemies.every(e=>e.hp<=0)){combat.cleared=true;message('ENCOUNTER CLEARED');}
 }
+function drawArchetype(r,e){
+ const heavy=e.type==='vanguard',scale=heavy?1.30:.92,profile=enemyType(e),stride=Math.sin(e.walkPhase)*e.walkBlend,bob=Math.abs(stride)*.045,wind=e.mode==='windup'?Math.max(0,Math.min(1,1-e.timer/enemyAttack(e).windup)):0,follow=e.mode==='recovery'?e.timer/profile.recovery:0;
+ const color=e.flash>0?'#f3d4b6':e.stagger>0?'#a28d70':heavy?'#62665c':'#75634b',root=M.trs(e.x,bob,e.z,scale,scale,scale,e.yaw,wind*.09,0),d=(...args)=>r.draw(obj(...args),root);
+ r.draw(obj('disc',e.x,.045,e.z,heavy?1.12:.68,.022,heavy?.91:.58,'#2b2724'));
+ const forward=e.stepX*Math.sin(e.yaw)+e.stepZ*Math.cos(e.yaw),side=e.stepX*Math.cos(e.yaw)-e.stepZ*Math.sin(e.yaw);
+ for(const s of [-1,1]){const k=stride*s*.17;d('cube',s*.18+k*side,.24+Math.max(0,k)*.3,k*forward,heavy?.24:.16,.43,.22,'#3c413c',0,k*forward,k*side);d('cube',s*.18+k*side,.085,k*forward+.06,heavy?.26:.18,.15,.30,'#303730');}
+ d('taper',0,.70,0,heavy?.79:.52,.79,heavy?.55:.36,color,0,Math.PI);d('cube',0,.48,0,heavy?.78:.55,.12,.47,'#66543e');d('sphere',0,1.17,.02,.37,.42,.37,'#b39478');
+ if(heavy){d('cube',0,1.30,0,.46,.28,.44,'#838778');d('cube',0,1.18,.20,.35,.09,.08,'#373d36');for(const s of [-1,1]){d('cube',s*.43,1.02,0,.38,.25,.45,'#858779',0,0,s*.15);d('cube',s*.38,.77,.11,.22,.38,.23,'#565d54',0,wind*.4);}}
+ else{d('cone',0,1.31,-.04,.46,.37,.43,'#454d3d');d('cube',0,1.12,.15,.35,.12,.10,'#5c5846');d('taper',0,.66,-.19,.58,.83,.18,'#56634e',0,.12);for(const s of [-1,1])d('cube',s*.31,.79,.08,.16,.38,.17,'#565443',0,wind*.3);}
+ const swing=wind?-1.4*wind:follow?1.35*follow:0,hand=M.mul(root,M.trs(heavy?.38:.32,.79,.22,1,1,1,swing,heavy?1.12+wind*.55:.8+wind*.7,0));const weapon=(...args)=>r.draw(obj(...args),hand);
+ if(heavy){weapon('cube',0,.38,0,.10,1.0,.10,'#584c3e');weapon('cube',0,.91,0,.52,.27,.30,'#a1a398');weapon('cube',0,.91,0,.21,.32,.33,'#777e73');}
+ else {weapon('cube',0,.06,0,.07,.20,.07,'#574838');weapon('cube',0,.17,0,.22,.06,.08,'#bbab86');weapon('cube',0,.43,0,.075,.48,.05,'#b9c1b7');weapon('cone',0,.71,0,.075,.10,.05,'#c9cfc2');}
+}
 export function drawEnemies(r,time){
- for(const e of combat.enemies){if(e.hp<=0)continue;
+ for(const e of combat.enemies){if(e.hp<=0)continue;if(e.type&&e.type!=='swordsman'){drawArchetype(r,e);continue;}
   const c=e.flash>0?'#f3d4b6':e.mode==='windup'?'#bd6754':e.mode==='commit'?'#946053':e.mode==='retreat'?'#665953':'#774b42',body=e.stagger>0?'#a28d70':c;
   r.draw(obj('disc',e.x,.045,e.z,.79,.022,.67,'#2b2724'));
   const stride=Math.sin(e.walkPhase)*e.walkBlend,bob=Math.abs(stride)*.055,recoil=e.flash/.18*.12,wind=e.mode==='windup'?Math.max(0,Math.min(1,1-e.timer/enemyAttack(e).windup)):0,follow=e.mode==='recovery'?e.timer/.65:0;

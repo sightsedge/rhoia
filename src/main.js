@@ -6,6 +6,7 @@ import { BabylonRenderer,loadBabylon,BABYLON_VERSION } from './babylon-renderer.
 import { combat,resetCombat,updateCombat,drawEnemies,playerPose,available,tickReflex,nextAttackStage } from './combat.js';
 import { strainLevel,levelProgress } from './combat-math.js';
 import { LEVELS } from './strain-config.js';
+import {ENCOUNTERS} from './enemy-types.js';
 import { speakLine,stopVoice } from './voice.js';
 import { enableSkills,cancelAim,aiming } from './skill-input.js';
 import { drawOverlay } from './combat-overlay.js';
@@ -27,7 +28,8 @@ function syncControls(){
 }
 function orientationChanged(){last=0;syncControls();}
 portrait.addEventListener?.('change',orientationChanged);window.addEventListener('resize',orientationChanged);document.addEventListener('visibilitychange',orientationChanged);
-function reset(){stopVoice();lastSpeech=null;lastImpact=null;lastDischarge=null;keys.clear();resetAnchor();cancelAim();Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0});resetCamera();Object.assign(cam,{x:0,z:0,zoom:1});resetCombat();elapsed=0;paused=false;$('#pauseCover').hidden=true;previousMode='';syncControls();updateHUD();}
+let encounter='baseline';
+function reset(){stopVoice();lastSpeech=null;lastImpact=null;lastDischarge=null;keys.clear();resetAnchor();cancelAim();Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0});resetCamera();Object.assign(cam,{x:0,z:0,zoom:1});resetCombat(encounter);$('#encounterSelect').value=encounter;elapsed=0;paused=false;$('#pauseCover').hidden=true;previousMode='';syncControls();updateHUD();}
 function updateHUD(){
  const v=combat.v,level=strainLevel(v),style=LEVELS[level-1],diamond=$('#strainDiamond'),focus=combat.action?.id==='focus'?combat.action:null;
  diamond.dataset.level=String(level);diamond.style.setProperty('--strain-color',style.color);diamond.setAttribute('aria-label','Refocus, Strain '+style.name+' '+style.roman);
@@ -35,7 +37,7 @@ function updateHUD(){
  diamond.classList.toggle('refocusing',!!focus);diamond.classList.toggle('flashing',combat.flash>0);diamond.classList.toggle('interrupted',combat.refocusInterrupt>0);
  $('#strainText').textContent=style.name;$('#strainText').style.color=style.color;
  $('#hpRow').hidden=!v.collapsed&&!v.dead&&combat.hpReveal<=0;$('#hpText').textContent='HP '+v.hp+' / 100';$('#hpFill').style.width=v.hp+'%';
- $('#mission').textContent=combat.kills+' / 3';const banner=v.dead?'ALMAR HAS FALLEN':combat.cleared&&combat.messageTime>0?'ENCOUNTER CLEARED':combat.grace>0?'PREPARE YOURSELF':'';$('#progress').textContent=banner;$('#progress').hidden=!banner;
+ $('#mission').textContent=combat.kills+' / '+combat.enemies.length;const banner=v.dead?'ALMAR HAS FALLEN':combat.cleared&&combat.messageTime>0?'ENCOUNTER CLEARED':combat.grace>0?'PREPARE YOURSELF':'';$('#progress').textContent=banner;$('#progress').hidden=!banner;
  $('#combatMessage').textContent=!v.dead&&!combat.cleared&&combat.messageTime>0&&combat.message.includes('INTERRUPTED')?combat.message:'';
  const speech=combat.speech;
  if(speech&&speech.life>0&&speech!==lastSpeech&&!suspended()){lastSpeech=speech;speakLine(speech.text,speech.level);}
@@ -44,6 +46,8 @@ function updateHUD(){
  if(combat.dischargeAudio&&combat.dischargeAudio!==lastDischarge&&!suspended()){lastDischarge=combat.dischargeAudio;playDischarge(lastDischarge.level);}
  for(const b of buttons){const id=b.dataset.skill,cd=combat.cooldowns[id]||0;b.classList.toggle('unavailable',!available(id));b.querySelector('.cooldown').textContent=cd>.1?cd<1?cd.toFixed(1):String(Math.ceil(cd)):'';}
 }
+for(const [id,s] of Object.entries(ENCOUNTERS)){const option=document.createElement('option');option.value=id;option.textContent=s.label+' — '+s.description;$('#encounterSelect').append(option);}
+$('#loadEncounter').addEventListener('click',()=>{encounter=$('#encounterSelect').value;reset();});
 $('#reset').addEventListener('click',reset);
 $('#pause').addEventListener('click',()=>{if(!ready||portrait.matches)return;paused=!paused;$('#pauseCover').hidden=!paused;keys.clear();release();last=0;syncControls();});
 $('#resume').addEventListener('click',()=>$('#pause').click());
