@@ -1,0 +1,9 @@
+{
+  "name": "rhoia",
+  "version": "0.0.1-b",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
