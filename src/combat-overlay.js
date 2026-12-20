@@ -33,7 +33,6 @@ function shape(s,x,z,d,fill,stroke){
  else if(s.shape==='cone'){const a=Math.atan2(d.z,d.x),pts=[[x,y,z]];for(let i=0;i<=28;i++){const q=a-s.angle/2+s.angle*i/28;pts.push([x+Math.cos(q)*s.range,y,z+Math.sin(q)*s.range]);}polygon(pts,fill,stroke);}
  else ring(x,z,1.15,fill,stroke);
 }
-function highlightEnemy(e,color){if(!e||e.hp<=0)return;ring(e.x,e.z,enemyType(e).radius+.22,color+'22',color);const p=project(e.x,enemyType(e).head+.32,e.z);if(p){ctx.beginPath();ctx.moveTo(p[0]-5,p[1]-5);ctx.lineTo(p[0],p[1]);ctx.lineTo(p[0]+5,p[1]-5);ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();}}
 function onScreen(p){return p&&p[0]>=0&&p[0]<=w&&p[1]>=0&&p[1]<=h;}
 function writeText(s,x,y,color,font,alpha=1){
  ctx.globalAlpha=alpha;ctx.textAlign='center';ctx.textBaseline='bottom';ctx.font=font;ctx.lineJoin='round';ctx.strokeStyle='#111915';ctx.lineWidth=3;ctx.strokeText(s,x,y);ctx.fillStyle=color;ctx.fillText(s,x,y);ctx.globalAlpha=1;
@@ -97,12 +96,10 @@ export function drawOverlay(cam,software=false,elapsed=0){
  if(aiming){
   const a=aiming,preview=a.id==='attack'?attackPreview(a.dragged?a.dir:null,a.stage):null,s=preview?attackSpec(a.stage):SKILLS[a.id],d=preview?preview.dir:a.dir||(a.id==='dodge'?screenDirection(readInput().x,readInput().y)||facing(player.yaw):aimDirection(a.id));const c=a.cancel?'#fa8174':preview?'#f2d4a0':'#a8e1e8';
   ring(player.x,player.z,s.range,null,c+'80',[4,5]);shape(s,player.x,player.z,d,c+'30',c);
-  if(preview&&!a.cancel)for(const e of preview.targets)highlightEnemy(e,c);
  }
  const strike=combat.action;
  if(strike?.id==='attack'&&!strike.hit){
   const s=attackSpec(strike.combo);shape(s,strike.origin.x,strike.origin.z,strike.dir,'#f4e5c316','#e6cca1a0');
-  if(strike.combo<3)highlightEnemy(strike.target,'#f2d4a0');
  }
  for(const f of combat.effects){ctx.globalAlpha=Math.max(0,f.life/f.max);const s=f.id==='attack'?attackSpec(f.stage):SKILLS[f.id];shape(s,f.x,f.z,f.dir,s.color+'60',s.color);ctx.globalAlpha=1;}
  if(combat.action?.id==='focus'){const a=combat.action;ring(player.x,player.z,1.0,null,'#a8dbb9');ring(player.x,player.z,1.0*Math.min(1,a.t/a.duration),'#a8dbb94a',null);}

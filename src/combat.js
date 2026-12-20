@@ -68,7 +68,7 @@ function impact(a){
  if(s.lunge){player.distance+=sweptMove(player,a.dir,s.lunge,valid);}
  effect(a.id,origin.x,origin.z,a.dir,a.combo);
  let count=0;
- const victims=a.id==='attack'?attackVictims(s,origin,a.dir,combat.enemies,a.target,clear):combat.enemies.filter(e=>e.hp>0&&shapeHit(s,origin.x,origin.z,a.dir,e.x,e.z,.30)&&clear(origin.x,origin.z,e.x,e.z));
+ const victims=a.id==='attack'?attackVictims(s,origin,a.dir,combat.enemies,clear):combat.enemies.filter(e=>e.hp>0&&shapeHit(s,origin.x,origin.z,a.dir,e.x,e.z,.30)&&clear(origin.x,origin.z,e.x,e.z));
  for(const e of victims){
   let damage=Math.round(s.damage*(a.power||1));
   damageEnemy(e,damage,s.stagger||.13,s.color,a.id);
@@ -77,21 +77,16 @@ function impact(a){
  a.connected=count>0;
  if(count){combat.hitstop=a.id==='attack'?s.hitstop:.045;if(a.id==='attack')combat.swordImpact={stage:a.combo,count};try{navigator.vibrate?.(a.id==='attack'?12+a.combo*9:18);}catch{}}
 }
-export function cast(id,dir,input={x:0,y:0},aim=null){
+export function cast(id,dir,input={x:0,y:0}){
  if(!available(id))return false;
  const stage=id==='attack'?nextAttackStage():0,s=id==='attack'?attackSpec(stage):SKILLS[id],v=combat.v;
- let target=null;
- if(id==='attack'){
-  // The release preview and the committed attack share the identical target selection.
-  const preview=aim&&aim.stage===stage?aim.preview:attackPreview(dir,stage);
-  dir=preview.dir;target=stage<3?preview.targets[0]||null:null;
- }
+ if(id==='attack')dir=attackPreview(dir,stage).dir;
  if(!dir)dir=id==='dodge'?(screenDirection(input.x,input.y)||facing(player.yaw)):id==='focus'?facing(player.yaw):aimDirection(id);
  const length=Math.hypot(dir.x,dir.z);if(!length)return false;dir={x:dir.x/length,z:dir.z/length};
  if(id!=='focus')setFacing(dir);
  if(id!=='attack'&&id!=='dodge')resetCombo();
  const focusTime=v.collapsed?2:1,level=strainLevel(v),power=s.strain?arnagaPower(level):1,recovery=s.strain?[1,1.05,1.12,1.25][level-1]:1;
- combat.action={id,dir,t:0,power,duration:id==='focus'?focusTime:s.windup+(s.duration-s.windup)*recovery,windup:id==='focus'?focusTime:s.windup,hit:false,origin:{x:player.x,z:player.z},combo:stage,target,collapsed:v.collapsed};
+ combat.action={id,dir,t:0,power,duration:id==='focus'?focusTime:s.windup+(s.duration-s.windup)*recovery,windup:id==='focus'?focusTime:s.windup,hit:false,origin:{x:player.x,z:player.z},combo:stage,collapsed:v.collapsed};
  combat.cooldowns[id]=s.cd;
  if(s.strain)discharge(addStrain(v,s.strain));
  if(id==='attack'){const n=Math.hypot(player.vx,player.vz),cap=3.6*.4*(v.collapsed?.65:1);if(n>cap){player.vx*=cap/n;player.vz*=cap/n;}}else if(id!=='focus'){player.vx=0;player.vz=0;}

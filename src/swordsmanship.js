@@ -13,25 +13,16 @@ export function attackContains(s,origin,dir,e){
  }
  return shapeHit(s,origin.x,origin.z,dir,e.x,e.z,radius);
 }
+// Auto aim supplies a direction only. No target identity is carried into an attack.
 export function selectAttack(s,p,enemies,dir,clear){
+ if(dir)return {dir};
  const valid=enemies.filter(e=>e.hp>0&&Math.hypot(e.x-p.x,e.z-p.z)<=s.range+(e.type&&e.type!=='swordsman'?enemyType(e).radius:TARGET_RADIUS)&&clear(p.x,p.z,e.x,e.z));
- if(!dir){
-  const sorted=valid.slice().sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z)||a.id-b.id);
-  const target=sorted[0],d=target?Math.hypot(target.x-p.x,target.z-p.z):0;
-  dir=d>1e-6?{x:(target.x-p.x)/d,z:(target.z-p.z)/d}:facing(p.yaw);
-  if(s.stage<3)return {dir,targets:target&&attackContains(s,p,dir,target)?[target]:[]};
- }
- const targets=valid.filter(e=>attackContains(s,p,dir,e));
- if(s.stage<3){
-  const lateral=e=>Math.abs((e.x-p.x)*dir.z-(e.z-p.z)*dir.x);
-  targets.sort((a,b)=>lateral(a)-lateral(b)||Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z)||a.id-b.id);
-  return {dir,targets:targets.slice(0,1)};
- }
- return {dir,targets};
+ valid.sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z)||a.id-b.id);
+ const target=valid[0],d=target?Math.hypot(target.x-p.x,target.z-p.z):0;
+ return {dir:d>1e-6?{x:(target.x-p.x)/d,z:(target.z-p.z)/d}:facing(p.yaw)};
 }
-export function attackVictims(s,origin,dir,enemies,locked,clear){
- const pool=s.stage<3?(locked?[locked]:[]):enemies;
- return pool.filter(e=>e.hp>0&&attackContains(s,origin,dir,e)&&clear(origin.x,origin.z,e.x,e.z));
+export function attackVictims(s,origin,dir,enemies,clear){
+ return enemies.filter(e=>e.hp>0&&attackContains(s,origin,dir,e)&&clear(origin.x,origin.z,e.x,e.z));
 }
 function smooth(t){t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);}
 function mix(a,b,t){return a+(b-a)*smooth(t);}

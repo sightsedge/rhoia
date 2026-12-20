@@ -1,6 +1,6 @@
 import { AIMABLE, SKILLS } from './skills.js';
 import { screenDirection } from './combat-math.js';
-import { aimDirection, available, cast, attackPreview, nextAttackStage, setAttackAiming } from './combat.js';
+import { aimDirection, available, cast, nextAttackStage, setAttackAiming } from './combat.js';
 import { readInput } from './input.js';
 export let aiming=null;
 let enabled=false;
@@ -30,7 +30,7 @@ for(const button of buttons){const id=button.dataset.skill;
   stick.hidden=false;cancel.hidden=false;tip.hidden=false;tip.textContent='Release to cast · Drag to × to cancel';button.classList.add('aiming');button.setPointerCapture(e.pointerId);
  });
  button.addEventListener('pointermove',e=>{if(aiming?.pointer===e.pointerId){update(e);e.preventDefault();}});
- button.addEventListener('pointerup',e=>{if(aiming?.pointer!==e.pointerId)return;update(e);const a=aiming,dir=a.dragged?a.dir:null,locked=a.id==='attack'?{stage:a.stage,preview:attackPreview(dir,a.stage)}:null;cancelAim();if(!a.cancel&&enabled)cast(a.id,dir,readInput(),locked);});
+ button.addEventListener('pointerup',e=>{if(aiming?.pointer!==e.pointerId)return;update(e);const a=aiming,dir=a.dragged?a.dir:null;cancelAim();if(!a.cancel&&enabled)cast(a.id,dir,readInput());});
  for(const event of ['pointercancel','lostpointercapture'])button.addEventListener(event,e=>{if(aiming?.pointer===e.pointerId)cancelAim();});
 }
 window.addEventListener('blur',cancelAim);window.addEventListener('resize',cancelAim);document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelAim();});
