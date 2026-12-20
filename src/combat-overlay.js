@@ -4,7 +4,7 @@ import { M } from './geometry.js';
 import { cameraFrame,perspectiveMatrix } from './control-math.js';
 import { player } from './player.js';
 import { SKILLS } from './skills.js';
-import { combat,aimDirection } from './combat.js';
+import { combat,aimDirection,enemyStrikeOrigin } from './combat.js';
 import { aiming } from './skill-input.js';
 import { LEVELS } from './strain-config.js';
 import { facing,screenDirection,strainLevel } from './combat-math.js';
@@ -61,7 +61,7 @@ export function drawOverlay(cam,software=false,elapsed=0){
  if(w!==nw||h!==nh||canvas.width!==Math.round(nw*dpr)){w=nw;h=nh;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
  const f=cameraFrame(cam,w/Math.max(1,h));vp=M.mul(software?M.ortho(f.halfHeight*f.aspect,f.halfHeight):perspectiveMatrix(f.fov,f.aspect),M.view(f.eye,f.target));
- for(const e of combat.enemies){if(e.hp<=0)continue;if(e.mode==='windup'){const a=enemyAttack(e),s={shape:'cone',range:a.range,angle:a.angle},d=e.attackDir||facing(e.yaw),fill=e.special?'#e9b66535':'#dc695b36',stroke=e.special?'#f0c581':'#ec8b78';shape(s,e.x,e.z,d,fill,stroke);shape({...s,range:a.range*Math.max(.05,1-e.timer/a.windup)},e.x,e.z,d,e.special?'#f2c27465':'#e36d5750',null);}}
+ for(const e of combat.enemies){if(e.hp<=0)continue;if(e.mode==='windup'){const a=enemyAttack(e),s={shape:'cone',range:a.range,angle:a.angle},d=e.attackDir||facing(e.yaw),fill=e.special?'#e9b66535':'#dc695b36',stroke=e.special?'#f0c581':'#ec8b78';const origin=enemyStrikeOrigin(e);shape(s,origin.x,origin.z,d,fill,stroke);shape({...s,range:a.range*Math.max(.05,1-e.timer/a.windup)},origin.x,origin.z,d,e.special?'#f2c27465':'#e36d5750',null);}}
  const level=strainLevel(combat.v),style=LEVELS[level-1],time=elapsed;
  if(level>1&&level<5){
   ring(player.x,player.z,.64+level*.12,style.color+'15',style.color+'80');

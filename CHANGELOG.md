@@ -1,5 +1,10 @@
 # RHOIA changelog
 
+## 0.0.5a — Combat Tuning
+- Shared momentum solver for enemy locomotion (3.4m/s cap, same acceleration/braking and sharp pivots), independent guarded facing, directional footwork and collision-aware steering. Enemies brake before winding up; ordinary commit range 1.35m, special commit range 1.9m.
+- Special strike: 2.4m cone from final attack origin, 120 degrees, .45s windup; .25s limited tracking (180 degrees/s), followed by .20s locked .6m collision-checked lunge. Telegraph previews the collision-clamped final origin. Normal strikes unchanged.
+- Arnaga Reflex distance 2.5m; safe-route checks, .9s window, 8 Strain, 18 HP failure damage and special cadence unchanged. No changes to Almar's movement parameters. Browser/mobile playtest still needed.
+
 ## 0.0.5 — Weight & Instinct
 - Landscape-only orientation overlay; portrait and hidden document suspend simulation and QTE clock, release inputs and preserve manual pause state.
 - Run cap 3.6m/s, gradual acceleration/braking, reduced speed through turns, braking before >90° pivots. Dodge and lunges remain committed motions.

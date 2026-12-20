@@ -2,13 +2,13 @@ import { player, updatePlayer } from './player.js';
 import { valid, obj } from './world.js';
 import { SKILLS } from './skills.js';
 import { screenDirection,facing,shapeHit,sweptMove,newVitals,addStrain,takeDamage,recover,tickVitals,canStart,skillTarget,strainLevel,arnagaPower } from './combat-math.js';
-import { REFLEX,enemyAttack,directHP,reflexEligible,clockStep } from './instinct-math.js';
+import { REFLEX,enemyAttack,directHP,reflexEligible,clockStep,enemyMotionStep,trackAngle,attackPhases } from './instinct-math.js';
 import { LEVELS } from './strain-config.js';
 import { preferredDistance,selectAttackers } from './enemy-tactics.js';
 export const combat={v:newVitals(),cooldowns:{},action:null,enemies:[],effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,combo:0,comboTimer:0,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,reflexTrail:null,hpReveal:0,attackSerial:0};
 const spawns=[[-6,-4],[6,4],[-5,5]];
 function spawnEncounter(){
- combat.enemies=spawns.map(([x,z],i)=>({x,z,id:i,yaw:0,hp:95,maxHP:95,mode:'guard',timer:0,flash:0,stagger:0,attackCD:1.6+i*.65,wait:0,side:i%2?1:-1,orbitTime:0,walkPhase:0,walkBlend:0,speech:null,barkDelay:0,barks:0,special:false}));
+ combat.enemies=spawns.map(([x,z],i)=>({x,z,id:i,yaw:Math.atan2(-x,-z),moveYaw:Math.atan2(-x,-z),vx:0,vz:0,hp:95,maxHP:95,mode:'guard',timer:0,flash:0,stagger:0,attackCD:1.6+i*.65,wait:0,side:i%2?1:-1,orbitTime:0,walkPhase:0,walkBlend:0,speech:null,barkDelay:0,barks:0,special:false,lungeRemaining:0,stepX:0,stepZ:0}));
  combat.grace=1.8;
 }
 export function resetCombat(){
@@ -22,7 +22,7 @@ function setFacing(dir){player.yaw=Math.atan2(dir.x,dir.z);}
 function effect(id,x,z,dir){combat.effects.push({id,x,z,dir,life:.27,max:.27});}
 function damageEnemy(e,damage,stagger,color){
  if(e.hp<=0)return;
- e.hp=Math.max(0,e.hp-damage);e.flash=.18;e.stagger=Math.max(e.stagger,stagger);e.mode='guard';e.timer=0;e.wait=0;e.attackCD=Math.max(e.attackCD,.65);
+ e.hp=Math.max(0,e.hp-damage);e.vx=e.vz=0;e.lungeRemaining=0;e.flash=.18;e.stagger=Math.max(e.stagger,stagger);e.mode='guard';e.timer=0;e.wait=0;e.attackCD=Math.max(e.attackCD,.65);
  combat.texts.push({target:e,value:String(damage),life:.65,color});
  if(e.hp===0){combat.kills++;combat.texts.push({target:e,value:'DEFEATED',life:.75,color:'#e1d0a7'});}
 }
@@ -100,7 +100,7 @@ function beginReflex(e,damage){
  const routes=safeReflexRoutes(e);if(!routes.length)return false;
  const route=routes[Math.floor(Math.random()*routes.length)];
  combat.reflex={attacker:e,route,damage,lead:REFLEX.lead,remaining:REFLEX.window};
- e.timer=0;player.vx=0;player.vz=0;return true;
+ e.timer=0;e.vx=e.vz=0;e.lungeRemaining=0;player.vx=0;player.vz=0;return true;
 }
 export function resolveReflex(direction){
  const q=combat.reflex;if(!q||q.lead>0)return false;
@@ -125,47 +125,91 @@ export function resolveReflex(direction){
  return succeeded;
 }
 export function tickReflex(realDt){const q=combat.reflex;if(q&&clockStep(q,realDt))resolveReflex(null);}
+function enemyValid(e,x,z,r=.31){
+ return valid(x,z,r)&&Math.hypot(player.x-x,player.z-z)>=.80&&combat.enemies.every(o=>o===e||o.hp<=0||Math.hypot(o.x-x,o.z-z)>=.9);
+}
+function animateEnemyStep(e,ox,oz,dt){
+ const dx=e.x-ox,dz=e.z-oz,moved=Math.hypot(dx,dz);
+ e.walkPhase+=moved*8;
+ if(moved>1e-6){e.stepX=dx/moved;e.stepZ=dz/moved;e.walkBlend=Math.min(1,moved/Math.max(.001,dt)/1.65);}
+ else e.walkBlend=Math.max(0,e.walkBlend-dt*8);
+ return moved;
+}
 function enemyMove(e,dx,dz,dt,speed=1.7){
- const d=Math.hypot(dx,dz);if(d<1e-6)return false;const step=Math.min(d,speed*dt),ux=dx/d,uz=dz/d;
+ const d=Math.hypot(dx,dz),ux=d>1e-6?dx/d:0,uz=d>1e-6?dz/d:0;
  const candidates=[[ux,uz],[ux*.707-uz*.707,uz*.707+ux*.707],[ux*.707+uz*.707,uz*.707-ux*.707],[-uz,ux],[uz,-ux]];
- for(const [x,z] of candidates){
-  const nx=e.x+x*step,nz=e.z+z*step;
-  if(!valid(nx,nz,.31)||Math.hypot(player.x-nx,player.z-nz)<.80||combat.enemies.some(o=>o!==e&&o.hp>0&&Math.hypot(o.x-nx,o.z-nz)<.9))continue;
-  e.x=nx;e.z=nz;e.walkPhase+=step*8;e.walkBlend=1;return true;
+ let desired=[0,0],found=d<=1e-6;
+ if(d>1e-6)for(const [x,z] of candidates){
+  const probe=Math.min(.38,d);
+  if(enemyValid(e,e.x+x*probe,e.z+z*probe)){desired=[x,z];found=true;break;}
  }
- return false;
+ const ox=e.x,oz=e.z;
+ Object.assign(e,enemyMotionStep(e,desired[0],desired[1],dt,speed));
+ const nx=e.x+e.vx*dt,nz=e.z+e.vz*dt;
+ if(enemyValid(e,nx,nz)){e.x=nx;e.z=nz;}
+ else{
+  if(enemyValid(e,nx,e.z))e.x=nx;else e.vx=0;
+  if(enemyValid(e,e.x,nz))e.z=nz;else e.vz=0;
+ }
+ animateEnemyStep(e,ox,oz,dt);
+ return found;
+}
+function stopEnemy(e,dt){enemyMove(e,0,0,dt,0);}
+function lungeEnemy(e,distance,dt){
+ if(distance<=0)return;
+ const ox=e.x,oz=e.z;
+ sweptMove(e,e.attackDir,distance,(x,z,r)=>enemyValid(e,x,z,r),.31);
+ e.lungeRemaining=Math.max(0,e.lungeRemaining-distance);
+ animateEnemyStep(e,ox,oz,dt);
+}
+// Predict the same collision-clamped final strike origin used by the lunge.
+export function enemyStrikeOrigin(e){
+ const p={x:e.x,z:e.z};
+ if(e.special&&e.attackDir&&e.lungeRemaining>0)sweptMove(p,e.attackDir,e.lungeRemaining,(x,z,r)=>enemyValid(e,x,z,r),.31);
+ return p;
 }
 function updateEnemies(dt,slowOnly=false){
  const level=strainLevel(combat.v),desired=preferredDistance(level),selected=selectAttackers(combat.enemies,player,level,clear);
  for(const e of combat.enemies){
   if(e.hp<=0||e===combat.reflex?.attacker||(slowOnly&&e.mode!=='guard'))continue;e.walkBlend=Math.max(0,e.walkBlend-dt*7);e.flash=Math.max(0,e.flash-dt);e.attackCD=Math.max(0,e.attackCD-dt);
-  if(e.stagger>0){e.stagger=Math.max(0,e.stagger-dt);continue;}
+  if(e.stagger>0){e.stagger=Math.max(0,e.stagger-dt);e.vx=e.vz=0;continue;}
   const dx=player.x-e.x,dz=player.z-e.z,d=Math.hypot(dx,dz),ux=dx/Math.max(.001,d),uz=dz/Math.max(.001,d);
-  e.yaw=e.mode==='windup'&&e.attackDir?Math.atan2(e.attackDir.x,e.attackDir.z):Math.atan2(dx,dz);
+  if(e.mode!=='windup'&&d>.001)e.yaw=trackAngle(e.yaw,Math.atan2(dx,dz),dt,7);
   if(e.mode==='windup'){
+   const attack=enemyAttack(e),phases=attackPhases(attack,e.timer,dt);
+   if(phases.trackDt>0&&d>.001){const yaw=trackAngle(Math.atan2(e.attackDir.x,e.attackDir.z),Math.atan2(dx,dz),phases.trackDt,attack.turnRate);e.attackDir=facing(yaw);}
+   e.yaw=Math.atan2(e.attackDir.x,e.attackDir.z);
+   lungeEnemy(e,phases.lungeDistance,dt);
    e.timer-=dt;
-   if(e.timer<=0){
-    const attack=enemyAttack(e),landed=shapeHit({shape:'cone',range:attack.range,angle:attack.angle},e.x,e.z,e.attackDir||{x:ux,z:uz},player.x,player.z,.18)&&clear(e.x,e.z,player.x,player.z);
+   if(e.timer<=1e-8){
+    e.lungeRemaining=0;
+    const landed=shapeHit({shape:'cone',range:attack.range,angle:attack.angle},e.x,e.z,e.attackDir||{x:ux,z:uz},player.x,player.z,.18)&&clear(e.x,e.z,player.x,player.z);
     if(reflexEligible(strainLevel(combat.v),e.special,landed,invulnerable())&&beginReflex(e,attack.damage))return;
     e.mode='recovery';e.timer=.65;e.attackCD=level===5?1.1:1.75;
     if(landed)hitPlayer(attack.damage,e);
    }
    continue;
   }
-  if(e.mode==='recovery'){e.timer-=dt;if(e.timer<=0){e.mode='retreat';e.timer=1.35;}continue;}
-  if(e.mode==='retreat'){e.timer-=dt;if(d>=desired-.18||e.timer<=0){e.mode='guard';e.wait=0;}else enemyMove(e,-ux,-uz,dt,2.15);continue;}
+  if(e.mode==='recovery'){stopEnemy(e,dt);e.timer-=dt;if(e.timer<=0){e.mode='retreat';e.timer=1.35;}continue;}
+  if(e.mode==='retreat'){e.timer-=dt;if(d>=desired-.18||e.timer<=0){stopEnemy(e,dt);e.mode='guard';e.wait=0;}else enemyMove(e,-ux,-uz,dt,2.2);continue;}
   if(e.mode==='commit'){
    e.timer-=dt;
-   if(d<=1.35&&clear(e.x,e.z,player.x,player.z)){e.mode='windup';e.special=(++combat.attackSerial%3===2);e.timer=enemyAttack(e).windup;e.attackDir={x:ux,z:uz};}
-   else if(e.timer<=0||d>desired+2.8){e.mode='retreat';e.timer=.8;e.attackCD=.9;}
-   else enemyMove(e,dx,dz,dt,level===5?3.2:2.65);
+   const nextSpecial=(combat.attackSerial+1)%3===2,reach=nextSpecial?1.9:1.35;
+   if(d<=reach&&clear(e.x,e.z,player.x,player.z)){
+    stopEnemy(e,dt);
+    if(Math.hypot(e.vx,e.vz)<=.12){
+     e.vx=e.vz=0;e.mode='windup';e.special=(++combat.attackSerial%3===2);const a=enemyAttack(e);e.timer=a.windup;e.lungeRemaining=a.lunge||0;
+     const tx=player.x-e.x,tz=player.z-e.z,n=Math.hypot(tx,tz);e.attackDir=n>.001?{x:tx/n,z:tz/n}:facing(e.yaw);e.yaw=Math.atan2(e.attackDir.x,e.attackDir.z);
+    }
+   }else if(e.timer<=0||d>desired+2.8){stopEnemy(e,dt);e.mode='retreat';e.timer=.8;e.attackCD=.9;}
+   else enemyMove(e,dx,dz,dt,3.4);
    continue;
   }
   e.mode='guard';e.wait+=dt;
-  if(!slowOnly&&selected.has(e.id)){e.mode='commit';e.timer=level===4?2.4:2.0;e.wait=0;if(e.barkDelay<=0&&(e.barks===0||level===5)){const lines=level===5?['Now!','He is exposed!']:['Die, you dog!','On your guard!','Face me!'];e.speech={target:e,id:++combat.speechSeq,text:lines[(e.id+e.barks)%lines.length],level:1,life:1.8};e.barks++;e.barkDelay=9;}continue;}
+  if(!slowOnly&&selected.has(e.id)){e.mode='commit';e.timer=level===4?2.4:2.0;e.wait=0;if(e.barkDelay<=0&&(e.barks===0||level===5)){const lines=level===5?['Now!','He is exposed!']:['Die, you dog!','On your guard!','Face me!'];e.speech={target:e,id:++combat.speechSeq,text:lines[(e.id+e.barks)%lines.length],level:1,life:1.8};e.barks++;e.barkDelay=9;}enemyMove(e,dx,dz,dt,3.4);continue;}
   if(d>desired+.35)enemyMove(e,dx,dz,dt,1.65);
-  else if(d<desired-.35)enemyMove(e,-ux,-uz,dt,level>=3&&level<5?2.1:1.55);
-  else {e.orbitTime+=dt;if(!enemyMove(e,-uz*e.side,ux*e.side,dt,.85)){e.side*=-1;e.orbitTime=0;}if(e.orbitTime>3.1+e.id*.4){e.side*=-1;e.orbitTime=0;}}
+  else if(d<desired-.35)enemyMove(e,-ux,-uz,dt,level>=3&&level<5?2.2:1.55);
+  else {e.orbitTime+=dt;if(!enemyMove(e,-uz*e.side,ux*e.side,dt,1.1)){e.side*=-1;e.orbitTime=0;}if(e.orbitTime>3.1+e.id*.4){e.side*=-1;e.orbitTime=0;}}
  }
 }
 function tickPresentation(dt){
@@ -205,7 +249,7 @@ export function drawEnemies(r,time){
   r.draw(obj('taper',e.x,.65+bob,e.z,.64,.83,.48,body,e.yaw,Math.PI-recoil+wind*.12));
   r.draw(obj('sphere',e.x,1.15+bob,e.z,.40,.43,.4,'#aa8a70'));
   r.draw(obj('cube',e.x,1.29+bob,e.z,.43,.22,.42,'#55443e',e.yaw));
-  for(const s of [-1,1]){const x=e.x+Math.cos(e.yaw)*s*.18+Math.sin(e.yaw)*stride*s*.16,z=e.z-Math.sin(e.yaw)*s*.18+Math.cos(e.yaw)*stride*s*.16;r.draw(obj('cube',x,.24,z,.19,.43,.22,'#443c38',e.yaw,stride*s*.32));}
+  for(const s of [-1,1]){const x=e.x+Math.cos(e.yaw)*s*.18+e.stepX*stride*s*.16,z=e.z-Math.sin(e.yaw)*s*.18+e.stepZ*stride*s*.16,forward=e.stepX*Math.sin(e.yaw)+e.stepZ*Math.cos(e.yaw),sideways=e.stepX*Math.cos(e.yaw)-e.stepZ*Math.sin(e.yaw);r.draw(obj('cube',x,.24+Math.max(0,stride*s)*.06,z,.19,.43,.22,'#443c38',e.yaw,stride*s*.32*forward,stride*s*.24*sideways));}
   const raised=['guard','windup','commit'].includes(e.mode);r.draw(obj('cube',e.x+Math.cos(e.yaw)*.36+Math.sin(e.yaw)*.19,.82+(raised?.14:0),e.z-Math.sin(e.yaw)*.36+Math.cos(e.yaw)*.19,.09,.7,.12,'#b6ada1',e.yaw+(wind?-.9*wind:follow?1.05*follow:0),raised?.9+wind*.6:follow?1.35:.35));
  }
 }
