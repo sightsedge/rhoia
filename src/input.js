@@ -1,0 +1,7 @@
+const input={x:0,y:0};const keys=new Set();let joyId=null,jx=0,jy=0;const stick=document.querySelector('#stick'),knob=document.querySelector('#knob');
+function joy(e){let b=stick.getBoundingClientRect(),dx=e.clientX-(b.left+b.width/2),dy=e.clientY-(b.top+b.height/2),radius=b.width*.33,len=Math.hypot(dx,dy);let m=Math.max(radius,len);jx=dx/m;jy=dy/m;knob.style.transform=`translate(${jx*radius}px,${jy*radius}px)`;}
+stick.addEventListener('pointerdown',e=>{if(joyId!==null)return;joyId=e.pointerId;stick.setPointerCapture(e.pointerId);joy(e);e.preventDefault()});stick.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joy(e)});function release(e){if(e&&e.pointerId!==joyId)return;joyId=null;jx=jy=0;knob.style.transform='translate(0px,0px)';}for(let ev of ['pointerup','pointercancel','lostpointercapture'])stick.addEventListener(ev,release);window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){keys.add(k);e.preventDefault()}});window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>{keys.clear();release()});
+function readInput(){let x=jx+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),y=jy+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0),n=Math.max(1,Math.hypot(x,y));input.x=x/n;input.y=y/n;return input;}
+
+
+export { keys, release, readInput };
