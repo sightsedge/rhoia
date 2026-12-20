@@ -3,7 +3,7 @@ import { player,drawAlmar } from './player.js';
 import { keys,release,readInput,resetAnchor,enableMovement } from './input.js';
 import { Renderer,SoftwareRenderer } from './legacy-renderer.js';
 import { BabylonRenderer,loadBabylon,BABYLON_VERSION } from './babylon-renderer.js';
-import { combat,resetCombat,updateCombat,drawEnemies,playerPose,available,tickReflex } from './combat.js';
+import { combat,resetCombat,updateCombat,drawEnemies,playerPose,available,tickReflex,nextAttackStage } from './combat.js';
 import { strainLevel,levelProgress } from './combat-math.js';
 import { LEVELS } from './strain-config.js';
 import { speakLine,stopVoice } from './voice.js';
@@ -12,7 +12,8 @@ import { drawOverlay } from './combat-overlay.js';
 import { enablePan,resetCamera,updateCamera } from './camera-control.js';
 import { REFLEX } from './instinct-math.js';
 import { updateReflexUI } from './reflex-input.js';
-let lastSpeech=null;
+import { playSwordImpact } from './sword-audio.js';
+let lastSpeech=null,lastImpact=null;
 let renderer,cam={x:0,z:0,zoom:1},last=0,elapsed=0,paused=false,ready=false,frames=0,fpsTime=0,dtSum=0;
 const $=s=>document.querySelector(s),buttons=[...document.querySelectorAll('[data-skill]')],empty=new Set();
 const portrait=matchMedia('(orientation: portrait)');
@@ -25,7 +26,7 @@ function syncControls(){
 }
 function orientationChanged(){last=0;syncControls();}
 portrait.addEventListener?.('change',orientationChanged);window.addEventListener('resize',orientationChanged);document.addEventListener('visibilitychange',orientationChanged);
-function reset(){stopVoice();lastSpeech=null;keys.clear();resetAnchor();cancelAim();Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0});resetCamera();Object.assign(cam,{x:0,z:0,zoom:1});resetCombat();elapsed=0;paused=false;$('#pauseCover').hidden=true;previousMode='';syncControls();updateHUD();}
+function reset(){stopVoice();lastSpeech=null;lastImpact=null;keys.clear();resetAnchor();cancelAim();Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0});resetCamera();Object.assign(cam,{x:0,z:0,zoom:1});resetCombat();elapsed=0;paused=false;$('#pauseCover').hidden=true;previousMode='';syncControls();updateHUD();}
 function updateHUD(){
  const v=combat.v,level=strainLevel(v),style=LEVELS[level-1],diamond=$('#strainDiamond'),focus=combat.action?.id==='focus'?combat.action:null;
  diamond.dataset.level=String(level);diamond.style.setProperty('--strain-color',style.color);diamond.setAttribute('aria-label','Refocus, Strain '+style.name+' '+style.roman);
@@ -37,6 +38,8 @@ function updateHUD(){
  $('#combatMessage').textContent=!v.dead&&!combat.cleared&&combat.messageTime>0&&combat.message.includes('INTERRUPTED')?combat.message:'';
  const speech=combat.speech;
  if(speech&&speech.life>0&&speech!==lastSpeech&&!suspended()){lastSpeech=speech;speakLine(speech.text,speech.level);}
+ const attackStage=combat.action?.id==='attack'?combat.action.combo:nextAttackStage();const attackButton=$('[data-skill=attack]');attackButton.dataset.stage=String(attackStage);$('#attackStage').textContent=['I','II','III'][attackStage-1];attackButton.setAttribute('aria-label','Attack '+['I','II','III'][attackStage-1]);
+ if(combat.swordImpact&&combat.swordImpact!==lastImpact&&!suspended()){lastImpact=combat.swordImpact;playSwordImpact(lastImpact.stage,lastImpact.count);}
  for(const b of buttons){const id=b.dataset.skill,cd=combat.cooldowns[id]||0;b.classList.toggle('unavailable',!available(id));b.querySelector('.cooldown').textContent=cd>.1?cd<1?cd.toFixed(1):String(Math.ceil(cd)):'';}
 }
 $('#reset').addEventListener('click',reset);

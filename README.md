@@ -1,16 +1,18 @@
 # RHOIA
 Mobile-first action RPG prototype by Sight's Edge.
 
-Current development build: **0.0.5a** (Combat Tuning).
+Current development build: **0.0.6** (Swordsmanship).
 
 ## Run locally
 Serve the repository root over HTTP, e.g. `python -m http.server 8000`, then open http://localhost:8000. Do not open index.html as a local file: ES modules require HTTP on most browsers.
 
-Landscape only: portrait and backgrounding pause gameplay; landscape resumes unless manually paused. Touch and drag anywhere in the lower-left movement area. The larger joystick appears centered at the touch origin and remains there until the next touch. Keyboard controls remain for developer testing only. Defeat three swordsmen who guard, circle and selectively engage using the same momentum solver as Almar. Special attacks track briefly then commit to a collision-checked lunge. Tap the four-level Strain diamond to Refocus. At Strain I or II, an imminent special strike may trigger Arnaga Reflex: follow the swipe prompt to evade for Strain; failing damages actual HP. Drag empty space on the right to look around; release to return to Almar. Pause contains build, engine, FPS, restart, fullscreen and the temporary voice toggle. Tap skills for auto-aim, or hold and drag I/II/III or Dodge to direct the cast; release on the cancel zone to abort. Refocus is a self-channel. The pause menu shows whether Babylon or the legacy fallback is active. The Babylon 8.47.2 library is loaded from cdnjs; no build step or npm install required. Internet is needed for the Babylon library until it is bundled.
+Landscape only: portrait and backgrounding pause gameplay; landscape resumes unless manually paused. Touch and drag anywhere in the lower-left movement area. The larger joystick appears centered at the touch origin and remains there until the next touch. Keyboard controls remain for developer testing only. Defeat three swordsmen who guard, circle and selectively engage using the same momentum solver as Almar. Special attacks track briefly then commit to a collision-checked lunge. Tap the four-level Strain diamond to Refocus. At Strain I or II, an imminent special strike may trigger Arnaga Reflex: follow the swipe prompt to evade for Strain; failing damages actual HP. Drag empty space on the right to look around; release to return to Almar. Pause contains build, engine, FPS, restart, fullscreen and the temporary voice toggle. Tap Attack or skills for auto-aim, or hold and drag to select a direction; Attack I/II lock one highlighted enemy, Attack III sweeps a 120-degree cone; release on the cancel zone to abort. Refocus is a self-channel. The pause menu shows whether Babylon or the legacy fallback is active. The Babylon 8.47.2 library is loaded from cdnjs; no build step or npm install required. Internet is needed for the Babylon library until it is bundled.
 
 ## Source
 - src/main.js: startup, loop and HUD
-- src/skills.js: provisional ability definitions
+- src/skills.js: provisional ability and sword sequence definitions
+- src/swordsmanship.js: single-target selection, combo specs and attack animation
+- src/sword-audio.js: provisional synthesized hit sounds
 - src/combat.js: combat simulation, enemies and waves
 - src/combat-math.js: pure targeting and locked Strain levels
 - src/strain-config.js: level visuals, discharge and dialogue

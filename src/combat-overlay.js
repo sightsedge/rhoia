@@ -3,8 +3,9 @@ import { projectPoint,textAnchor } from './presentation-math.js';
 import { M } from './geometry.js';
 import { cameraFrame,perspectiveMatrix } from './control-math.js';
 import { player } from './player.js';
+import { attackSpec } from './swordsmanship.js';
 import { SKILLS } from './skills.js';
-import { combat,aimDirection,enemyStrikeOrigin } from './combat.js';
+import { combat,aimDirection,enemyStrikeOrigin,attackPreview } from './combat.js';
 import { aiming } from './skill-input.js';
 import { LEVELS } from './strain-config.js';
 import { facing,screenDirection,strainLevel } from './combat-math.js';
@@ -21,10 +22,16 @@ function polygon(points,fill,stroke,dash=[]){
 function ring(x,z,r,fill,stroke,dash=[]){const pts=[];for(let i=0;i<40;i++){const a=i*Math.PI/20;pts.push([x+Math.cos(a)*r,.075,z+Math.sin(a)*r]);}polygon(pts,fill,stroke,dash);}
 function shape(s,x,z,d,fill,stroke){
  const y=.09;
- if(s.shape==='line'){const a=s.width/2,l=s.range,px=d.z*a,pz=-d.x*a;polygon([[x+px,y,z+pz],[x+d.x*l+px,y,z+d.z*l+pz],[x+d.x*l-px,y,z+d.z*l-pz],[x-px,y,z-pz]],fill,stroke);}
+ if(s.shape==='corridor'){
+  const a=s.radius,l=s.range,px=d.z*a,pz=-d.x*a,pts=[[x+px,y,z+pz],[x+d.x*Math.sqrt(l*l-a*a)+px,y,z+d.z*Math.sqrt(l*l-a*a)+pz]];
+  const angle=Math.atan2(d.z,d.x),edge=Math.asin(a/l);
+  for(let i=0;i<=12;i++){const q=angle-edge+2*edge*i/12;pts.push([x+l*Math.cos(q),y,z+l*Math.sin(q)]);}
+  pts.push([x-px,y,z-pz]);polygon(pts,fill,stroke);
+ }else if(s.shape==='line'){const a=s.width/2,l=s.range,px=d.z*a,pz=-d.x*a;polygon([[x+px,y,z+pz],[x+d.x*l+px,y,z+d.z*l+pz],[x+d.x*l-px,y,z+d.z*l-pz],[x-px,y,z-pz]],fill,stroke);}
  else if(s.shape==='cone'){const a=Math.atan2(d.z,d.x),pts=[[x,y,z]];for(let i=0;i<=28;i++){const q=a-s.angle/2+s.angle*i/28;pts.push([x+Math.cos(q)*s.range,y,z+Math.sin(q)*s.range]);}polygon(pts,fill,stroke);}
  else ring(x,z,1.15,fill,stroke);
 }
+function highlightEnemy(e,color){if(!e||e.hp<=0)return;ring(e.x,e.z,.53,color+'22',color);const p=project(e.x,1.8,e.z);if(p){ctx.beginPath();ctx.moveTo(p[0]-5,p[1]-5);ctx.lineTo(p[0],p[1]);ctx.lineTo(p[0]+5,p[1]-5);ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();}}
 function onScreen(p){return p&&p[0]>=0&&p[0]<=w&&p[1]>=0&&p[1]<=h;}
 function writeText(s,x,y,color,font,alpha=1){
  ctx.globalAlpha=alpha;ctx.textAlign='center';ctx.textBaseline='bottom';ctx.font=font;ctx.lineJoin='round';ctx.strokeStyle='#111915';ctx.lineWidth=3;ctx.strokeText(s,x,y);ctx.fillStyle=color;ctx.fillText(s,x,y);ctx.globalAlpha=1;
@@ -74,9 +81,17 @@ export function drawOverlay(cam,software=false,elapsed=0){
   const center=project(f.x,.85,f.z);if(center){for(let i=0;i<12;i++){const a=i*Math.PI/6,tip=project(f.x+Math.cos(a)*rad,.25+(1-p)*1.1,f.z+Math.sin(a)*rad);if(!tip)continue;ctx.strokeStyle=c;ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(...center);ctx.lineTo(...tip);ctx.stroke();}}
   ctx.globalAlpha=1;
  }
- if(aiming){const a=aiming,s=SKILLS[a.id],d=a.dir||(a.id==='dodge'?screenDirection(readInput().x,readInput().y)||facing(player.yaw):aimDirection(a.id));const c=a.cancel?'#fa8174':'#a8e1e8';
- ring(player.x,player.z,s.range,null,c+'80',[4,5]);shape(s,player.x,player.z,d,c+'30',c);}
- for(const f of combat.effects){ctx.globalAlpha=Math.max(0,f.life/f.max);const s=SKILLS[f.id];shape(s,f.x,f.z,f.dir,s.color+'60',s.color);ctx.globalAlpha=1;}
+ if(aiming){
+  const a=aiming,preview=a.id==='attack'?attackPreview(a.dragged?a.dir:null,a.stage):null,s=preview?attackSpec(a.stage):SKILLS[a.id],d=preview?preview.dir:a.dir||(a.id==='dodge'?screenDirection(readInput().x,readInput().y)||facing(player.yaw):aimDirection(a.id));const c=a.cancel?'#fa8174':preview?'#f2d4a0':'#a8e1e8';
+  ring(player.x,player.z,s.range,null,c+'80',[4,5]);shape(s,player.x,player.z,d,c+'30',c);
+  if(preview&&!a.cancel)for(const e of preview.targets)highlightEnemy(e,c);
+ }
+ const strike=combat.action;
+ if(strike?.id==='attack'&&!strike.hit){
+  const s=attackSpec(strike.combo);shape(s,strike.origin.x,strike.origin.z,strike.dir,'#f4e5c316','#e6cca1a0');
+  if(strike.combo<3)highlightEnemy(strike.target,'#f2d4a0');
+ }
+ for(const f of combat.effects){ctx.globalAlpha=Math.max(0,f.life/f.max);const s=f.id==='attack'?attackSpec(f.stage):SKILLS[f.id];shape(s,f.x,f.z,f.dir,s.color+'60',s.color);ctx.globalAlpha=1;}
  if(combat.action?.id==='focus'){const a=combat.action;ring(player.x,player.z,1.0,null,'#a8dbb9');ring(player.x,player.z,1.0*Math.min(1,a.t/a.duration),'#a8dbb94a',null);}
  const trail=combat.reflexTrail;if(trail){const alpha=Math.max(0,trail.life/trail.max),end=project(combat.action?.id==='reflex'?player.x:trail.x+trail.dir.x*trail.distance,.6,combat.action?.id==='reflex'?player.z:trail.z+trail.dir.z*trail.distance);if(end){for(let i=0;i<4;i++){const p=project(trail.x,.35+i*.18,trail.z);if(!p)continue;ctx.globalAlpha=alpha*(.35+i*.12);ctx.strokeStyle='#b9eee0';ctx.lineWidth=2+i*.5;ctx.beginPath();ctx.moveTo(...p);ctx.lineTo(...end);ctx.stroke();}ctx.globalAlpha=1;}}
  drawActorText();

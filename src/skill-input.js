@@ -1,6 +1,6 @@
 import { AIMABLE, SKILLS } from './skills.js';
 import { screenDirection } from './combat-math.js';
-import { aimDirection, available, cast } from './combat.js';
+import { aimDirection, available, cast, attackPreview, nextAttackStage, setAttackAiming } from './combat.js';
 import { readInput } from './input.js';
 export let aiming=null;
 let enabled=false;
@@ -14,7 +14,7 @@ function update(e){
  const k=Math.max(cap,d);stick.style.setProperty('--dx',dx/k*cap+'px');stick.style.setProperty('--dy',dy/k*cap+'px');cancel.classList.toggle('over',a.cancel);tip.textContent=a.cancel?'Release to cancel':'Release to cast · Drag to × to cancel';
 }
 export function cancelAim(){
- const a=aiming;aiming=null;cancel.hidden=true;stick.hidden=true;tip.hidden=true;cancel.classList.remove('over');
+ const a=aiming;aiming=null;setAttackAiming(false);cancel.hidden=true;stick.hidden=true;tip.hidden=true;cancel.classList.remove('over');
  if(a){a.button.classList.remove('aiming');if(a.button.hasPointerCapture(a.pointer))a.button.releasePointerCapture(a.pointer);}
 }
 for(const button of buttons){const id=button.dataset.skill;
@@ -24,12 +24,13 @@ for(const button of buttons){const id=button.dataset.skill;
   if(!AIMABLE.includes(id)){cast(id,null,readInput());return;}
   const b=button.getBoundingClientRect();
   const radius=Math.max(30,b.width*.68);
-  aiming={id,pointer:e.pointerId,button,x:e.clientX,y:e.clientY,radius,dir:id==='dodge'?(screenDirection(readInput().x,readInput().y)||null):aimDirection(id),dragged:false,cancel:false};
+  aiming={id,pointer:e.pointerId,button,x:e.clientX,y:e.clientY,radius,dir:id==='dodge'?(screenDirection(readInput().x,readInput().y)||null):aimDirection(id),dragged:false,cancel:false,stage:id==='attack'?nextAttackStage():0};
+  if(id==='attack')setAttackAiming(true);
   stick.style.left=e.clientX+'px';stick.style.top=e.clientY+'px';stick.style.width=radius*2+'px';stick.style.setProperty('--dx','0px');stick.style.setProperty('--dy','0px');
   stick.hidden=false;cancel.hidden=false;tip.hidden=false;tip.textContent='Release to cast · Drag to × to cancel';button.classList.add('aiming');button.setPointerCapture(e.pointerId);
  });
  button.addEventListener('pointermove',e=>{if(aiming?.pointer===e.pointerId){update(e);e.preventDefault();}});
- button.addEventListener('pointerup',e=>{if(aiming?.pointer!==e.pointerId)return;update(e);const a=aiming;cancelAim();if(!a.cancel&&enabled)cast(a.id,a.dragged?a.dir:null,readInput());});
+ button.addEventListener('pointerup',e=>{if(aiming?.pointer!==e.pointerId)return;update(e);const a=aiming,dir=a.dragged?a.dir:null,locked=a.id==='attack'?{stage:a.stage,preview:attackPreview(dir,a.stage)}:null;cancelAim();if(!a.cancel&&enabled)cast(a.id,dir,readInput(),locked);});
  for(const event of ['pointercancel','lostpointercapture'])button.addEventListener(event,e=>{if(aiming?.pointer===e.pointerId)cancelAim();});
 }
 window.addEventListener('blur',cancelAim);window.addEventListener('resize',cancelAim);document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelAim();});

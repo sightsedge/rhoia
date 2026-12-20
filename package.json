@@ -1,6 +1,6 @@
 {
   "name": "rhoia",
-  "version": "0.0.5-a",
+  "version": "0.0.6",
   "private": true,
   "type": "module",
   "scripts": {

@@ -1,5 +1,11 @@
 # RHOIA changelog
 
+## 0.0.6 — Swordsmanship
+- Attack joins the hold/drag/release/cancel aiming system. Tap auto-selects a nearby visible enemy. I/II use a .45m-radius directional corridor, 1.85m reach with .30m target radius; only the selected enemy can take damage, rechecked against the fixed attack corridor and line of sight at impact. No retarget or damage to new entrants. III hits all enemies in a 120-degree cone at impact.
+- Windup .40/.40/.45s; impact follow-through .10/.10/.15s; recovery .20/.20/.30s. Damage 18/22/28, zero Strain, no additional cooldown. Graduated hitstop and provisional synthesized impact sounds, independent pause-menu SFX toggle.
+- 1.2s continuation window starts after full recovery, held attack aim and manual dodge preserve remaining time, cancel does not consume stage, offensive skills/Refocus reset; successful Reflex preserves the last completed stage, failure resets. Roman stage shown on Attack; weighted swing and target highlights.
+- No changes to enemy tuning, movement or Reflex timing. Headless combat checks passed; audio, browser, multitouch and balance require playtest.
+
 ## 0.0.5a — Combat Tuning
 - Shared momentum solver for enemy locomotion (3.4m/s cap, same acceleration/braking and sharp pivots), independent guarded facing, directional footwork and collision-aware steering. Enemies brake before winding up; ordinary commit range 1.35m, special commit range 1.9m.
 - Special strike: 2.4m cone from final attack origin, 120 degrees, .45s windup; .25s limited tracking (180 degrees/s), followed by .20s locked .6m collision-checked lunge. Telegraph previews the collision-clamped final origin. Normal strikes unchanged.

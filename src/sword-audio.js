@@ -1,0 +1,24 @@
+// Provisional synthesized impacts; no downloaded audio assets.
+const button=document.querySelector('#sfx');
+let enabled=true,context=null,busyUnlock=false;
+const Audio=window.AudioContext||window.webkitAudioContext;
+function refresh(){button.textContent=!Audio?'SFX N/A':enabled?'SFX ON':'SFX OFF';button.setAttribute('aria-pressed',String(enabled&&!!Audio));}
+function unlock(){
+ if(!Audio||!enabled||busyUnlock)return;
+ try{if(!context)context=new Audio();if(context.state==='suspended'){busyUnlock=true;context.resume().catch(()=>{}).finally(()=>busyUnlock=false);}}catch{}
+}
+document.addEventListener('pointerdown',unlock,true);
+button.addEventListener('click',()=>{enabled=!enabled;if(enabled)unlock();refresh();});
+export function playSwordImpact(stage,count){
+ if(!enabled||!context||context.state!=='running')return;
+ try{
+  const now=context.currentTime,duration=.07+stage*.024,rate=context.sampleRate;
+  const buf=context.createBuffer(1,Math.ceil(rate*duration),rate),data=buf.getChannelData(0);
+  for(let i=0;i<data.length;i++){const t=i/rate;data[i]=(Math.random()*2-1)*Math.exp(-t/(duration*.21));}
+  const src=context.createBufferSource(),filter=context.createBiquadFilter(),g=context.createGain();
+  src.buffer=buf;filter.type='bandpass';filter.frequency.value=1300+stage*450;filter.Q.value=.7;
+  g.gain.value=.09+stage*.026+Math.min(3,count)*.012;src.connect(filter);filter.connect(g);g.connect(context.destination);src.start(now);
+  const osc=context.createOscillator(),low=context.createGain();osc.type='triangle';osc.frequency.setValueAtTime(145-stage*15,now);osc.frequency.exponentialRampToValueAtTime(48,now+duration);low.gain.setValueAtTime(.055+stage*.022,now);low.gain.exponentialRampToValueAtTime(.001,now+duration);osc.connect(low);low.connect(context.destination);osc.start(now);osc.stop(now+duration);
+ }catch{}
+}
+refresh();
