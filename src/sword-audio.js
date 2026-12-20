@@ -35,3 +35,8 @@ export function playDischarge(level){
   if(!collapse){const rate=context.sampleRate,buf=context.createBuffer(1,Math.ceil(rate*duration),rate),data=buf.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*Math.exp(-i/rate/(duration*.20));const noise=context.createBufferSource(),bp=context.createBiquadFilter(),ng=context.createGain();noise.buffer=buf;bp.type='lowpass';bp.frequency.value=600+level*300;ng.gain.value=.04+level*.018;noise.connect(bp);bp.connect(ng);ng.connect(context.destination);noise.start(now+.025);}
  }catch{}
 }
+
+export function playContraction(level){
+ if(!enabled||!context||context.state!=='running')return;
+ try{const t=context.currentTime,d=[0,0,.32,.49,.65,.81][level]||.3,osc=context.createOscillator(),gain=context.createGain();osc.type='sine';osc.frequency.setValueAtTime(level===5?90:43,t);osc.frequency.exponentialRampToValueAtTime(level===5?27:90+level*14,t+d);gain.gain.setValueAtTime(.001,t);gain.gain.linearRampToValueAtTime(.025+level*.008,t+d*.55);gain.gain.exponentialRampToValueAtTime(.001,t+d);osc.connect(gain);gain.connect(context.destination);osc.start(t);osc.stop(t+d);}catch{}
+}
