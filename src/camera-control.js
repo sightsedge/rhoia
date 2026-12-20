@@ -29,6 +29,7 @@ export function updateCamera(dt,player,combat,elapsed){
  if(strongest&&!aiming&&!drag){desired=strongest===4?1.09:strongest===3?1.05:1.02;shake=(strongest===4?.075:strongest===3?.035:.012)*Math.min(1,combat.flash/.26);}
  if(combat.v.collapsed&&!aiming&&!drag&&!strongest)desired=.97;
  if(aiming||drag)desired=1;
- zoom=easeToward(zoom,desired,dt,6);
+ if(combat.reflex){const e=combat.reflex.attacker;desired=.65;shake=0;base.x=easeToward(base.x,player.x*.68+e.x*.32,dt,16);base.z=easeToward(base.z,player.z*.68+e.z*.32,dt,16);offset.x=easeToward(offset.x,0,dt,20);offset.z=easeToward(offset.z,0,dt,20);}
+ zoom=easeToward(zoom,desired,dt,combat.reflex?18:6);
  return {x:base.x+offset.x+Math.sin(elapsed*47)*shake,z:base.z+offset.z+Math.cos(elapsed*39)*shake,zoom};
 }

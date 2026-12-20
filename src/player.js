@@ -1,9 +1,16 @@
+import { motionStep } from './instinct-math.js';
 import { swingAngle } from './presentation-math.js';
 import { M } from './geometry.js';
 import { obj, valid } from './world.js';
 const player={x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0};
-function updatePlayer(dt,input){const a=input.x,b=input.y,mag=Math.min(1,Math.hypot(a,b)),q=Math.SQRT1_2;const dx=(a+b)*q,dz=(-a+b)*q;let speed=4.6;let alpha=1-Math.exp(-dt*(mag>.01?16:22));player.vx+=(dx*speed-player.vx)*alpha;player.vz+=(dz*speed-player.vz)*alpha;let ox=player.x,oz=player.z;let nx=ox+player.vx*dt,nz=oz+player.vz*dt;if(valid(nx,oz))player.x=nx;else player.vx=0;if(valid(player.x,nz))player.z=nz;else player.vz=0;let moved=Math.hypot(player.x-ox,player.z-oz);player.distance+=moved;if(mag>.06){let goal=Math.atan2(dx,dz),diff=Math.atan2(Math.sin(goal-player.yaw),Math.cos(goal-player.yaw));player.yaw+=diff*(1-Math.exp(-dt*18))}player.phase+=moved*8;return moved;}
-function drawAlmar(r,t,pose=null,condition={level:1,flash:0}){let pace=Math.min(1,Math.hypot(player.vx,player.vz)/4.6),s=Math.sin(player.phase)*pace,bob=Math.abs(Math.sin(player.phase))*pace*.055;const collapsed=condition.level===5,unstable=condition.level===4?.055*Math.sin(t*18):condition.level===3?.025*Math.sin(t*12):0;const focus=pose?.id==='focus',dodge=pose?.id==='dodge',attack=pose&&!focus&&!dodge,breath=focus?Math.sin(pose.progress*Math.PI)*.035:0,lean=attack?.11*Math.sin(pose.progress*Math.PI):dodge?.28*Math.sin(pose.progress*Math.PI):0;let root=M.trs(player.x,bob+breath,player.z,1,1,1,player.yaw,collapsed?.22:unstable+lean,unstable);const d=(...args)=>r.draw(obj(...args),root);r.draw(obj('disc',player.x,.025,player.z,.91,.018,.67,'#242e28',player.yaw));
+function updatePlayer(dt,input){
+ Object.assign(player,motionStep(player,input,dt));
+ const ox=player.x,oz=player.z,nx=ox+player.vx*dt,nz=oz+player.vz*dt;
+ if(valid(nx,oz))player.x=nx;else player.vx=0;
+ if(valid(player.x,nz))player.z=nz;else player.vz=0;
+ const moved=Math.hypot(player.x-ox,player.z-oz);player.distance+=moved;player.phase+=moved*8;return moved;
+}
+function drawAlmar(r,t,pose=null,condition={level:1,flash:0}){let pace=Math.min(1,Math.hypot(player.vx,player.vz)/3.6),s=Math.sin(player.phase)*pace,bob=Math.abs(Math.sin(player.phase))*pace*.055;const collapsed=condition.level===5,unstable=condition.level===4?.055*Math.sin(t*18):condition.level===3?.025*Math.sin(t*12):0;const focus=pose?.id==='focus',dodge=pose?.id==='dodge',attack=pose&&!focus&&!dodge,breath=focus?Math.sin(pose.progress*Math.PI)*.035:0,lean=attack?.11*Math.sin(pose.progress*Math.PI):dodge?.28*Math.sin(pose.progress*Math.PI):0;let root=M.trs(player.x,bob+breath,player.z,1,1,1,player.yaw,collapsed?.22:unstable+lean,unstable);const d=(...args)=>r.draw(obj(...args),root);r.draw(obj('disc',player.x,.025,player.z,.91,.018,.67,'#242e28',player.yaw));
 // Boots and articulated legs.
 for(const side of [-1,1]){let k=s*side*.19;d('cube',side*.145,.28,-k,.17,.48,.19,'#444948',0,k*2);d('cube',side*.145,.105,k*.85+.075,.205,.19,.32,'#303735');}
 d('taper',0,.77,0,.59,.73,.4,'#545c51',0,Math.PI);d('cube',0,.59,0,.60,.105,.42,'#827152');d('cube',0,.59,.23,.14,.13,.06,'#c2a26a');

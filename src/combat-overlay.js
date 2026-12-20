@@ -1,3 +1,4 @@
+import { enemyAttack } from './instinct-math.js';
 import { projectPoint,textAnchor } from './presentation-math.js';
 import { M } from './geometry.js';
 import { cameraFrame,perspectiveMatrix } from './control-math.js';
@@ -60,7 +61,7 @@ export function drawOverlay(cam,software=false,elapsed=0){
  if(w!==nw||h!==nh||canvas.width!==Math.round(nw*dpr)){w=nw;h=nh;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
  const f=cameraFrame(cam,w/Math.max(1,h));vp=M.mul(software?M.ortho(f.halfHeight*f.aspect,f.halfHeight):perspectiveMatrix(f.fov,f.aspect),M.view(f.eye,f.target));
- for(const e of combat.enemies){if(e.hp<=0)continue;if(e.mode==='windup'){const s={shape:'cone',range:1.65,angle:Math.PI*.66},d=e.attackDir||facing(e.yaw);shape(s,e.x,e.z,d,'#dc695b36','#ec8b78');shape({...s,range:1.65*Math.max(.05,1-e.timer/.72)},e.x,e.z,d,'#e36d5750',null);}}
+ for(const e of combat.enemies){if(e.hp<=0)continue;if(e.mode==='windup'){const a=enemyAttack(e),s={shape:'cone',range:a.range,angle:a.angle},d=e.attackDir||facing(e.yaw),fill=e.special?'#e9b66535':'#dc695b36',stroke=e.special?'#f0c581':'#ec8b78';shape(s,e.x,e.z,d,fill,stroke);shape({...s,range:a.range*Math.max(.05,1-e.timer/a.windup)},e.x,e.z,d,e.special?'#f2c27465':'#e36d5750',null);}}
  const level=strainLevel(combat.v),style=LEVELS[level-1],time=elapsed;
  if(level>1&&level<5){
   ring(player.x,player.z,.64+level*.12,style.color+'15',style.color+'80');
@@ -77,5 +78,6 @@ export function drawOverlay(cam,software=false,elapsed=0){
  ring(player.x,player.z,s.range,null,c+'80',[4,5]);shape(s,player.x,player.z,d,c+'30',c);}
  for(const f of combat.effects){ctx.globalAlpha=Math.max(0,f.life/f.max);const s=SKILLS[f.id];shape(s,f.x,f.z,f.dir,s.color+'60',s.color);ctx.globalAlpha=1;}
  if(combat.action?.id==='focus'){const a=combat.action;ring(player.x,player.z,1.0,null,'#a8dbb9');ring(player.x,player.z,1.0*Math.min(1,a.t/a.duration),'#a8dbb94a',null);}
+ const trail=combat.reflexTrail;if(trail){const alpha=Math.max(0,trail.life/trail.max),end=project(combat.action?.id==='reflex'?player.x:trail.x+trail.dir.x*trail.distance,.6,combat.action?.id==='reflex'?player.z:trail.z+trail.dir.z*trail.distance);if(end){for(let i=0;i<4;i++){const p=project(trail.x,.35+i*.18,trail.z);if(!p)continue;ctx.globalAlpha=alpha*(.35+i*.12);ctx.strokeStyle='#b9eee0';ctx.lineWidth=2+i*.5;ctx.beginPath();ctx.moveTo(...p);ctx.lineTo(...end);ctx.stroke();}ctx.globalAlpha=1;}}
  drawActorText();
 }

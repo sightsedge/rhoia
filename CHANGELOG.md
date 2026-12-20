@@ -1,5 +1,12 @@
 # RHOIA changelog
 
+## 0.0.5 — Weight & Instinct
+- Landscape-only orientation overlay; portrait and hidden document suspend simulation and QTE clock, release inputs and preserve manual pause state.
+- Run cap 3.6m/s, gradual acceleration/braking, reduced speed through turns, braking before >90° pivots. Dodge and lunges remain committed motions.
+- Normal enemy windup .40s; special .55s, every third attack starting with the second. Distinct amber telegraph. Actual contact at Strain I/II may trigger Arnaga Reflex. No prompt on miss, manual dodge, high Strain or absence of safe escape route.
+- .18s cinematic lead, 15% simulation speed, .9s real-time swipe window, 35% camera distance reduction. Correct swipe performs 2m collision-checked dodge for 8 Strain; wrong swipe or timeout deals 18 actual HP without adding Strain. Temporary HP display, energy trail, smooth camera recovery.
+- Normal Strain thresholds, skills and engagement rules preserved. Timings/cadence provisional. Actual device orientation, swipe ergonomics and FPS require playtesting.
+
 ## 0.0.4 — Presentation & Readability
 - Removed title/build/debug from gameplay; pause menu contains title, version, renderer, FPS, resume, restart, fullscreen, voice toggle and controls. Minimal encounter counter and temporary victory status.
 - Larger uniformly spaced skill buttons with a larger primary attack. Diamond retained as Refocus and moved to clear top-left space.

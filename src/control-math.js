@@ -1,7 +1,7 @@
 export function joystickVector(dx,dy,radius){const scale=Math.max(radius,Math.hypot(dx,dy));return {x:dx/scale,y:dy/scale};}
 
 export function cameraFrame(cam,aspect){
-  const halfHeight=Math.max(5.8,7.7/Math.max(aspect,.6))*Math.max(.8,Math.min(1.25,cam.zoom??1)),fov=34*Math.PI/180,pitch=58*Math.PI/180;
+  const halfHeight=Math.max(5.8,7.7/Math.max(aspect,.6))*Math.max(.6,Math.min(1.25,cam.zoom??1)),fov=34*Math.PI/180,pitch=58*Math.PI/180;
   const distance=halfHeight/Math.tan(fov/2),horizontal=Math.cos(pitch)*distance/Math.SQRT2;
   const target=[cam.x,.6,cam.z],eye=[cam.x+horizontal,.6+Math.sin(pitch)*distance,cam.z+horizontal];
   return {eye,target,fov,halfHeight,aspect};

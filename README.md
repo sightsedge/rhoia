@@ -1,12 +1,12 @@
 # RHOIA
 Mobile-first action RPG prototype by Sight's Edge.
 
-Current development build: **0.0.4** (Presentation & Readability).
+Current development build: **0.0.5** (Weight & Instinct).
 
 ## Run locally
 Serve the repository root over HTTP, e.g. `python -m http.server 8000`, then open http://localhost:8000. Do not open index.html as a local file: ES modules require HTTP on most browsers.
 
-Touch and drag anywhere in the lower-left movement area. The larger joystick appears centered at the touch origin and remains there until the next touch. Keyboard controls remain for developer testing only. Defeat three swordsmen who guard, circle and selectively engage. Tap the four-level Strain diamond to Refocus. Drag empty space on the right to look around; release to return to Almar. Pause contains build, engine, FPS, restart, fullscreen and the temporary voice toggle. Tap skills for auto-aim, or hold and drag I/II/III or Dodge to direct the cast; release on the cancel zone to abort. Refocus is a self-channel. The pause menu shows whether Babylon or the legacy fallback is active. The Babylon 8.47.2 library is loaded from cdnjs; no build step or npm install required. Internet is needed for the Babylon library until it is bundled.
+Landscape only: portrait and backgrounding pause gameplay; landscape resumes unless manually paused. Touch and drag anywhere in the lower-left movement area. The larger joystick appears centered at the touch origin and remains there until the next touch. Keyboard controls remain for developer testing only. Defeat three swordsmen who guard, circle and selectively engage. Tap the four-level Strain diamond to Refocus. At Strain I or II, an imminent special strike may trigger Arnaga Reflex: follow the swipe prompt to evade for Strain; failing damages actual HP. Drag empty space on the right to look around; release to return to Almar. Pause contains build, engine, FPS, restart, fullscreen and the temporary voice toggle. Tap skills for auto-aim, or hold and drag I/II/III or Dodge to direct the cast; release on the cancel zone to abort. Refocus is a self-channel. The pause menu shows whether Babylon or the legacy fallback is active. The Babylon 8.47.2 library is loaded from cdnjs; no build step or npm install required. Internet is needed for the Babylon library until it is bundled.
 
 ## Source
 - src/main.js: startup, loop and HUD
@@ -22,7 +22,9 @@ Touch and drag anywhere in the lower-left movement area. The larger joystick app
 - src/presentation-math.js: camera, projection and animation helpers
 - src/input.js: floating touch joystick and developer keyboard input
 - src/control-math.js: joystick and camera calculations
-- src/player.js: player movement and character geometry
+- src/player.js: momentum movement and character geometry
+- src/instinct-math.js: turning, special attacks and reflex rules
+- src/reflex-input.js: cinematic swipe prompt and input capture
 - src/world.js: arena, collision and beacon geometry
 - src/geometry.js: shared shapes and transformations
 - src/babylon-renderer.js: Babylon engine adapter
