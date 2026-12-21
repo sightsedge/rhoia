@@ -51,6 +51,15 @@ export function applyImpulse(actor,role,level,dir,distance,radius,dead=false){
  actor.physics=v.ragdoll||dead||old?.mode==='recover'?makeRagdoll(actor,role,momentum,dead):{mode:'impulse',role,level,vx:momentum[0],vz:momentum[2],age:0,drag:f.drag,minimum:f.stagger,accumulator:0};
  actor.vx=actor.vz=0;return actor.physics;
 }
+// Contact impulses use physical momentum directly, not a fictional strain
+// threshold. They never alter HP or strain.
+export function applyContactImpulse(actor,role,jx,jz){
+ const old=actor.physics,m=BODY_MASS[role],vx=jx/m,vz=jz/m;
+ if(old?.points||Math.hypot(vx,vz)<.25)return false;
+ const x=vx+(old?.mode==='impulse'?old.vx:actor.vx||0),z=vz+(old?.mode==='impulse'?old.vz:actor.vz||0),n=Math.hypot(x,z),factor=Math.min(1,6/Math.max(.001,n));
+ actor.physics={mode:'impulse',role,level:2,vx:x*factor,vz:z*factor,age:0,drag:5.6,minimum:.25,accumulator:0};
+ actor.vx=actor.vz=0;return true;
+}
 function distanceConstraint(a,b,target,strength=1){
  const delta=sub(b.p,a.p),d=len(delta),w=a.inv+b.inv;if(d<1e-8||!w)return;
  const correction=mul(delta,(d-target)/d*strength/w);

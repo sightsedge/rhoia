@@ -15,5 +15,6 @@ export const ENCOUNTERS={
  opportunist:{label:'The Opportunist',description:'1 Skirmisher',types:['skirmisher']},
  crossed:{label:'Crossed Blades',description:'2 Swordsmen · 1 Skirmisher',types:['swordsman','swordsman','skirmisher']},
  hunt:{label:'The Hunting Party',description:'1 Vanguard · 1 Swordsman · 1 Skirmisher',types:['vanguard','swordsman','skirmisher']},
- practitioner:{label:'Duel of Composure',description:'1 Arnaga Practitioner',types:['practitioner']}
+ practitioner:{label:'Duel of Composure',description:'1 Arnaga Practitioner',types:['practitioner']},
+ proving:{label:'The Proving Grounds',description:'4 archetypes · reactive props',types:['swordsman','vanguard','skirmisher','practitioner']}
 };

@@ -1,9 +1,9 @@
-import { drawWorld } from './world.js';
+import { drawWorld,world } from './world.js';
 import { player,drawAlmar } from './player.js';
 import { keys,release,readInput,resetAnchor,enableMovement } from './input.js';
 import { Renderer,SoftwareRenderer } from './legacy-renderer.js';
 import { BabylonRenderer,loadBabylon,BABYLON_VERSION } from './babylon-renderer.js';
-import { combat,resetCombat,updateCombat,drawEnemies,playerPose,available,tickReflex,nextAttackStage } from './combat.js';
+import { combat,resetCombat,updateCombat,drawEnemies,playerPose,available,tickReflex,nextAttackStage,debugDischarge } from './combat.js';
 import { strainLevel,levelProgress } from './combat-math.js';
 import { LEVELS } from './strain-config.js';
 import {ENCOUNTERS} from './enemy-types.js';
@@ -29,7 +29,7 @@ function syncControls(){
 function orientationChanged(){last=0;syncControls();}
 portrait.addEventListener?.('change',orientationChanged);window.addEventListener('resize',orientationChanged);document.addEventListener('visibilitychange',orientationChanged);
 let encounter='baseline';
-function reset(){stopVoice();lastSpeech=null;lastImpact=null;lastDischarge=null;keys.clear();resetAnchor();cancelAim();Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0});resetCamera();Object.assign(cam,{x:0,z:0,zoom:1});resetCombat(encounter);$('#encounterSelect').value=encounter;elapsed=0;paused=false;$('#pauseCover').hidden=true;previousMode='';syncControls();updateHUD();}
+function reset(){stopVoice();lastSpeech=null;lastImpact=null;lastDischarge=null;keys.clear();resetAnchor();cancelAim();Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0});resetCamera();Object.assign(cam,{x:0,z:0,zoom:1});resetCombat(encounter);$('#colliderToggle').textContent='COLLIDERS OFF';$('#encounterSelect').value=encounter;elapsed=0;paused=false;$('#pauseCover').hidden=true;previousMode='';syncControls();updateHUD();}
 function updateHUD(){
  const v=combat.v,level=strainLevel(v),style=LEVELS[level-1],diamond=$('#strainDiamond'),focus=combat.action?.id==='focus'?combat.action:null;
  diamond.dataset.level=String(level);diamond.style.setProperty('--strain-color',style.color);diamond.setAttribute('aria-label','Refocus, Strain '+style.name+' '+style.roman);
@@ -37,7 +37,8 @@ function updateHUD(){
  diamond.classList.toggle('refocusing',!!focus);diamond.classList.toggle('flashing',combat.flash>0);diamond.classList.toggle('interrupted',combat.refocusInterrupt>0);
  $('#strainText').textContent=style.name;$('#strainText').style.color=style.color;
  $('#hpRow').hidden=!v.collapsed&&!v.dead&&combat.hpReveal<=0;$('#hpText').textContent='HP '+v.hp+' / 100';$('#hpFill').style.width=v.hp+'%';
- $('#mission').textContent=combat.kills+' / '+combat.enemies.length;const banner=v.dead?'ALMAR HAS FALLEN':combat.cleared&&combat.messageTime>0?'ENCOUNTER CLEARED':combat.grace>0?'PREPARE YOURSELF':'';$('#progress').textContent=banner;$('#progress').hidden=!banner;
+ $('#mission').textContent=combat.kills+' / '+combat.enemies.length+(combat.encounter==='proving'?' · PROPS '+world.dynamic.broken+'/'+world.dynamic.props.length:'');
+ $('#physicsTools').hidden=combat.encounter!=='proving';const banner=v.dead?'ALMAR HAS FALLEN':combat.cleared&&combat.messageTime>0?'ENCOUNTER CLEARED':combat.grace>0?'PREPARE YOURSELF':'';$('#progress').textContent=banner;$('#progress').hidden=!banner;
  $('#combatMessage').textContent=!v.dead&&!combat.cleared&&combat.messageTime>0&&combat.message.includes('INTERRUPTED')?combat.message:'';
  const speech=combat.speech;
  if(speech&&speech.life>0&&speech!==lastSpeech&&!suspended()){lastSpeech=speech;speakLine(speech.text,speech.level);}
@@ -51,6 +52,8 @@ $('#loadEncounter').addEventListener('click',()=>{encounter=$('#encounterSelect'
 $('#reset').addEventListener('click',reset);
 $('#pause').addEventListener('click',()=>{if(!ready||portrait.matches)return;paused=!paused;$('#pauseCover').hidden=!paused;keys.clear();release();last=0;syncControls();});
 $('#resume').addEventListener('click',()=>$('#pause').click());
+ for(const b of document.querySelectorAll('[data-blast]'))b.addEventListener('click',()=>{if(paused&&debugDischarge(Number(b.dataset.blast)))$('#pause').click();});
+ $('#colliderToggle').addEventListener('click',()=>{world.dynamic.debug=!world.dynamic.debug;$('#colliderToggle').textContent=world.dynamic.debug?'COLLIDERS ON':'COLLIDERS OFF';});
 $('#full').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();}catch(e){$('#notice').textContent='Use your browser’s fullscreen or rotate your device.';}});
 function render(){renderer.begin(cam);drawWorld(renderer,elapsed,empty,false);drawEnemies(renderer,elapsed);drawAlmar(renderer,elapsed,playerPose(),{level:strainLevel(combat.v),flash:combat.flash,dead:combat.v.dead,stagger:combat.playerStagger});if(renderer.effects)renderer.effects.collect(sink=>drawWorldEffects(sink,elapsed));renderer.end?.();if(ready&&renderer.characterStatus)setRenderer('BABYLON '+BABYLON_VERSION+' · '+renderer.characterStatus(player));drawOverlay(cam,!!renderer.software,elapsed,a=>renderer.characterHeight?.(a),!!renderer.effects);}
 function frame(ms){const raw=last?(ms-last)/1000:0,dt=Math.min(.05,raw);last=ms;
