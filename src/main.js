@@ -4,7 +4,7 @@ import { keys,release,readInput,resetAnchor,enableMovement } from './input.js';
 import { Renderer,SoftwareRenderer } from './legacy-renderer.js';
 import { BabylonRenderer,loadBabylon,BABYLON_VERSION } from './babylon-renderer.js';
 import { combat,resetCombat,updateCombat,drawEnemies,playerPose,available,tickReflex,nextAttackStage,debugDischarge,canBuffer } from './combat.js';
-import { strainLevel,levelProgress } from './combat-math.js';
+import { strainLevel,levelProgress,strainRound } from './combat-math.js';
 import { LEVELS } from './strain-config.js';
 import {ENCOUNTERS} from './enemy-types.js';
 import { speakLine,stopVoice } from './voice.js';
@@ -32,11 +32,12 @@ let encounter='baseline';
 function reset(){stopVoice();lastSpeech=null;lastImpact=null;lastDischarge=null;keys.clear();resetAnchor();cancelAim();Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0});resetCamera();Object.assign(cam,{x:0,z:0,zoom:1});resetCombat(encounter);$('#colliderToggle').textContent='COLLIDERS OFF';$('#encounterSelect').value=encounter;elapsed=0;paused=false;$('#pauseCover').hidden=true;previousMode='';syncControls();updateHUD();}
 function updateHUD(){
  const v=combat.v,level=strainLevel(v),style=LEVELS[level-1],diamond=$('#strainDiamond'),focus=combat.action?.id==='focus'?combat.action:null;
- diamond.dataset.level=String(level);diamond.style.setProperty('--strain-color',style.color);diamond.setAttribute('aria-label','Refocus, Strain '+style.name+' '+style.roman);
- $('#diamondRoman').textContent=style.roman;$('#diamondProgress').setAttribute('stroke-dasharray',(levelProgress(v)*100).toFixed(2)+' 100');$('#diamondChannel').setAttribute('stroke-dasharray',(focus?100*focus.t/focus.duration:0).toFixed(2)+' 100');
+ diamond.dataset.level=String(level);diamond.style.setProperty('--strain-color',style.color);diamond.setAttribute('aria-label','Hold to Refocus, Strain '+style.name+' '+style.roman);
+ $('#diamondRoman').textContent=style.roman;$('#diamondProgress').setAttribute('stroke-dasharray',(levelProgress(v)*100).toFixed(2)+' 100');$('#diamondChannel').setAttribute('stroke-dasharray',(focus?100*(v.collapsed?(focus.collapseHeld||0)/2:1-levelProgress(v)):0).toFixed(2)+' 100');
  diamond.classList.toggle('refocusing',!!focus);diamond.classList.toggle('flashing',combat.flash>0);diamond.classList.toggle('interrupted',combat.refocusInterrupt>0);
- $('#strainText').textContent=style.name;$('#strainText').style.color=style.color;
- $('#hpRow').hidden=!v.collapsed&&!v.dead&&combat.hpReveal<=0;$('#hpText').textContent='HP '+v.hp+' / 100';$('#hpFill').style.width=v.hp+'%';
+ $('#strainText').textContent=style.name+' · '+Math.floor(v.collapsed?strainRound(v):levelProgress(v)*strainRound(v))+' / '+strainRound(v);
+ $('#diamondLabel').textContent=focus?'REFOCUSING':'HOLD TO REFOCUS';$('#strainText').style.color=style.color;
+ $('#hpRow').hidden=!v.collapsed&&!v.dead&&combat.hpReveal<=0;$('#hpText').textContent='HP '+Math.floor(v.hp)+' / 100';$('#hpFill').style.width=v.hp+'%';
  $('#mission').textContent=combat.kills+' / '+combat.enemies.length+(combat.encounter==='proving'?' · PROPS '+world.dynamic.broken+'/'+world.dynamic.props.length:'');
  $('#physicsTools').hidden=combat.encounter!=='proving';const banner=v.dead?'ALMAR HAS FALLEN':combat.cleared&&combat.messageTime>0?'ENCOUNTER CLEARED':combat.grace>0?'PREPARE YOURSELF':'';$('#progress').textContent=banner;$('#progress').hidden=!banner;
  $('#combatMessage').textContent=!v.dead&&!combat.cleared&&combat.messageTime>0&&combat.message.includes('INTERRUPTED')?combat.message:'';

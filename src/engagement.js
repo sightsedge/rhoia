@@ -2,12 +2,14 @@
 import {facing} from './combat-math.js';
 export const ENGAGEMENT={step:.72,stop:1.35,clashWindow:.19,buffer:.24};
 export const baRadius=p=>p.baRadius??3.15;
-export function reachableTarget(p,e,clear){return !!e&&e.hp>0&&!e.physics?.points&&Math.hypot(e.x-p.x,e.z-p.z)<=baRadius(p)&&clear(p.x,p.z,e.x,e.z);}
+export const isPropTarget=e=>!!e&&Object.hasOwn(e,'durability');
+export const targetAlive=e=>!!e&&(isPropTarget(e)?!e.broken&&Number.isFinite(e.durability)&&e.durability>0:e.hp>0&&!e.physics?.points);
+export function reachableTarget(p,e,clear){return targetAlive(e)&&Math.hypot(e.x-p.x,e.z-p.z)<=baRadius(p)&&clear(p.x,p.z,e.x,e.z);}
 export function engagementTarget(p,enemies,dir,current,clear,range=baRadius(p)){
- const eligible=enemies.filter(e=>e.hp>0&&!e.physics?.points&&Math.hypot(e.x-p.x,e.z-p.z)<=range&&clear(p.x,p.z,e.x,e.z));
+ const eligible=enemies.filter(e=>targetAlive(e)&&Math.hypot(e.x-p.x,e.z-p.z)<=range&&clear(p.x,p.z,e.x,e.z));
  if(!dir&&eligible.includes(current))return current;
  const candidates=eligible.map(e=>{const dx=e.x-p.x,dz=e.z-p.z,d=Math.hypot(dx,dz),dot=dir?(dx*dir.x+dz*dir.z)/Math.max(.001,d):1;return {e,d,dot};}).filter(a=>a.dot>=.72);
- candidates.sort((a,b)=>(a.d+(1-a.dot)*1.3)-(b.d+(1-b.dot)*1.3)||a.e.id-b.e.id);
+ candidates.sort((a,b)=>{if(!dir&&isPropTarget(a.e)!==isPropTarget(b.e))return Number(isPropTarget(a.e))-Number(isPropTarget(b.e));return (dir?(.35*a.d+4*(1-a.dot))-(.35*b.d+4*(1-b.dot)):a.d-b.d)||a.e.id-b.e.id;});
  return candidates[0]?.e||null;
 }
 export function directionTo(p,e){const dx=e.x-p.x,dz=e.z-p.z,d=Math.hypot(dx,dz);return d>.001?{x:dx/d,z:dz/d}:facing(p.yaw);}

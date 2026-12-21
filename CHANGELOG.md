@@ -1,5 +1,12 @@
 # RHOIA changelog
 
+## 0.0.10d — Composure
+- Distinct standby spacing for non-attacking enemies; larger role-aware personal space.
+- Destructible targets, BA drag range and selection line, joystick fallback at actual attack commitment.
+- Positive HP or Strain damage interrupts both sides, including Vanguard windups; mutual clashes remain damage-free.
+- Almar has 100 Arnaga units per round / 400 total. His own costs and passive recovery scale 4×; enemy damage, practitioner capacity and practitioner costs do not change.
+- Enlarged, animated hold-to-Refocus diamond. Continuous recovery at 100/s, two-second uninterrupted Collapse recovery, release or hit cancels. Displayed damage is floored.
+
 ## 0.0.10c — Spatial Awareness
 - Unified character-specific BA acquisition, retention and facing radius (Almar: 3.15m); committed strike direction survives target loss.
 - Normal camera follows Almar at constant zoom; manual pan, Reflex and Discharge cinematics retained.

@@ -7,7 +7,8 @@ export const ENEMY_TYPES={
 };
 export function enemyType(e){return ENEMY_TYPES[e?.type]||ENEMY_TYPES.swordsman;}
 export function nextEnemySpecial(e,serial){return enemyType(e)===ENEMY_TYPES.swordsman?(serial+1)%3===2:((e.attackCount||0)+1)%3===2;}
-export function resistsInterrupt(e,source){return e.type==='vanguard'&&source==='attack'&&['commit','windup'].includes(e.mode);}
+// Damage always interrupts; the archetype stagger multiplier supplies resilience.
+export function resistsInterrupt(){return false;}
 export const ENCOUNTERS={
  baseline:{label:'Original Arena',description:'3 Swordsmen',types:['swordsman','swordsman','swordsman']},
  duel:{label:'The Duel',description:'1 Swordsman',types:['swordsman']},

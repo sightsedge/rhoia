@@ -4,9 +4,10 @@ import {cinemaSample,burstSample} from './fluidity.js';
 import {enemyAttack} from './instinct-math.js';
 import {attackSpec} from './swordsmanship.js';
 import {SKILLS} from './skills.js';
-import {baRadius} from './engagement.js';
+import {baRadius,targetAlive,isPropTarget} from './engagement.js';
+import {PROPS} from './prop-definitions.js';
 import {LEVELS} from './strain-config.js';
-import {facing,screenDirection,strainLevel} from './combat-math.js';
+import {facing,screenDirection,strainLevel,levelProgress} from './combat-math.js';
 export const GROUND_Y=.122;
 export function ringPoints(x,z,r,y=GROUND_Y){return Array.from({length:40},(_,i)=>{const a=i*Math.PI/20;return [x+Math.cos(a)*r,y,z+Math.sin(a)*r];});}
 export function shapePoints(s,x,z,d,y=GROUND_Y+.003){
@@ -33,7 +34,18 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
  }
  for(const e of combat.enemies){if(!e.v||e.hp<=0)continue;aura(e,strainLevel(e.v));if(e.mode==='focus'){ring(e.x,e.z,1,null,'#a8dbb9');ring(e.x,e.z,Math.max(.05,1-e.timer/e.focusDuration),'#a8dbb94a',null);}}
  if(!combat.v.dead)aura(player,strainLevel(combat.v),true);
- const target=aiming?.id==='attack'&&aiming.dragged?attackPreview(aiming.dir).target:combat.selectedTarget;if(target?.hp>0&&Math.hypot(target.x-player.x,target.z-player.z)<=baRadius(player)){ring(target.x,target.z,.55,null,'#f5dba0');ring(target.x,target.z,.64,null,'#e5c78480',.8);const y=(target.type==='vanguard'?2.15:1.95)+.14;line([target.x-.12,y+.12,target.z],[target.x,y,target.z],'#ffe5a0',1,.04);line([target.x+.12,y+.12,target.z],[target.x,y,target.z],'#ffe5a0',1,.04);}
+ const draggingBA=aiming?.id==='attack'&&aiming.dragged;
+ const target=draggingBA?attackPreview(aiming.dir).target:combat.selectedTarget;
+ if(draggingBA){
+  const radius=baRadius(player),d=aiming.dir||facing(player.yaw),c=aiming.cancel?'#fa8174':'#e5c784';
+  ring(player.x,player.z,radius,null,c,.52,true);
+  const end=target||{x:player.x+d.x*radius,z:player.z+d.z*radius};
+  line([player.x,GROUND_Y+.02,player.z],[end.x,GROUND_Y+.02,end.z],c,.48,.025);
+ }
+ if(targetAlive(target)&&Math.hypot(target.x-player.x,target.z-player.z)<=baRadius(player)){
+  const prop=isPropTarget(target),r=prop?PROPS[target.type].radius+.12:.55,y=prop?PROPS[target.type].height+.16:(target.type==='vanguard'?2.15:1.95)+.14;
+  ring(target.x,target.z,r,null,'#f5dba0');ring(target.x,target.z,r+.09,null,'#e5c78480',.8);line([target.x-.12,y+.12,target.z],[target.x,y,target.z],'#ffe5a0',1,.04);line([target.x+.12,y+.12,target.z],[target.x,y,target.z],'#ffe5a0',1,.04);
+ }
  for(const f of combat.contacts||[]){const p=1-f.life/f.max,alpha=1-p;for(let i=0;i<9;i++){const a=i*Math.PI*2/9,r=.12+.48*p;line([f.x,f.y,f.z],[f.x+Math.cos(a)*r,f.y+.16+Math.sin(a*2)*.22,f.z+Math.sin(a)*r],'#ffe5a0',alpha,.025);}}
  for(const e of combat.enemies)if(e.hp>0&&e.mode==='parry')ring(e.x,e.z,.44,null,'#e6d4a0',.85);
 
@@ -47,6 +59,6 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
  if(aiming&&aiming.id!=='attack'){const a=aiming,preview=a.id==='attack'?attackPreview(a.dragged?a.dir:null,a.stage):null,s=preview?attackSpec(a.stage):SKILLS[a.id],input=readInput(),d=preview?.dir||a.dir||(a.id==='dodge'?screenDirection(input.x,input.y):aimDirection(a.id))||facing(player.yaw),c=a.cancel?'#fa8174':preview?'#f2d4a0':'#a8e1e8';if(s&&Number.isFinite(s.range)){ring(player.x,player.z,s.range,null,c+'80',1,true);shape(s,player.x,player.z,d,c+'30',c);}}
  const strike=combat.action;if(strike?.id==='attack'&&strike.riposte&&!strike.hit&&!(player.attackLock>0)){ring(player.x,player.z,.45,null,'#f5dba0',.8);}
  for(const f of combat.effects){const s=f.spec||(f.id==='attack'?attackSpec(f.stage):SKILLS[f.id]);shape(s,f.x,f.z,f.dir,s.color+'60',s.color,Math.max(0,f.life/f.max));}
- if(combat.action?.id==='focus'){const a=combat.action;ring(player.x,player.z,1,null,'#a8dbb9');ring(player.x,player.z,Math.max(.005,Math.min(1,a.t/a.duration)),'#a8dbb94a',null);}
+ if(combat.action?.id==='focus'){const a=combat.action;ring(player.x,player.z,1,null,'#a8dbb9');ring(player.x,player.z,Math.max(.005,combat.v.collapsed?(a.collapseHeld||0)/2:1-levelProgress(combat.v)),'#a8dbb94a',null);}
  const trail=combat.reflexTrail;if(trail){const alpha=Math.max(0,trail.life/trail.max),end=[combat.action?.id==='reflex'?player.x:trail.x+trail.dir.x*trail.distance,.6,combat.action?.id==='reflex'?player.z:trail.z+trail.dir.z*trail.distance];for(let i=0;i<4;i++)line([trail.x,.35+i*.18,trail.z],end,'#b9eee0',alpha*(.35+i*.12),.03+i*.008);}
 }
