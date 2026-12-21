@@ -1,6 +1,7 @@
 // Babylon.js adapter: preserves the original Y-up, right-handed geometry and draw interface.
 import { M, cube, cylinder, sphere } from './geometry.js';
 import { cameraFrame } from './control-math.js';
+import {RiggedCharacters} from './rigged-characters.js';
 
 export const BABYLON_VERSION = '8.47.2';
 const CDN = 'https://cdnjs.cloudflare.com/ajax/libs/babylonjs/' + BABYLON_VERSION + '/babylon.js';
@@ -43,9 +44,11 @@ export class BabylonRenderer {
         }
         data.applyToMesh(mesh);mesh.setEnabled(false);mesh.isPickable=false;this.templates.set(name,mesh);
       }
-      this.width=0;this.height=0;this.cursor=0;
+      this.width=0;this.height=0;this.cursor=0;this.characters=new RiggedCharacters(B,scene);
     }catch(error){this.engine.dispose();throw error;}
   }
+  async loadCharacters(){return this.characters.load();}
+  drawCharacter(actor,role,state,time){return this.characters.draw(actor,role,state,time);}
   begin(cam){
     const w=Math.max(1,this.canvas.clientWidth),h=Math.max(1,this.canvas.clientHeight);
     if(w!==this.width||h!==this.height){this.width=w;this.height=h;this.engine.resize();}
@@ -53,7 +56,7 @@ export class BabylonRenderer {
     this.camera.fov=frame.fov;
     this.camera.position.set(...frame.eye);
     this.camera.setTarget(new this.B.Vector3(...frame.target));
-    this.cursor=0;
+    this.cursor=0;this.characters.begin();
   }
   material(color,glow){
     const key=color.join(',')+':'+glow;
@@ -84,7 +87,7 @@ export class BabylonRenderer {
   }
   end(){
     for(let i=this.cursor;i<this.pool.length;i++)this.pool[i].mesh.setEnabled(false);
-    this.scene.render();
+    this.characters.end();this.scene.render();
   }
-  dispose(){this.scene?.dispose();this.engine.dispose();}
+  dispose(){this.characters?.dispose();this.scene?.dispose();this.engine.dispose();}
 }

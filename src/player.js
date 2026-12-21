@@ -1,3 +1,4 @@
+import {playerCharacterState} from './character-state.js';
 import { swordSwing } from './swordsmanship.js';
 import { motionStep } from './instinct-math.js';
 import { swingAngle } from './presentation-math.js';
@@ -16,7 +17,9 @@ function updatePlayer(dt,input,options={}){
  if(valid(player.x,nz))player.z=nz;else player.vz=0;
  const moved=Math.hypot(player.x-ox,player.z-oz);player.distance+=moved;player.phase+=moved*8;return moved;
 }
-function drawAlmar(r,t,pose=null,condition={level:1,flash:0}){let pace=Math.min(1,Math.hypot(player.vx,player.vz)/3.6),s=Math.sin(player.phase)*pace,bob=Math.abs(Math.sin(player.phase))*pace*.055;const collapsed=condition.level===5,unstable=condition.level===4?.055*Math.sin(t*18):condition.level===3?.025*Math.sin(t*12):0;const focus=pose?.id==='focus',dodge=pose?.id==='dodge',attack=pose&&!focus&&!dodge,breath=focus?Math.sin(pose.progress*Math.PI)*.035:0,lean=attack?.11*Math.sin(pose.progress*Math.PI):dodge?.28*Math.sin(pose.progress*Math.PI):0;let root=M.trs(player.x,bob+breath,player.z,1,1,1,player.yaw,collapsed?.22:unstable+lean,unstable+(pose?.id==='attack'?swordSwing(pose.t,pose.combo)*.065:0));const d=(...args)=>r.draw(obj(...args),root);r.draw(obj('disc',player.x,.025,player.z,.91,.018,.67,'#242e28',player.yaw));
+function drawAlmar(r,t,pose=null,condition={level:1,flash:0}){
+ if(r.drawCharacter?.(player,'almar',playerCharacterState(player,pose,condition,t),t)){r.draw(obj('disc',player.x,.025,player.z,.91,.018,.67,'#242e28',player.yaw));return;}
+ let pace=Math.min(1,Math.hypot(player.vx,player.vz)/3.6),s=Math.sin(player.phase)*pace,bob=Math.abs(Math.sin(player.phase))*pace*.055;const collapsed=condition.level===5,unstable=condition.level===4?.055*Math.sin(t*18):condition.level===3?.025*Math.sin(t*12):0;const focus=pose?.id==='focus',dodge=pose?.id==='dodge',attack=pose&&!focus&&!dodge,breath=focus?Math.sin(pose.progress*Math.PI)*.035:0,lean=attack?.11*Math.sin(pose.progress*Math.PI):dodge?.28*Math.sin(pose.progress*Math.PI):0;let root=M.trs(player.x,bob+breath,player.z,1,1,1,player.yaw,collapsed?.22:unstable+lean,unstable+(pose?.id==='attack'?swordSwing(pose.t,pose.combo)*.065:0));const d=(...args)=>r.draw(obj(...args),root);r.draw(obj('disc',player.x,.025,player.z,.91,.018,.67,'#242e28',player.yaw));
 // Boots and articulated legs.
 for(const side of [-1,1]){
  let k=s*side*.19;

@@ -52,7 +52,7 @@ $('#reset').addEventListener('click',reset);
 $('#pause').addEventListener('click',()=>{if(!ready||portrait.matches)return;paused=!paused;$('#pauseCover').hidden=!paused;keys.clear();release();last=0;syncControls();});
 $('#resume').addEventListener('click',()=>$('#pause').click());
 $('#full').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();}catch(e){$('#notice').textContent='Use your browser’s fullscreen or rotate your device.';}});
-function render(){renderer.begin(cam);drawWorld(renderer,elapsed,empty,false);drawEnemies(renderer,elapsed);drawAlmar(renderer,elapsed,playerPose(),{level:strainLevel(combat.v),flash:combat.flash});renderer.end?.();drawOverlay(cam,!!renderer.software,elapsed);}
+function render(){renderer.begin(cam);drawWorld(renderer,elapsed,empty,false);drawEnemies(renderer,elapsed);drawAlmar(renderer,elapsed,playerPose(),{level:strainLevel(combat.v),flash:combat.flash,dead:combat.v.dead,stagger:combat.playerStagger});renderer.end?.();drawOverlay(cam,!!renderer.software,elapsed);}
 function frame(ms){const raw=last?(ms-last)/1000:0,dt=Math.min(.05,raw);last=ms;
  if(!suspended()){
   const wasReflex=!!combat.reflex,cinema=combat.dischargeCinema,simDt=dt*simulationScale(cinema,wasReflex,REFLEX.slow);elapsed+=simDt;updateCombat(simDt,readInput());
@@ -68,7 +68,7 @@ function setRenderer(name){$('#rendererName').textContent=name;$('#fps').title=n
 async function boot(){
  $('#notice').textContent='Loading Babylon.js…';
  try{
-  try{const B=await loadBabylon();renderer=new BabylonRenderer($('#scene'),B);if(!portrait.matches)render();setRenderer('BABYLON '+BABYLON_VERSION);}
+  try{const B=await loadBabylon();renderer=new BabylonRenderer($('#scene'),B);if(!portrait.matches)render();$('#notice').textContent='Loading rigged characters…';const loaded=await renderer.loadCharacters();setRenderer('BABYLON '+BABYLON_VERSION+' · '+(loaded?loaded+'/3 RIGS':'PRIMITIVE FALLBACK'));}
   catch(error){console.warn('Babylon startup failed',error);renderer?.dispose?.();try{renderer=new Renderer(freshCanvas());setRenderer('LEGACY WEBGL');}catch(error){renderer=new SoftwareRenderer(freshCanvas());setRenderer('LEGACY CANVAS');}}
   $('#notice').textContent='';ready=true;reset();requestAnimationFrame(frame);
  }catch(error){$('#notice').textContent='Unable to start 3D: '+error.message;$('#notice').classList.add('error');}

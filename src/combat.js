@@ -1,3 +1,4 @@
+import {enemyCharacterState} from './character-state.js';
 import { player, updatePlayer } from './player.js';
 import {attackFootwork,startDischargeCinema} from './fluidity.js';
 import { valid, obj } from './world.js';
@@ -373,7 +374,9 @@ function drawArchetype(r,e){
  else {weapon('cube',0,.06,0,.07,.20,.07,'#574838');weapon('cube',0,.17,0,.22,.06,.08,'#bbab86');weapon('cube',0,.43,0,.075,.48,.05,'#b9c1b7');weapon('cone',0,.71,0,.075,.10,.05,'#c9cfc2');}
 }
 export function drawEnemies(r,time){
- for(const e of combat.enemies){if(e.hp<=0)continue;if(e.type&&e.type!=='swordsman'){drawArchetype(r,e);continue;}
+ for(const e of combat.enemies){
+  if(r.drawCharacter?.(e,e.type||'swordsman',enemyCharacterState(e,time),time)){if(e.hp>0)r.draw(obj('disc',e.x,.045,e.z,e.type==='vanguard'?1.12:.79,.022,e.type==='vanguard'?.91:.67,'#2b2724'));continue;}
+  if(e.hp<=0)continue;if(e.type&&e.type!=='swordsman'){drawArchetype(r,e);continue;}
   const c=e.flash>0?'#f3d4b6':e.mode==='windup'?'#bd6754':e.mode==='commit'?'#946053':e.mode==='retreat'?'#665953':'#774b42',body=e.stagger>0?'#a28d70':c;
   r.draw(obj('disc',e.x,.045,e.z,.79,.022,.67,'#2b2724'));
   const stride=Math.sin(e.walkPhase)*e.walkBlend,bob=Math.abs(stride)*.055,recoil=e.flash/.18*.12,wind=e.mode==='windup'?Math.max(0,Math.min(1,1-e.timer/enemyAttack(e).windup)):0,follow=e.mode==='recovery'?e.timer/.65:0;
