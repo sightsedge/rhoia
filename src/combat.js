@@ -417,7 +417,7 @@ export function updateCombat(dt,input){
  combat.voiceDelay=Math.max(0,combat.voiceDelay-dt);combat.flash=Math.max(0,combat.flash-dt);combat.refocusInterrupt=Math.max(0,combat.refocusInterrupt-dt);
  tickPresentation(dt);
  const a=combat.action;
- if(locked(player)||combat.playerStagger>0){combat.buffer=null;if(locked(player))combat.engaged=null;combat.playerStagger=Math.max(0,combat.playerStagger-dt);player.vx=player.vz=0;}
+ if(physicsBusy(player)||combat.playerStagger>0||locked(player)&&a?.id!=='reflex'){combat.buffer=null;if(locked(player))combat.engaged=null;combat.playerStagger=Math.max(0,combat.playerStagger-dt);player.vx=player.vz=0;}
  else if(a){
   a.t+=dt;
   if(a.id==='dodge'||a.id==='reflex'){setFacing(a.dir);player.distance+=sweptMove(player,a.dir,(a.id==='reflex'?a.distance:SKILLS.dodge.range)*Math.min(dt,Math.max(0,a.duration-(a.t-dt)))/a.duration,valid);}
@@ -469,5 +469,5 @@ export function drawEnemies(r,time){
   const raised=['guard','windup','commit'].includes(e.mode);r.draw(obj('cube',e.x+Math.cos(e.yaw)*.36+Math.sin(e.yaw)*.19,.82+(raised?.14:0),e.z-Math.sin(e.yaw)*.36+Math.cos(e.yaw)*.19,.09,.7,.12,'#b6ada1',e.yaw+(wind?-.9*wind:follow?1.05*follow:0),raised?.9+wind*.6:follow?1.35:.35));
  }
 }
-export function playerPose(){const a=combat.action;if(!a||locked(player))return null;return {progress:Math.min(1,a.t/a.duration),t:a.t,windup:a.windup,duration:a.duration,id:a.id==='reflex'?'dodge':a.id,combo:a.combo,riposte:a.riposte,dir:a.dir,visualYaw:a.visualYaw,key:a};}
+export function playerPose(){const a=combat.action;if(!a||locked(player)&&a.id!=='reflex')return null;return {progress:Math.min(1,a.t/a.duration),t:a.t,windup:a.windup,duration:a.duration,id:a.id==='reflex'?'dodge':a.id,combo:a.combo,riposte:a.riposte,dir:a.dir,visualYaw:a.visualYaw,key:a};}
 resetCombat();
