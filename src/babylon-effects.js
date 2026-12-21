@@ -24,7 +24,7 @@ export class BabylonEffects extends EffectGeometry{
  constructor(B,scene){
   super();this.B=B;this.mesh=new B.Mesh('world-combat-effects',scene);this.mesh.isPickable=false;this.mesh.alwaysSelectAsActiveMesh=true;this.mesh.renderingGroupId=0;this.mesh.alphaIndex=10;
   this.failed=false;this.error=null;this.capacity=0;this.positionData=null;this.colorData=null;
-  this.material=new B.ShaderMaterial('world-effect-color',scene,{vertexSource:'precision highp float; attribute vec3 position; attribute vec4 color; uniform mat4 worldViewProjection; varying vec4 vColor; void main(){vColor=color;gl_Position=worldViewProjection*vec4(position,1.0);}',fragmentSource:'precision mediump float; varying vec4 vColor; void main(){gl_FragColor=vColor;}'},{attributes:['position','color'],uniforms:['worldViewProjection'],needAlphaBlending:true});
+  this.material=new B.ShaderMaterial('world-effect-color',scene,{vertexSource:'precision highp float; attribute vec3 position; attribute vec4 color; uniform mat4 worldViewProjection; varying mediump vec4 vColor; void main(){vColor=color;gl_Position=worldViewProjection*vec4(position,1.0);}',fragmentSource:'precision mediump float; varying mediump vec4 vColor; void main(){gl_FragColor=vColor;}'},{attributes:['position','color'],uniforms:['worldViewProjection'],needAlphaBlending:true});
   this.material.backFaceCulling=false;this.material.disableDepthWrite=true;this.material.alphaMode=B.Engine.ALPHA_COMBINE;this.mesh.material=this.material;this.mesh.setEnabled(false);
   this.material.onError=(_effect,error)=>this.disable(error||'Effect shader compilation failed');
  }
@@ -67,8 +67,9 @@ export class BabylonEffects extends EffectGeometry{
  renderScene(render){
   // If Babylon throws while submitting the effect mesh, retry the scene
   // once with effects disabled. Unrelated scene failures are not swallowed.
+  const active=!this.failed&&this.mesh.isEnabled();
   try{render();}catch(error){
-   if(this.failed||!this.mesh.isEnabled())throw error;
+   if(!active)throw error;
    this.disable(error);render();
   }
  }
