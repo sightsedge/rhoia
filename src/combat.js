@@ -11,7 +11,7 @@ import { enemyType,nextEnemySpecial,resistsInterrupt,ENCOUNTERS } from './enemy-
 import { M } from './geometry.js';
 import {practitionerAttack,committedPractitionerAttack,wantsRefocus,focusDuration,playerThreat,escapeRoute,reactiveEvasion} from './practitioner.js';
 import {attackContains} from './swordsmanship.js';
-export const combat={encounter:'baseline',v:newVitals(),cooldowns:{},action:null,enemies:[],effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,reflexTrail:null,hpReveal:0,attackSerial:0};
+export const combat={encounter:'baseline',v:newVitals(),cooldowns:{},action:null,enemies:[],effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,playerStagger:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,reflexTrail:null,hpReveal:0,attackSerial:0};
 const spawns=[[-6,-4],[6,4],[-5,5]];
 function spawnEncounter(){
  const types=ENCOUNTERS[combat.encounter].types;
@@ -19,7 +19,7 @@ function spawnEncounter(){
  combat.grace=1.8;
 }
 export function resetCombat(encounter='baseline'){
- Object.assign(combat,{encounter:Object.hasOwn(ENCOUNTERS,encounter)?encounter:'baseline',v:newVitals(),cooldowns:Object.fromEntries(Object.keys(SKILLS).map(k=>[k,0])),action:null,enemies:[],effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,reflexTrail:null,hpReveal:0,attackSerial:0});spawnEncounter();
+ Object.assign(combat,{encounter:Object.hasOwn(ENCOUNTERS,encounter)?encounter:'baseline',v:newVitals(),cooldowns:Object.fromEntries(Object.keys(SKILLS).map(k=>[k,0])),action:null,enemies:[],effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,playerStagger:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,reflexTrail:null,hpReveal:0,attackSerial:0});spawnEncounter();
 }
 function message(s){combat.message=s;combat.messageTime=1.7;}
 function clear(x,z,tx,tz){const dx=tx-x,dz=tz-z,d=Math.hypot(dx,dz),n=Math.ceil(d/.2);for(let i=1;i<n;i++)if(!valid(x+dx*i/n,z+dz*i/n,.03))return false;return true;}
@@ -29,7 +29,7 @@ export function setAttackAiming(value){combat.attackAiming=!!value;}
 function resetCombo(){combat.combo=0;combat.comboTimer=0;}
 function finishAttack(stage){combat.combo=stage===3?0:stage;combat.comboTimer=stage===3?0:COMBO_WINDOW;}
 export function aimDirection(id){return id==='attack'?attackPreview().dir:skillTarget(SKILLS[id],player,combat.enemies,clear);}
-export function available(id){return !combat.reflex&&canStart(combat.v,SKILLS[id],combat.cooldowns[id]||0,combat.action!==null);}
+export function available(id){return !combat.reflex&&combat.playerStagger<=0&&canStart(combat.v,SKILLS[id],combat.cooldowns[id]||0,combat.action!==null);}
 function setFacing(dir){player.yaw=Math.atan2(dir.x,dir.z);}
 function effect(id,x,z,dir,stage=0){combat.effects.push({id,x,z,dir,stage,life:.27,max:.27});}
 function damageText(target,kind,amount){if(amount>0)combat.texts.push({target,kind,value:String(amount),life:.75,color:kind==='strain'?'#e5c58a':'#e99a8b'});}
@@ -46,8 +46,8 @@ function damageEnemy(e,packet,stagger,color,source='skill'){
  if(e.hp===0){combat.kills++;combat.texts.push({target:e,value:'DEFEATED',life:.75,color:'#e1d0a7'});}
  if(levels.length)discharge(levels,e);
 }
-// Threshold crossings are queued. A burst can cause the other practitioner to
-// discharge, but the same crossing is never processed twice.
+// Threshold crossings retain their cinematic sequence, but pure-force
+// Discharges cannot generate new threshold crossings by themselves.
 const dischargeQueue=[];let processingDischarge=false;
 function discharge(levels,source=player){
  if(!levels.length)return;
@@ -71,7 +71,7 @@ function processDischarge({levels,source}){
    continue;
   }
   // Snapshot all movable actors in the blast. Static scenery is immovable.
-  // Dodge protects against damage, not the physical pressure of a Discharge.
+  // Dodge does not prevent the physical pressure of a Discharge.
   const actors=[player,...combat.enemies].filter(a=>a!==source&&(a===player?!combat.v.dead:a.hp>0));
   const affected=actors.map(a=>({a,dx:a.x-x,dz:a.z-z,d:Math.hypot(a.x-x,a.z-z)}))
    .filter(t=>t.d<=s.radius+.3&&clear(x,z,t.a.x,t.a.z)).sort((a,b)=>b.d-a.d);
@@ -82,14 +82,23 @@ function processDischarge({levels,source}){
    a.vx=a.vz=0;
    const moved=sweptMove(a,dir,s.knockback,(nx,nz,rad)=>valid(nx,nz,rad)&&
      [player,...combat.enemies].every(o=>o===a||(o===player?combat.v.dead:o.hp<=0)||Math.hypot(o.x-nx,o.z-nz)>=rad+(o===player?.33:enemyType(o).radius)),r);
-   if(a===player){player.distance+=moved;if(combat.action&&!combat.action.hit)combat.action.origin={x:player.x,z:player.z};}
-   else if(a.attackOrigin&&a.mode==='windup')a.attackOrigin={x:a.x,z:a.z};
+   if(a===player)player.distance+=moved;
   }
-  // Snapshot membership is preserved: a target hit by the original shockwave
-  // still takes damage even if it is now outside its radius.
+  // Pure impulse: no HP/Strain changes, damage numbers, or damage callbacks.
+  // Even a wall-blocked target feels the shock and loses its committed action.
   for(const {a} of affected){
-   const packet=damagePacket(s);
-   if(a===player)hitPlayer(packet,source);else damageEnemy(a,packet,s.stagger,s.color,'discharge');
+   if(a===player){
+    const wasFocus=combat.action?.id==='focus';
+    combat.action=null;resetCombo();combat.playerStagger=Math.max(combat.playerStagger,s.stagger);
+    if(wasFocus){combat.refocusInterrupt=.45;message('REFOCUS INTERRUPTED');}
+   }else{
+    const wasFocus=a.mode==='focus';
+    a.lungeRemaining=0;a.stagger=Math.max(a.stagger,s.stagger*enemyType(a).stagger);
+    a.mode='guard';a.committedAttack=null;a.timer=0;a.wait=0;a.threatTime=0;
+    a.attackCD=Math.max(a.attackCD,a.v?(a.v.collapsed?.15:.30):.65);
+    if(a.v){a.combo=0;a.comboTimer=0;}
+    if(wasFocus){a.focusCD=.7;combat.texts.push({target:a,value:'INTERRUPTED',life:.65,color:'#e1c4aa'});}
+   }
   }
   if(own)message('STRAIN '+s.roman+' · DISCHARGE');
   else combat.texts.push({target:source,value:'DISCHARGE '+s.roman,life:.75,color:s.color});
@@ -331,7 +340,8 @@ export function updateCombat(dt,input){
  combat.voiceDelay=Math.max(0,combat.voiceDelay-dt);combat.flash=Math.max(0,combat.flash-dt);combat.refocusInterrupt=Math.max(0,combat.refocusInterrupt-dt);
  tickPresentation(dt);
  const a=combat.action;
- if(a){
+ if(combat.playerStagger>0){combat.playerStagger=Math.max(0,combat.playerStagger-dt);player.vx=player.vz=0;}
+ else if(a){
   a.t+=dt;
   if(a.id==='dodge'||a.id==='reflex'){setFacing(a.dir);player.distance+=sweptMove(player,a.dir,(a.id==='reflex'?a.distance:SKILLS.dodge.range)*Math.min(dt,Math.max(0,a.duration-(a.t-dt)))/a.duration,valid);}
   else if(a.id==='focus'){const m=a.collapsed?.35:.5;updatePlayer(dt,{x:input.x*m,y:input.y*m});}
