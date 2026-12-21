@@ -195,8 +195,8 @@ function safeReflexRoutes(e){
 }
 function beginReflex(e,damage){
  if(physicsBusy(player))return false;
- combat.guard=null;combat.engaged=null;
  const routes=safeReflexRoutes(e);if(!routes.length)return false;
+ combat.guard=null;combat.engaged=null;
  const route=routes[Math.floor(Math.random()*routes.length)];
  combat.reflex={attacker:e,route,damage,lead:REFLEX.lead,remaining:REFLEX.window};
  e.timer=0;e.vx=e.vz=0;e.lungeRemaining=0;player.vx=0;player.vz=0;return true;

@@ -1,0 +1,23 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {combat,resetCombat,cast,updateCombat,beginGuard,endGuard,playerPose} from '../src/combat.js';
+import {player} from '../src/player.js';
+import {guardResult,engagementTarget} from '../src/engagement.js';
+import {enemyType} from '../src/enemy-types.js';
+function setup(type='duel',z=1.2){Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0});resetCombat(type);const e=combat.enemies[0];Object.assign(e,{x:0,z,yaw:Math.PI,moveYaw:Math.PI,vx:0,vz:0});combat.grace=100;return e;}
+function step(t,input={x:0,y:0}){for(let i=0;i<Math.round(t*120);i++)updateCombat(1/120,input);}
+function incoming(e,t=.08){combat.grace=0;Object.assign(e,{mode:'windup',timer:t,attackDir:{x:0,z:-1},special:false,attackCD:0,attackCount:1,lungeRemaining:0,attackOrigin:{x:e.x,z:e.z}});}
+test('auto attack closes short gap and hits',()=>{const e=setup('duel',2.45);assert.ok(cast('attack',null));assert.equal(combat.engaged,e);step(.48);assert.ok(player.z>.5&&player.z<.75);assert.equal(e.hp,77);});
+test('dragged attack remains directionally aimed without auto step',()=>{const e=setup('duel',2.45);assert.ok(cast('attack',{x:1,z:0}));step(.48);assert.equal(player.z,0);assert.equal(player.x,0);assert.equal(e.hp,95);});
+test('tap deflect avoids damage and grants a riposte',()=>{const e=setup();incoming(e);assert.ok(beginGuard());endGuard();step(.09);assert.equal(combat.v.strain,0);assert.equal(combat.riposte,e);assert.ok(e.stagger>0);assert.ok(cast('attack',null));step(.55);assert.equal(e.hp,72);});
+test('held guard absorbs partial strain, not immunity',()=>{const e=setup();assert.ok(beginGuard());step(.35);incoming(e);step(.1);assert.equal(combat.v.strain,6);assert.equal(combat.guard.held,true);endGuard(true);});
+test('rear attacks bypass guard; higher strain narrows timing and raises cost',()=>{const p={x:0,z:0,yaw:0},e={x:0,z:1},g={held:true,start:0,spent:false};assert.equal(guardResult(g,p,{x:0,z:-1},1,{hp:18,strain:18},.02),null);assert.equal(guardResult(g,p,e,1,{hp:18,strain:18},.15).kind,'deflect');assert.equal(guardResult(g,p,e,4,{hp:18,strain:18},.15).packet.strain,13);});
+test('guard cancels early anticipation but not committed sword swing',()=>{setup();cast('attack',null);assert.ok(beginGuard());assert.equal(combat.action,null);endGuard(true);cast('attack',null);step(.25);assert.equal(beginGuard(),false);});
+test('Inside Beat interrupts Vanguard windup and opens riposte',()=>{const e=setup('wall');incoming(e,.4);cast('beat',{x:0,z:1});step(.12);assert.equal(combat.riposte,e);assert.ok(e.stagger>0);});
+test('enemy guard creates an exchange rather than permanent invulnerability',()=>{const e=setup();combat.grace=0;e.attackCD=100;cast('attack',null);step(.48);assert.equal(e.hp,95);assert.ok(e.guardCD>0);step(.4);assert.ok(cast('attack',null));step(.5);assert.ok(e.hp<95);});
+test('stationary duel enemy approaches and attacks within melee range',()=>{const e=setup('duel',4);combat.grace=0;e.attackCD=0;let min=4;for(let i=0;i<600;i++){updateCombat(1/120,{x:0,y:0});min=Math.min(min,Math.hypot(e.x-player.x,e.z-player.z));if(combat.reflex)break;}assert.ok(min<1.7);assert.ok(e.attackCount>0);});
+test('normal Discharge retains its pure force behavior',()=>{const e=setup('practitioner');e.v.strain=49;combat.v.strain=20;cast('edge',{x:0,z:-1});assert.equal(e.physics.mode,'impulse');step(.1);assert.ok(e.z>1.2);assert.equal(e.v.strain,49);assert.equal(e.hp,100);});
+test('deflect rearm prevents rapid tap spam and reset clears engagement',()=>{setup();assert.ok(beginGuard());endGuard();assert.ok(beginGuard());assert.equal(combat.guard.spent,true);assert.equal(playerPose().id,'guard');resetCombat('duel');assert.equal(combat.guard,null);assert.equal(combat.engaged,null);});
+test('engagement switches directionally and respects line of sight',()=>{const p={x:0,z:0,yaw:0},a={id:0,hp:100,x:0,z:1},b={id:1,hp:100,x:1,z:0};assert.equal(engagementTarget(p,[a,b],null,a,()=>true),a);assert.equal(engagementTarget(p,[a,b],{x:1,z:0},a,()=>true),b);assert.equal(engagementTarget(p,[a,b],null,a,()=>false),null);});
+test('ordinary opponents remain within sword range and skirmisher retains spacing',()=>{assert.ok(enemyType({type:'swordsman'}).distance[3]<1.85);assert.ok(enemyType({type:'skirmisher'}).distance[3]>4);});
+test('fallback renderer guard does not generate NaN transforms',async()=>{const {drawAlmar}=await import('../src/player.js');setup();beginGuard();let count=0;drawAlmar({draw(o,m){assert.ok(o.color.every(Number.isFinite));assert.ok(!m||m.every(Number.isFinite));count++;}},0,playerPose(),{level:1,flash:0});assert.ok(count>0);});
