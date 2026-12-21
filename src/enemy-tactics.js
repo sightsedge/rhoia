@@ -21,13 +21,94 @@ export function flankDirection(e,p){
  return {x:tx*side,z:tz*side};
 }
 export function selectAttackers(enemies,p,level,clear,action=null){
- const living=enemies.filter(e=>e.hp>0&&!physicsBusy(e)&&!(e.attackLock>0)),active=living.filter(e=>['commit','windup','recovery','retreat','parry','counter'].includes(e.mode)&&e.stagger<=0);
+ const living=enemies.filter(e=>e.hp>0&&!physicsBusy(e)&&!(e.attackLock>0)),active=living.filter(e=>['commit','windup','parry','counter'].includes(e.mode)&&e.stagger<=0);
  const selected=new Set(active.map(e=>e.id)),capacity=Math.max(0,attackSlots(level)-selected.size);
  const eligible=living.filter(e=>!selected.has(e.id)&&e.stagger<=0&&e.attackCD<=0&&e.mode==='guard'&&!e.v?.collapsed&&Math.hypot(e.x-p.x,e.z-p.z)<=preferredDistance(level,e)+.8&&clear(e.x,e.z,p.x,p.z)&&attackLane(e,p,enemies)&&(e.type!=='skirmisher'||((e.openTime||0)>=.12&&opening(e,p,action,level))));
- const priority=e=>(e.wait||0)+(e.type==='skirmisher'&&action?.id==='focus'?2:0)+(e.type==='vanguard'&&level>=3&&level<5?1.5:0);
+ const priority=e=>(e.wait||0)+(opening(e,p,action,level)?1.2:0)+(e.type==='skirmisher'&&action?.id==='focus'?2:0)+(e.type==='vanguard'&&level>=3&&level<5?1.5:0);
  eligible.sort((a,b)=>priority(b)-priority(a)||Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z)||a.id-b.id);
  for(const e of eligible.slice(0,capacity))selected.add(e.id);return selected;
 }
 
-export function separation(e,enemies){let x=0,z=0;for(const o of enemies){if(o===e||o.hp<=0)continue;const dx=e.x-o.x,dz=e.z-o.z,d=Math.hypot(dx,dz),r=enemyType(e).radius+enemyType(o).radius+.95;if(d>=r)continue;const f=(1-d/r)**2*3.2;x+=(d>1e-5?dx/d:e.id<o.id?-1:1)*f;z+=(d>1e-5?dz/d:0)*f;}return {x,z};}
-export function attackLane(e,p,enemies){const dx=p.x-e.x,dz=p.z-e.z,dd=dx*dx+dz*dz;if(dd<.001)return true;return !enemies.some(o=>{if(o===e||o.hp<=0||o.physics?.points)return false;const x=o.x-e.x,z=o.z-e.z,t=(x*dx+z*dz)/dd;return t>.08&&t<.92&&Math.hypot(x-dx*t,z-dz*t)<enemyType(o).radius+.16;});}
+// Space is measured centre-to-centre. Hard body collision stays in combat.js.
+export const SPACE={padding:.95,anticipation:.40,replan:.24,angles:16,settle:.16};
+export function personalDistance(a,b){return enemyType(a).radius+enemyType(b).radius+SPACE.padding;}
+const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const projected=(a,t=SPACE.anticipation)=>({x:a.x+(a.vx||0)*t,z:a.z+(a.vz||0)*t});
+export function separation(e,enemies){
+ let x=0,z=0;
+ for(const o of enemies){
+  if(o===e||o.hp<=0)continue;
+  const r=personalDistance(e,o),future=projected(e),other=projected(o),now=gap(e,o),ahead=gap(future,other);
+  if(Math.min(now,ahead)>=r)continue;
+  const predict=ahead<now-.08&&ahead>.08,dx=predict?future.x-other.x:e.x-o.x,dz=predict?future.z-other.z:e.z-o.z,d=Math.hypot(dx,dz);
+  const f=(1-Math.min(now,ahead)/r)*1.9;
+  x+=(d>1e-5?dx/d:e.id<o.id?-1:1)*f;z+=(d>1e-5?dz/d:0)*f;
+ }
+ return {x,z};
+}
+function laneDistance(o,a,b){
+ const dx=b.x-a.x,dz=b.z-a.z,dd=dx*dx+dz*dz;
+ if(dd<.001)return {t:0,d:gap(o,a)};
+ const x=o.x-a.x,z=o.z-a.z,t=(x*dx+z*dz)/dd;
+ return {t,d:Math.hypot(x-dx*t,z-dz*t)};
+}
+export function attackLane(e,p,enemies){
+ return !enemies.some(o=>o!==e&&o.hp>0&&!o.physics?.points&&[o,projected(o,.22)].some(q=>{const l=laneDistance(q,e,p);return l.t>.08&&l.t<.92&&l.d<enemyType(o).radius+.20;}));
+}
+export function roomToStrike(e,enemies){
+ return enemies.every(o=>o===e||o.hp<=0||gap(e,o)>=enemyType(e).radius+enemyType(o).radius+.45);
+}
+// Evaluate and reserve distinct role-aware destinations. Immobile/committed
+// actors occupy their actual position; mobile allies choose alternatives.
+export function tacticalPositions(enemies,p,level,selected,positionValid,lineClear){
+ const living=enemies.filter(e=>e.hp>0),goals=new Map(),reserved=[];
+ if(living.length<2)return goals;
+ const fixed=e=>physicsBusy(e)||e.attackLock>0||e.stagger>0||['windup','recovery','parry','counter','dodge','focus','retreat'].includes(e.mode);
+ for(const e of living.filter(fixed))reserved.push({e,pos:e});
+ const moving=living.filter(e=>!fixed(e)).sort((a,b)=>Number(selected.has(b.id))-Number(selected.has(a.id))||Number(b.type==='vanguard')-Number(a.type==='vanguard')||gap(a,p)-gap(b,p)||a.id-b.id);
+ for(const e of moving){
+  const profile=enemyType(e),isAttacker=selected.has(e.id),preferred=preferredDistance(level,e);
+  const radius=isAttacker?Math.min(preferred,Math.max(profile.regular.reach,profile.special.reach)-.12):preferred;
+  const heading=Math.atan2(e.z-p.z,e.x-p.x),old=e.tacticalGoal;
+  let best=null,scoreBest=Infinity;
+  for(const radial of [radius,radius+.55,radius+1.1]){
+   for(let i=0;i<SPACE.angles;i++){
+    const angle=heading+i*Math.PI*2/SPACE.angles,q={x:p.x+Math.cos(angle)*radial,z:p.z+Math.sin(angle)*radial};
+    if(!positionValid(e,q.x,q.z)||!lineClear(q.x,q.z,p.x,p.z))continue;
+    let score=gap(q,e)*.72+(radial-radius)*2.5;
+    if(old)score+=Math.min(3,gap(q,old))*.30;
+    if(!lineClear(e.x,e.z,q.x,q.z))score+=2.8;
+    if(e.type==='skirmisher'&&!isAttacker&&level<4&&!rearPosition(q,p))score+=1.2;
+    for(const {e:o,pos} of reserved){
+     const need=personalDistance(e,o),g=gap(q,pos);
+     if(g<need)score+=16*(need-g)**2+5*(need-g);
+     if(g<enemyType(e).radius+enemyType(o).radius+.30)score+=40;
+     if(selected.has(o.id)||['windup','counter'].includes(o.mode)){
+      const l=laneDistance(q,pos,p);
+      if(l.t>.06&&l.t<1&&l.d<enemyType(e).radius+.55)score+=10;
+     }
+    }
+    for(const o of living){
+     if(o===e)continue;
+     const g=gap(q,projected(o)),need=personalDistance(e,o);
+     if(g<need)score+=1.3*(need-g)**2;
+    }
+    if(isAttacker&&!attackLane(q,p,living.filter(o=>o!==e)))score+=6;
+    if(score<scoreBest){scoreBest=score;best=q;}
+   }
+  }
+  if(best){goals.set(e.id,best);reserved.push({e,pos:best});}
+  else reserved.push({e,pos:e});
+ }
+ return goals;
+}
+// Score lookahead directions before momentum carries an actor into a neighbour.
+export function movementClearance(e,x,z,enemies){
+ let cost=0;
+ for(const o of enemies){
+  if(o===e||o.hp<=0)continue;
+  const q=projected(o,.25),d=Math.min(Math.hypot(x-o.x,z-o.z),Math.hypot(x-q.x,z-q.z)),need=personalDistance(e,o);
+  if(d<need)cost+=(need-d)**2*2.7;
+ }
+ return cost;
+}

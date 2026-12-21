@@ -1,5 +1,11 @@
 # RHOIA changelog
 
+## 0.0.10c — Spatial Awareness
+- Unified character-specific BA acquisition, retention and facing radius (Almar: 3.15m); committed strike direction survives target loss.
+- Normal camera follows Almar at constant zoom; manual pan, Reflex and Discharge cinematics retained.
+- Reserved tactical positions, predicted ally motion, obstacle-aware steering and attack opportunity handoff.
+- Existing combat timing, Arnaga costs and Discharge physics retained.
+
 ## 0.0.9 — Character Foundation
 - Original approved Almar prototype geometry, 174 cm, 25 joints, 20,954 triangles and 23 simulation-sampled skeletal clips. Custom GLB with independent skinned scarf and sword; original mesh unchanged.
 - Reuse three existing CC0 enemy placeholders; scale Swordsman/Vanguard/Skirmisher/Practitioner to 180/200/165/182 cm. Preserve gameplay colliders and combat timings. Anchor floating indicators to rendered character height.

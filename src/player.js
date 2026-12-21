@@ -5,7 +5,8 @@ import { motionStep } from './instinct-math.js';
 import { swingAngle } from './presentation-math.js';
 import { M } from './geometry.js';
 import { obj, valid } from './world.js';
-const player={x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0};
+// Character-specific targeting range, independent of hit geometry.
+const player={x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0,baRadius:3.15};
 function updatePlayer(dt,input,options={}){
  const scale=options.speedScale??1,locked=options.lockYaw;
  const next=motionStep(player,{x:input.x*scale,y:input.y*scale},dt);

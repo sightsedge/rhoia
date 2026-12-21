@@ -1,7 +1,9 @@
 // Engagement and defence are independent of the renderer and input device.
 import {facing} from './combat-math.js';
-export const ENGAGEMENT={acquire:2.65,release:3.15,step:.72,stop:1.35,clashWindow:.19,buffer:.24,selectionRange:8};
-export function engagementTarget(p,enemies,dir,current,clear,range=ENGAGEMENT.acquire){
+export const ENGAGEMENT={step:.72,stop:1.35,clashWindow:.19,buffer:.24};
+export const baRadius=p=>p.baRadius??3.15;
+export function reachableTarget(p,e,clear){return !!e&&e.hp>0&&!e.physics?.points&&Math.hypot(e.x-p.x,e.z-p.z)<=baRadius(p)&&clear(p.x,p.z,e.x,e.z);}
+export function engagementTarget(p,enemies,dir,current,clear,range=baRadius(p)){
  const eligible=enemies.filter(e=>e.hp>0&&!e.physics?.points&&Math.hypot(e.x-p.x,e.z-p.z)<=range&&clear(p.x,p.z,e.x,e.z));
  if(!dir&&eligible.includes(current))return current;
  const candidates=eligible.map(e=>{const dx=e.x-p.x,dz=e.z-p.z,d=Math.hypot(dx,dz),dot=dir?(dx*dir.x+dz*dir.z)/Math.max(.001,d):1;return {e,d,dot};}).filter(a=>a.dot>=.72);
@@ -22,6 +24,6 @@ export function swordContact(p,e,a,enemy,clear){
 export function canParry(e,p,a,clear){return ['swordsman','practitioner'].includes(e.type)&&['guard','commit'].includes(e.mode)&&!e.stagger&&!locked(e)&&!e.v?.collapsed&&(e.parryCD||0)<=0&&a?.id==='attack'&&!a.hit&&a.t>=.075&&a.windup-a.t>=.13&&Math.hypot(p.x-e.x,p.z-e.z)<=2.15&&clear(p.x,p.z,e.x,e.z)&&facingEachOther(p,e,a.dir,facing(e.yaw));}
 export function riposteSpec(s){return {...s,shape:'corridor',radius:.40,windup:.22,impactTime:.10,recovery:.20,duration:.52,damage:Math.round(s.damage*1.25),strainDamage:Math.round(s.strainDamage*1.25)};}
 
-// Selection is deliberately separate from immediate sword reach.
-export function directionalTarget(p,enemies,dir,clear){return engagementTarget(p,enemies,dir,null,clear,ENGAGEMENT.selectionRange);}
-export function reachableTarget(p,e,clear){return !!e&&e.hp>0&&Math.hypot(e.x-p.x,e.z-p.z)<=ENGAGEMENT.acquire&&clear(p.x,p.z,e.x,e.z);}
+// Target acquisition, retention and facing share the character's BA radius.
+// Attack hit geometry remains independent of this radius.
+export function directionalTarget(p,enemies,dir,clear){return engagementTarget(p,enemies,dir,null,clear);}

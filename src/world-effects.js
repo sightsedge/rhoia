@@ -4,6 +4,7 @@ import {cinemaSample,burstSample} from './fluidity.js';
 import {enemyAttack} from './instinct-math.js';
 import {attackSpec} from './swordsmanship.js';
 import {SKILLS} from './skills.js';
+import {baRadius} from './engagement.js';
 import {LEVELS} from './strain-config.js';
 import {facing,screenDirection,strainLevel} from './combat-math.js';
 export const GROUND_Y=.122;
@@ -32,7 +33,7 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
  }
  for(const e of combat.enemies){if(!e.v||e.hp<=0)continue;aura(e,strainLevel(e.v));if(e.mode==='focus'){ring(e.x,e.z,1,null,'#a8dbb9');ring(e.x,e.z,Math.max(.05,1-e.timer/e.focusDuration),'#a8dbb94a',null);}}
  if(!combat.v.dead)aura(player,strainLevel(combat.v),true);
- const target=aiming?.id==='attack'&&aiming.dragged?aiming.highlight:combat.selectedTarget||combat.engaged;if(target?.hp>0){ring(target.x,target.z,.55,null,'#f5dba0');ring(target.x,target.z,.64,null,'#e5c78480',.8);const y=(target.type==='vanguard'?2.15:1.95)+.14;line([target.x-.12,y+.12,target.z],[target.x,y,target.z],'#ffe5a0',1,.04);line([target.x+.12,y+.12,target.z],[target.x,y,target.z],'#ffe5a0',1,.04);}
+ const target=aiming?.id==='attack'&&aiming.dragged?attackPreview(aiming.dir).target:combat.selectedTarget;if(target?.hp>0&&Math.hypot(target.x-player.x,target.z-player.z)<=baRadius(player)){ring(target.x,target.z,.55,null,'#f5dba0');ring(target.x,target.z,.64,null,'#e5c78480',.8);const y=(target.type==='vanguard'?2.15:1.95)+.14;line([target.x-.12,y+.12,target.z],[target.x,y,target.z],'#ffe5a0',1,.04);line([target.x+.12,y+.12,target.z],[target.x,y,target.z],'#ffe5a0',1,.04);}
  for(const f of combat.contacts||[]){const p=1-f.life/f.max,alpha=1-p;for(let i=0;i<9;i++){const a=i*Math.PI*2/9,r=.12+.48*p;line([f.x,f.y,f.z],[f.x+Math.cos(a)*r,f.y+.16+Math.sin(a*2)*.22,f.z+Math.sin(a)*r],'#ffe5a0',alpha,.025);}}
  for(const e of combat.enemies)if(e.hp>0&&e.mode==='parry')ring(e.x,e.z,.44,null,'#e6d4a0',.85);
 

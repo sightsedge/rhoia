@@ -1,7 +1,7 @@
 import {cameraFrame} from './control-math.js';
 import {panOffset,easeToward} from './presentation-math.js';
 import {aiming} from './skill-input.js';
-import {panBoundary,panStartAllowed,cinemaSample} from './fluidity.js';
+import {panBoundary,panStartAllowed,cinemaSample,normalCameraTarget} from './fluidity.js';
 const zone=document.querySelector('#panZone'),cluster=document.querySelector('#skillCluster');
 function clusterTop(){return cluster.getBoundingClientRect().top;}
 function resizePan(){zone.style.setProperty('--pan-height',panBoundary(clusterTop(),innerHeight)+'px');}
@@ -25,15 +25,10 @@ window.addEventListener('blur',cancelPan);window.addEventListener('resize',cance
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelPan();});
 export function updateCamera(dt,player,combat,elapsed){
  // Captured gestures retain their purpose until release.
- base.x=easeToward(base.x,player.x,dt,7);base.z=easeToward(base.z,player.z,dt,7);
+ const normal=normalCameraTarget(player);base.x=easeToward(base.x,normal.x,dt,7);base.z=easeToward(base.z,normal.z,dt,7);
  offset.x=easeToward(offset.x,target.x,dt,drag?24:11);offset.z=easeToward(offset.z,target.z,dt,drag?24:11);
- let desired=1,shake=0;
- const near=combat.enemies.some(e=>e.hp>0&&Math.hypot(e.x-player.x,e.z-player.z)<3.4);
- if(near&&!aiming&&!drag)desired=.94;
- if(combat.engaged?.hp>0&&!aiming&&!drag&&!combat.dischargeCinema&&!combat.reflex){desired=.80;base.x=easeToward(base.x,player.x*.68+combat.engaged.x*.32,dt,9);base.z=easeToward(base.z,player.z*.68+combat.engaged.z*.32,dt,9);}
+ let desired=normal.zoom,shake=0;
  const cinematic=combat.dischargeCinema,sample=cinemaSample(cinematic);
- if(combat.v.collapsed&&!aiming&&!drag&&!cinematic)desired=.97;
- if(aiming||drag)desired=1;
  if(cinematic&&!combat.reflex){
   desired*=sample.zoom;shake=sample.shake;
   const sources=[...new Set(cinematic.bursts.map(b=>b.source).filter(Boolean))],actors=[...new Set([player,...sources])];const x=actors.reduce((n,a)=>n+a.x,0)/actors.length,z=actors.reduce((n,a)=>n+a.z,0)/actors.length;
