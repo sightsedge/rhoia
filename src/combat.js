@@ -134,10 +134,11 @@ export function cast(id,dir,input={x:0,y:0}){
  if(id==='attack')dir=attackPreview(dir,stage).dir;
  if(!dir)dir=id==='dodge'?(screenDirection(input.x,input.y)||facing(player.yaw)):id==='focus'?facing(player.yaw):aimDirection(id);
  const length=Math.hypot(dir.x,dir.z);if(!length)return false;dir={x:dir.x/length,z:dir.z/length};
+ const visualYaw=player.yaw;
  if(id!=='focus')setFacing(dir);
  if(id!=='attack'&&id!=='dodge')resetCombo();
  const focusTime=v.collapsed?2:1,level=strainLevel(v),power=s.strain?arnagaPower(level):1,recovery=s.strain?[1,1.05,1.12,1.25][level-1]:1;
- combat.action={id,dir,t:0,power,duration:id==='focus'?focusTime:s.windup+(s.duration-s.windup)*recovery,windup:id==='focus'?focusTime:s.windup,hit:false,origin:{x:player.x,z:player.z},combo:stage,collapsed:v.collapsed};
+ combat.action={id,dir,visualYaw,t:0,power,duration:id==='focus'?focusTime:s.windup+(s.duration-s.windup)*recovery,windup:id==='focus'?focusTime:s.windup,hit:false,origin:{x:player.x,z:player.z},combo:stage,collapsed:v.collapsed};
  combat.cooldowns[id]=s.cd;
  if(s.strain)discharge(addStrain(v,s.strain));
  if(id==='attack'){const n=Math.hypot(player.vx,player.vz),cap=3.6*.4*(v.collapsed?.65:1);if(n>cap){player.vx*=cap/n;player.vz*=cap/n;}}else if(id!=='focus'){player.vx=0;player.vz=0;}
@@ -177,8 +178,8 @@ export function resolveReflex(direction){
  combat.action=null;player.vx=0;player.vz=0;
  if(!succeeded)resetCombo();
  if(succeeded){
-  const {dir,distance}=q.route;setFacing(dir);
-  combat.action={id:'reflex',dir,distance,t:0,duration:REFLEX.duration,windup:0,hit:true,origin:{x:player.x,z:player.z}};
+  const {dir,distance}=q.route,visualYaw=player.yaw;setFacing(dir);
+  combat.action={id:'reflex',dir,distance,visualYaw,t:0,duration:REFLEX.duration,windup:0,hit:true,origin:{x:player.x,z:player.z}};
   combat.reflexTrail={x:player.x,z:player.z,dir,distance,life:.48,max:.48};
   discharge(addStrain(combat.v,REFLEX.cost));message('ARNAGA REFLEX');
   combat.texts.push({target:player,value:'EVADED',life:.75,color:'#bde5db'});
@@ -262,7 +263,7 @@ function updateEnemies(dt,slowOnly=false){
    const reactive=e.threatTime>=.075&&reactiveEvasion(e,combat.action)&&!(e.skillCD.dodge>0);
    if(reactive||tactical){
     const route=escapeRoute(e,player,reactive?combat.action:null,(x,z,r)=>enemyValid(e,x,z,r),clear);
-    if(route){e.mode='dodge';e.timer=SKILLS.dodge.duration;e.skillCD.dodge=SKILLS.dodge.cd;e.attackDir=route.dir;e.yaw=Math.atan2(route.dir.x,route.dir.z);e.lungeRemaining=route.distance;e.vx=e.vz=0;e.committedAttack=null;e.threatTime=0;combat.texts.push({target:e,value:'EVADED',life:.45,color:'#bde5db'});continue;}
+    if(route){e.dodgeVisualYaw=e.yaw;e.mode='dodge';e.timer=SKILLS.dodge.duration;e.skillCD.dodge=SKILLS.dodge.cd;e.attackDir=route.dir;e.yaw=Math.atan2(route.dir.x,route.dir.z);e.lungeRemaining=route.distance;e.vx=e.vz=0;e.committedAttack=null;e.threatTime=0;combat.texts.push({target:e,value:'EVADED',life:.45,color:'#bde5db'});continue;}
    }
   }
   if(e.v&&e.mode==='focus'){
@@ -387,5 +388,5 @@ export function drawEnemies(r,time){
   const raised=['guard','windup','commit'].includes(e.mode);r.draw(obj('cube',e.x+Math.cos(e.yaw)*.36+Math.sin(e.yaw)*.19,.82+(raised?.14:0),e.z-Math.sin(e.yaw)*.36+Math.cos(e.yaw)*.19,.09,.7,.12,'#b6ada1',e.yaw+(wind?-.9*wind:follow?1.05*follow:0),raised?.9+wind*.6:follow?1.35:.35));
  }
 }
-export function playerPose(){const a=combat.action;if(!a)return null;return {progress:Math.min(1,a.t/a.duration),t:a.t,windup:a.windup,duration:a.duration,id:a.id==='reflex'?'dodge':a.id,combo:a.combo};}
+export function playerPose(){const a=combat.action;if(!a)return null;return {progress:Math.min(1,a.t/a.duration),t:a.t,windup:a.windup,duration:a.duration,id:a.id==='reflex'?'dodge':a.id,combo:a.combo,dir:a.dir,visualYaw:a.visualYaw,key:a};}
 resetCombat();

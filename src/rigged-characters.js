@@ -1,4 +1,5 @@
 import {CHARACTER_ROLES} from './character-state.js';
+import {headProportion,assetClip,gaitProfile,stepGait,selectGait,blendSpan} from './character-motion.js';
 const LOADER_VERSION='8.47.2';
 const LOADER_URL='https://cdn.jsdelivr.net/npm/babylonjs-loaders@'+LOADER_VERSION+'/babylonjs.loaders.min.js';
 const assetBase=new URL('../assets/characters/',import.meta.url);
@@ -49,11 +50,17 @@ export class RiggedCharacters{
    entry=asset.container.instantiateModelsToScene(name=>prefix+name,true,{doNotInstantiate:true});
    root=new B.TransformNode(prefix+'world',this.scene);
    for(const node of entry.rootNodes)node.parent=root;
-   const scale=style.height/asset.spec.height;root.scaling.setAll(scale);
+   let scale=style.height/asset.spec.height;root.scaling.setAll(scale);
    const groups=new Map();
    for(const name of asset.spec.clips){const group=entry.animationGroups.find(a=>nameMatches(a.name,name));if(group){group.stop();groups.set(name,group);}}
    if(!groups.has('Idle')||!entry.skeletons.length)throw Error('Could not clone character rig');
    const materials=new Set();
+   // Linked glTF joint nodes drive the skin and any rigid head accessories.
+   const headBone=entry.skeletons.flatMap(s=>s.bones).find(b=>b.name.split('|').at(-1).toLowerCase()==='head');
+   const headNode=headBone?.getTransformNode?.()||root.getDescendants(false).find(n=>n.name.split('|').at(-1).toLowerCase()==='head'&&n.scaling);
+   const proportion=headProportion(model,asset.spec,style),headRest=headNode?.scaling?.clone?.();
+   if(headRest){scale=proportion.bodyScale;root.scaling.setAll(scale);}
+   else this.errors.push(role+': head joint unavailable for proportion correction');
    for(const mesh of root.getChildMeshes(false)){
     mesh.isPickable=false;
     const name=mesh.name;
@@ -62,30 +69,66 @@ export class RiggedCharacters{
     if(mesh.material)materials.add(mesh.material);
    }
    for(const mat of materials){if(mat.albedoColor)mat.albedoColor=new B.Color3(...style.tint);else if(mat.diffuseColor)mat.diffuseColor=new B.Color3(...style.tint);}
-   const item={role,model,asset,root,entry,groups,materials,scale,clip:null,key:null,since:0,lastTime:0,seen:true,blend:null};
+   // Every property is captured once; clips that omit a track return to
+   // the cloned rest pose rather than inheriting a stale combat rotation.
+   const poseTracks=[],seenTracks=new Map();
+   for(const g of groups.values())for(const {target,animation} of g.targetedAnimations){
+    const property=animation.targetProperty;
+    if(!['rotationQuaternion','position'].includes(property)||!target[property]?.clone)continue;
+    let set=seenTracks.get(target);if(!set)seenTracks.set(target,set=new Set());
+    if(!set.has(property)){set.add(property);poseTracks.push({target,property,rest:target[property].clone()});}
+   }
+   const item={role,model,asset,root,entry,groups,materials,scale,headNode,headRest,headScale:headRest?proportion.headScale:1,poseTracks,
+    clip:null,key:null,since:0,lastTime:0,seen:true,blend:null,blendTime:0,gait:null,logicalGait:'',staggerStart:0,staggerLast:0,visualYaw:null};
    this.instances.set(actor,item);return item;
   }catch(error){entry?.dispose?.();root?.dispose?.();this.errors.push(role+': '+error.message);this.failedModels.add(role+':'+model);console.warn('Rig clone unavailable',error);if(style.fallback&&model!==style.fallback)return this.create(actor,role);this.failedActors.add(actor);return null;}
  }
  draw(actor,role,state,time){
   const item=this.instances.get(actor)||this.create(actor,role);if(!item)return false;
   item.seen=true;
-  const {root,asset,scale}=item;
+  const {root,asset,scale}=item,reset=time<item.lastTime;
+  const dt=reset?0:Math.max(0,Math.min(.10,time-item.lastTime));
   root.position.set(actor.x,-asset.spec.minY*scale,actor.z);
   const customCollapse=state.idle&&state.collapsed&&item.groups.has('Collapse_Idle');
-  root.rotation.set(customCollapse?0:state.lean||0,actor.yaw||0,0);
-  const requested=customCollapse?'Collapse_Idle':state.clip,clip=item.groups.has(requested)?requested:'Idle',group=item.groups.get(clip),key=state.key||clip;
-  if(item.clip!==clip||item.key!==key||time<item.lastTime){
-   // Blend return to locomotion, but never smear a committed strike's contact.
-   item.blend=item.clip&&state.loop&&time>=item.lastTime?group.targetedAnimations.map(({target,animation})=>{const property=animation.targetProperty;const value=target[property];return (property==='rotationQuaternion'||property==='position')&&value?.clone?{target,property,value:value.clone()}:null;}).filter(Boolean):null;
+  const yaw=state.visualYaw??actor.yaw??0;
+  // Hold pre-dodge facing for directional clips, then ease the visual turn
+  // back to simulation facing. A committed attack always faces its hit area.
+  if(reset||item.visualYaw===null||!state.loop||state.visualYaw!==undefined)item.visualYaw=yaw;
+  else{const delta=Math.atan2(Math.sin(yaw-item.visualYaw),Math.cos(yaw-item.visualYaw));item.visualYaw+=Math.sign(delta)*Math.min(Math.abs(delta),dt*18);}
+  root.rotation.set(customCollapse?0:state.lean||0,item.visualYaw,0);
+  const gaitActive=state.loop&&!state.idle&&state.speed!==undefined;
+  const logical=gaitActive?selectGait(state.speed,state.forward,state.lateral,item.logicalGait):state.clip;
+  item.logicalGait=gaitActive?logical:'';
+  const requested=customCollapse?'Collapse_Idle':assetClip(item.model,logical);
+  const clip=item.groups.has(requested)?requested:'Idle',group=item.groups.get(clip),key=state.key||clip;
+  const profile=gaitActive?gaitProfile(item.model,clip):null;
+  const distance=(actor.phase??actor.walkPhase??0)/8;
+  item.gait=stepGait(reset?null:item.gait,distance,profile,scale,gaitActive);
+  const newStagger=state.staggerRemaining!==undefined&&(item.key!=='stagger'||state.staggerRemaining>item.staggerLast+1e-6);
+  if(item.clip!==clip||item.key!==key||reset||newStagger){
+   const span=blendSpan(state);
+   item.blendTime=span;
+   item.blend=item.clip&&span>0&&!reset?item.poseTracks.map(b=>({...b,value:b.target[b.property].clone()})):null;
    if(item.clip)item.groups.get(item.clip)?.stop();
+   // Avoid pose residue on joints not keyed by the next clip.
+   const active=new Map();
+   for(const {target,animation} of group.targetedAnimations){let set=active.get(target);if(!set)active.set(target,set=new Set());set.add(animation.targetProperty);}
+   for(const b of item.poseTracks)if(!active.get(b.target)?.has(b.property))b.target[b.property].copyFrom(b.rest);
    group.start(false,1,group.from,group.to);group.pause();
    item.clip=clip;item.key=key;item.since=time;
+   item.staggerStart=state.staggerRemaining||0;
   }
-  item.lastTime=time;
+  item.lastTime=time;item.staggerLast=state.staggerRemaining||0;
   const seconds=Math.max(.001,(group.to-group.from)/(group.targetedAnimations[0]?.animation.framePerSecond||60));
-  const progress=state.idle?((time/seconds)%1+1)%1:state.oneShot?Math.min(1,Math.max(0,(time-item.since)/seconds)):Math.min(1,Math.max(0,state.progress??0));
+  const progress=gaitActive&&profile?item.gait.progress:state.idle?((time/seconds)%1+1)%1:state.staggerRemaining!==undefined?Math.min(1,Math.max(0,1-state.staggerRemaining/Math.max(.001,item.staggerStart))):state.oneShot?Math.min(1,Math.max(0,(time-item.since)/seconds)):Math.min(1,Math.max(0,state.progress??0));
+  // Restore before sampling so applying a static proportion never compounds.
+  if(item.headRest)item.headNode.scaling.copyFrom(item.headRest);
   group.goToFrame(group.from+(group.to-group.from)*progress);
-  if(item.blend){const t=Math.min(1,Math.max(0,(time-item.since)/.14)),f=t*t*(3-2*t);for(const b of item.blend){const value=b.target[b.property];if(value?.copyFrom)value.copyFrom(b.property==='rotationQuaternion'?this.B.Quaternion.Slerp(b.value,value,f):this.B.Vector3.Lerp(b.value,value,f));}if(t>=1)item.blend=null;}
+  if(item.blend){const t=Math.min(1,Math.max(0,(time-item.since)/Math.max(.001,item.blendTime))),f=t*t*(3-2*t);
+   for(const b of item.blend){const value=b.target[b.property];if(value?.copyFrom)value.copyFrom(b.property==='rotationQuaternion'?this.B.Quaternion.Slerp(b.value,value,f):this.B.Vector3.Lerp(b.value,value,f));}
+   if(t>=1)item.blend=null;
+  }
+  if(item.headRest)item.headNode.scaling.scaleInPlace(item.headScale);
   return true;
  }
  headHeight(actor){const item=this.instances.get(actor);return item?CHARACTER_ROLES[item.role].height:undefined;}

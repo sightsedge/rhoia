@@ -2,6 +2,7 @@
 // authoritative; imported clips are sampled by simulation progress, never root motion.
 import {enemyType} from './enemy-types.js';
 import {enemyAttack} from './instinct-math.js';
+import {selectGait,dodgeClip,strikeEase} from './character-motion.js';
 const clamp=n=>Math.max(0,Math.min(1,n));
 export const CHARACTER_ROLES={
  almar:{model:'Almar',fallback:'Knight',height:1.74,helmet:false,cape:true,tint:[1,1,1]},
@@ -28,36 +29,36 @@ const CONTACT={
 };
 export function strikeProgress(clip,t,windup,duration){
  const c=CONTACT[clip]??.5;
- return t<=windup?c*clamp(t/Math.max(.001,windup)):c+(1-c)*clamp((t-windup)/Math.max(.001,duration-windup));
+ return t<=windup?c*strikeEase(t/Math.max(.001,windup)):c+(1-c)*strikeEase((t-windup)/Math.max(.001,duration-windup),true);
 }
 function locomotion(actor,phase,speed,time,collapsed){
- if(speed<.08)return {clip:'Idle',loop:true,idle:true,progress:(time/1.0666667)%1,lean:collapsed?.13:0,collapsed};
+ const distance=(phase||0)/8,lean=collapsed?.13:0;
+ if(speed<.08)return {clip:'Idle',loop:true,idle:true,progress:(time/1.0666667)%1,distance,lean,collapsed};
  const forward=(actor.vx*Math.sin(actor.yaw)+actor.vz*Math.cos(actor.yaw))/Math.max(.001,speed);
  const lateral=(actor.vx*Math.cos(actor.yaw)-actor.vz*Math.sin(actor.yaw))/Math.max(.001,speed);
- const clip=forward<-.45?'Walking_Backwards':Math.abs(lateral)>.65?(lateral>0?'Running_Strafe_Right':'Running_Strafe_Left'):speed>2.1?'Running_A':'Walking_A';
- // Gameplay stride phase advances eight radians per metre. Sample one cycle per
- // physical stride rather than one cycle per arbitrary phase revolution.
- const stride=clip==='Running_A'?1.65:clip.startsWith('Running_Strafe')?1.35:clip==='Walking_Backwards'?.90:1.10;
- return {clip,loop:true,progress:((phase/(8*stride))%1+1)%1,lean:collapsed?.13:0,collapsed};
+ return {clip:selectGait(speed,forward,lateral),loop:true,distance,speed,forward,lateral,lean:lean+(speed>2.3?.035:0),collapsed};
 }
 export function playerCharacterState(actor,pose,condition,time){
  if(condition.dead)return {clip:'Death_A',key:'death',oneShot:true};
- if(condition.stagger>0)return {clip:'Hit_A',key:'stagger',oneShot:true};
+ if(condition.stagger>0)return {clip:'Hit_A',key:'stagger',oneShot:true,staggerRemaining:condition.stagger};
  if(pose){
-  const clip=actionClip(pose.id,pose.combo),progress=pose.id==='focus'||pose.id==='dodge'?clamp(pose.progress):strikeProgress(clip,pose.t,pose.windup,pose.duration);
-  return {clip,progress,lean:condition.level===5?.12:0};
+  const dodge=pose.id==='dodge'||pose.id==='reflex',focus=pose.id==='focus';
+  const visualYaw=pose.visualYaw??actor.yaw;
+  const clip=dodge?dodgeClip(visualYaw,pose.dir):actionClip(pose.id,pose.combo);
+  const progress=focus||dodge?clamp(pose.progress):strikeProgress(clip,pose.t,pose.windup,pose.duration);
+  return {clip,progress,key:pose.key||clip,visualYaw:dodge?visualYaw:undefined,windup:focus||dodge?undefined:pose.windup,t:pose.t,lean:condition.level===5?.12:0};
  }
  return locomotion(actor,actor.phase,Math.hypot(actor.vx,actor.vz),time,condition.level===5);
 }
 export function enemyCharacterState(e,time){
  if(e.hp<=0)return {clip:'Death_A',key:'death',oneShot:true};
- if(e.stagger>0)return {clip:'Hit_A',key:'stagger',oneShot:true};
+ if(e.stagger>0)return {clip:'Hit_A',key:'stagger',oneShot:true,staggerRemaining:e.stagger};
  if(e.mode==='focus')return {clip:'Spellcast_Long',progress:clamp(1-e.timer/Math.max(.001,e.focusDuration)),lean:e.v?.collapsed?.12:0};
- if(e.mode==='dodge')return {clip:'Dodge_Forward',progress:clamp(1-e.timer/.25)};
+ if(e.mode==='dodge'){const yaw=e.dodgeVisualYaw??e.yaw;return {clip:dodgeClip(yaw,e.attackDir),progress:clamp(1-e.timer/.25),visualYaw:yaw};}
  if(e.mode==='windup'||e.mode==='recovery'){
   const a=enemyAttack(e),clip=actionClip(a.id||'attack',a.stage||1,e.type==='vanguard',e.special),recovery=a.recovery||enemyType(e).recovery;
   const t=e.mode==='windup'?a.windup-e.timer:a.windup+recovery-e.timer;
-  return {clip,progress:strikeProgress(clip,t,a.windup,a.windup+recovery),lean:e.v?.collapsed?.12:0};
+  return {clip,progress:strikeProgress(clip,t,a.windup,a.windup+recovery),key:'strike:'+e.attackCount,windup:a.windup,t,lean:e.v?.collapsed?.12:0};
  }
  return locomotion(e,e.walkPhase,Math.hypot(e.vx,e.vz),time,!!e.v?.collapsed);
 }
