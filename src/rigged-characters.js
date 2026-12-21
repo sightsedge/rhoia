@@ -89,6 +89,8 @@ export class RiggedCharacters{
   const item=this.instances.get(actor)||this.create(actor,role);if(!item)return false;
   item.seen=true;
   const {root,asset,scale}=item,reset=time<item.lastTime;
+  root.setEnabled(true);
+  if(reset){item.physicsSource=null;item.ragReference=null;item.recoveryPose=null;item.wasRagdoll=false;}
   const dt=reset?0:Math.max(0,Math.min(.10,time-item.lastTime));
   root.position.set(actor.x,-asset.spec.minY*scale,actor.z);
   const customCollapse=state.idle&&state.collapsed&&item.groups.has('Collapse_Idle');
@@ -101,7 +103,7 @@ export class RiggedCharacters{
   if(state.ragdoll){
    if(item.clip){item.groups.get(item.clip)?.stop();item.clip=null;item.key=null;item.blend=null;}
    if(renderRagdoll(this.B,item,state.physical)){item.lastTime=time;item.wasRagdoll=true;return true;}
-   return false;
+   root.setEnabled(false);return false;
   }
   if(state.recover&&item.wasRagdoll){renderRagdoll(this.B,item,state.physical);item.recoveryPose=item.poseTracks.map(b=>({...b,value:b.target[b.property].clone()}));item.wasRagdoll=false;}
   if(!state.recover)item.recoveryPose=null;
@@ -115,7 +117,7 @@ export class RiggedCharacters{
   item.gait=stepGait(reset?null:item.gait,distance,profile,scale,gaitActive);
   const newStagger=state.staggerRemaining!==undefined&&(item.key!=='stagger'||state.staggerRemaining>item.staggerLast+1e-6);
   if(item.clip!==clip||item.key!==key||reset||newStagger){
-   const span=blendSpan(state);
+   const span=state.recover?0:blendSpan(state);
    item.blendTime=span;
    item.blend=item.clip&&span>0&&!reset?item.poseTracks.map(b=>({...b,value:b.target[b.property].clone()})):null;
    if(item.clip)item.groups.get(item.clip)?.stop();
@@ -143,7 +145,7 @@ export class RiggedCharacters{
   return true;
  }
  headHeight(actor){const item=this.instances.get(actor);return item?CHARACTER_ROLES[item.role].height:undefined;}
- status(actor){const item=this.instances.get(actor);return this.assets.size+'/4 RIGS · '+(item?.model==='Almar'?'ALMAR CUSTOM':item?'ALMAR FALLBACK':'PRIMITIVE ALMAR');}
+ status(actor){const item=this.instances.get(actor);return this.assets.size+'/4 RIGS · '+(item?.model==='Almar'?'ALMAR CUSTOM':item?'ALMAR FALLBACK':'PRIMITIVE ALMAR')+' · '+(item?.anatomy?'ANATOMY OK':'PHYSICS PROXY');}
  end(){for(const [actor,item] of this.instances)if(!item.seen){this.disposeInstance(item);this.instances.delete(actor);}}
  disposeInstance(item){
   // The cloned entry owns its animation groups, skeletons and meshes. The

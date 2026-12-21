@@ -14,3 +14,7 @@ Almar.glb is an original Sight's Edge Softworks procedural character built from 
 ## 0.0.9a — presentation calibration
 
 The original assets are retained. The renderer corrects head proportions using measured rest-pose head bounds and the linked head joint, including helmet geometry. Overall role height is retained. The gait profiles in src/character-motion.js were measured from shipped animation samples (96 intervals, lower toe support, 16-bin cumulative travel with regularization); Almar's forward, run and backward cycles require reversed playback, and KayKit's lateral naming is opposite gameplay's local X convention. This is distance-based animation sampling, not full foot IK or rigid-body physics.
+
+## 0.0.9b — anatomical physics interface
+
+Both rig families resolve through src/anatomy.js (18 native anatomical joints and one virtual head endpoint). The fixed-step position-based solver in src/body-physics.js owns impulse motion, articulated constraints, approximate limb contact and recovery; src/rig-physics.js maps its world-space pose to the cloned skeleton. Existing mesh geometry, animation clips and equipment attachments are unchanged. This is a lightweight prototype, not a general rigid-body engine or a completed animation retargeting pipeline. Environment colliders are conservative vertical columns; no dynamic prop or inter-ragdoll collision solver is included.
