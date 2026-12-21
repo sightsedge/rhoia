@@ -33,4 +33,5 @@ for(const button of buttons){const id=button.dataset.skill;
  button.addEventListener('pointerup',e=>{if(aiming?.pointer!==e.pointerId)return;update(e);const a=aiming,dir=a.dragged?a.dir:null;cancelAim();if(!a.cancel&&enabled)requestCast(a.id,dir,readInput());});
  for(const event of ['pointercancel','lostpointercapture'])button.addEventListener(event,e=>{if(aiming?.pointer===e.pointerId)cancelAim();});
 }
-window.addEventListener('blur',cancelAim);window.addEventListener('resize',cancelAim);document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelAim();});
+function cancelPending(){cancelAim();clearCombatBuffer();}
+window.addEventListener('blur',cancelPending);window.addEventListener('resize',cancelPending);document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelPending();});

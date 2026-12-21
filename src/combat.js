@@ -1,4 +1,4 @@
-import {ENGAGEMENT,engagementTarget,directionTo,RECOVERY,locked,lockRecovery,tickRecovery,swordContact,canParry,riposteSpec} from './engagement.js';
+import {ENGAGEMENT,engagementTarget,directionTo,RECOVERY,locked,lockRecovery,tickRecovery,swordContact,canParry,riposteSpec,facingEachOther} from './engagement.js';
 import {enemyCharacterState} from './character-state.js';
 import {applyImpulse,startDeath,stepPhysics,physicsBusy,applyContactImpulse} from './body-physics.js';
 import {drawPhysicsProxy} from './physics-proxy.js';
@@ -70,6 +70,7 @@ function processDischarge({levels,source}){
  const own=source===player,highest=Math.max(...levels);
  lockRecovery(source,RECOVERY[highest]);
  if(own){combat.buffer=null;combat.engaged=null;combat.riposte=null;if(combat.action&&!combat.action.paidDischarge&&combat.action.id!=='reflex'){combat.action=null;resetCombo();}}
+ else if(!source.paidDischarge&&source.mode==='windup'){stopStrike(source);source.attackCD=Math.max(source.attackCD,.5);}
  for(const level of levels){
   // Resolve each threshold at the source's CURRENT position, after earlier pushes.
   const x=source.x,z=source.z,s=LEVELS[level-1];
@@ -150,7 +151,7 @@ function impact(a){
  const victims=a.id==='attack'?attackVictims(s,origin,a.dir,combat.enemies,clear):combat.enemies.filter(e=>e.hp>0&&shapeHit(s,origin.x,origin.z,a.dir,e.x,e.z,.30)&&clear(origin.x,origin.z,e.x,e.z));
  for(const e of victims){
   if(e.mode==='dodge'||e.hp<=0)continue;
-  if(a.id==='attack'&&combat.grace<=0&&!a.riposte&&e.mode==='parry'){enemyParry(e);return;}
+  if(a.id==='attack'&&combat.grace<=0&&!a.riposte&&e.mode==='parry'&&facingEachOther(player,e,a.dir,facing(e.yaw))){enemyParry(e);return;}
   if(a.id==='attack'&&combat.grace<=0&&!a.riposte&&swordContact(player,e,a,enemyAttack(e),clear)){clash(e);return;}
   const counter=a.id==='beat'&&['windup','counter','parry','commit'].includes(e.mode);
   const committed=a.id==='attack'&&!a.riposte&&combat.grace<=0&&e.mode==='windup';
@@ -355,7 +356,7 @@ function updateEnemies(dt,slowOnly=false){
     if(Math.hypot(e.vx,e.vz)<=.12){
      e.vx=e.vz=0;e.mode='windup';e.special=nextSpecial;e.committedAttack=choice?committedPractitionerAttack(e,choice):null;e.attackCount++;if(e.type==='swordsman')combat.attackSerial++;const a=enemyAttack(e);e.timer=a.windup;e.lungeRemaining=a.lunge||0;e.attackOrigin={x:e.x,z:e.z};if(e.v){e.skillCD[a.id]=a.cd;if(a.id!=='attack'){e.combo=0;e.comboTimer=0;}}
      const tx=player.x-e.x,tz=player.z-e.z,n=Math.hypot(tx,tz);e.attackDir=n>.001?{x:tx/n,z:tz/n}:facing(e.yaw);e.yaw=Math.atan2(e.attackDir.x,e.attackDir.z);
-     if(e.v&&a.strain)discharge(addStrain(e.v,a.strain),e);
+     if(e.v&&a.strain){e.paidDischarge=true;discharge(addStrain(e.v,a.strain),e);e.paidDischarge=false;}
     }
    }else if(e.timer<=0||d>desired+2.8){stopEnemy(e,dt);e.mode='retreat';e.timer=.8;e.attackCD=.9;}
    else enemyMove(e,dx,dz,dt,profile.locomotion.maxSpeed);
@@ -416,7 +417,7 @@ export function updateCombat(dt,input){
  combat.voiceDelay=Math.max(0,combat.voiceDelay-dt);combat.flash=Math.max(0,combat.flash-dt);combat.refocusInterrupt=Math.max(0,combat.refocusInterrupt-dt);
  tickPresentation(dt);
  const a=combat.action;
- if(locked(player)||combat.playerStagger>0){combat.buffer=null;combat.engaged=null;combat.playerStagger=Math.max(0,combat.playerStagger-dt);player.vx=player.vz=0;}
+ if(locked(player)||combat.playerStagger>0){combat.buffer=null;if(locked(player))combat.engaged=null;combat.playerStagger=Math.max(0,combat.playerStagger-dt);player.vx=player.vz=0;}
  else if(a){
   a.t+=dt;
   if(a.id==='dodge'||a.id==='reflex'){setFacing(a.dir);player.distance+=sweptMove(player,a.dir,(a.id==='reflex'?a.distance:SKILLS.dodge.range)*Math.min(dt,Math.max(0,a.duration-(a.t-dt)))/a.duration,valid);}

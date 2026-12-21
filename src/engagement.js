@@ -15,7 +15,7 @@ export function lockRecovery(actor,seconds){actor.attackLock=Math.max(actor.atta
 export function tickRecovery(actor,dt,previous){if(previous&&!actor.physics){lockRecovery(actor,previous.mode==='recover'?RECOVERY.ragdoll:.45);return;}if(!actor.physics)actor.attackLock=Math.max(0,(actor.attackLock||0)-dt);}
 export function facingEachOther(p,e,dir,enemyDir){const d=directionTo(p,e);return dir.x*d.x+dir.z*d.z>.55&&enemyDir.x*(-d.x)+enemyDir.z*(-d.z)>.55;}
 export function swordContact(p,e,a,enemy,clear){
- if(!a||a.id!=='attack'||!enemy||enemy.id&&enemy.id!=='attack'||e.mode!=='windup'||locked(p)||locked(e))return false;
+ if(!a||a.id!=='attack'||a.riposte||!enemy||enemy.id&&enemy.id!=='attack'||e.mode!=='windup'||locked(p)||locked(e))return false;
  if(Math.abs(Math.max(0,a.windup-a.t)-Math.max(0,e.timer))>ENGAGEMENT.clashWindow)return false;
  return Math.hypot(p.x-e.x,p.z-e.z)<=Math.min(2.35,(enemy.range||1.65)+.48)&&clear(p.x,p.z,e.x,e.z)&&facingEachOther(p,e,a.dir,e.attackDir||facing(e.yaw));
 }
