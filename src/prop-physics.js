@@ -59,8 +59,9 @@ function ragContact(state,p,entry,world){
  const corrected=projectWorld([j.p[0]-nx*remain,j.p[1],j.p[2]-nz*remain],j.r,world);
  // Preserve previous velocity when correcting penetration.
  j.prev=j.prev.map((v,i)=>v+corrected[i]-j.p[i]);j.p=corrected;
- const closing=((j.p[0]-j.prev[0])/FIXED_STEP-p.vx)*nx+((j.p[2]-j.prev[2])/FIXED_STEP-p.vz)*nz;
+ const closing=clamp(((j.p[0]-j.prev[0])/FIXED_STEP-p.vx)*nx+((j.p[2]-j.prev[2])/FIXED_STEP-p.vz)*nz,0,10);
  if(closing<=.05)return;const impulse=Math.min(120,closing*(1+d.restitution)/w);kickProp(p,nx*impulse,nz*impulse,.10);j.prev[0]+=nx*impulse*wj*FIXED_STEP;j.prev[2]+=nz*impulse*wj*FIXED_STEP;
+ const vx=(j.p[0]-j.prev[0])/FIXED_STEP,vz=(j.p[2]-j.prev[2])/FIXED_STEP,speed=Math.hypot(vx,vz);if(speed>8.5){j.prev[0]=j.p[0]-vx/speed*8.5*FIXED_STEP;j.prev[2]=j.p[2]-vz/speed*8.5*FIXED_STEP;}
  if(s.mode==='corpse'&&impulse>1){s.mode='ragdoll';s.age=s.quiet=0;}
  damageProp(state,p,.10*impulse*closing);
 }

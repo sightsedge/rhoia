@@ -344,7 +344,7 @@ function tickPresentation(dt){
 }
 function physicsValid(a,x,z){
  const r=a===player?.33:enemyType(a).radius;
- if(!valid(x,z,r)||propBlocked(world.dynamic,x,z,r))return false;
+ if(!valid(x,z,r)||(a.physics?.mode!=='impulse'&&propBlocked(world.dynamic,x,z,r)))return false;
  return [player,...combat.enemies].every(o=>o===a||(o===player?combat.v.dead:o.hp<=0)||Math.hypot(o.x-x,o.z-z)>=r+(o===player?.33:enemyType(o).radius));
 }
 function tickBodies(dt){
@@ -355,7 +355,7 @@ function tickBodies(dt){
 function tickProps(dt){
  const actors=[player,...combat.enemies].filter(a=>a===player?!combat.v.dead||a.physics:a.hp>0||a.physics).map(a=>({actor:a,role:a===player?'almar':a.type||'swordsman',radius:a===player?.33:enemyType(a).radius,alive:a===player?!combat.v.dead:a.hp>0,valid}));
  stepProps(world.dynamic,dt,world,actors,(entry,jx,jz)=>{
-  const a=entry.actor;if(!applyContactImpulse(a,entry.role,jx,jz))return;
+  const a=entry.actor;if(a===player&&combat.reflex)return;if(!applyContactImpulse(a,entry.role,jx,jz))return;
   if(a===player){if(combat.action?.id==='focus')combat.refocusInterrupt=.45;combat.action=null;resetCombo();combat.playerStagger=Math.max(combat.playerStagger,.25);}
   else{a.mode='guard';a.timer=0;a.lungeRemaining=0;a.committedAttack=null;a.stagger=Math.max(a.stagger,.25);a.attackCD=Math.max(a.attackCD,.35);a.combo=0;a.comboTimer=0;}
  });
