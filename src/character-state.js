@@ -3,6 +3,7 @@
 import {enemyType} from './enemy-types.js';
 import {enemyAttack} from './instinct-math.js';
 import {selectGait,dodgeClip,strikeEase} from './character-motion.js';
+import {physicalState} from './body-physics.js';
 const clamp=n=>Math.max(0,Math.min(1,n));
 export const CHARACTER_ROLES={
  almar:{model:'Almar',fallback:'Knight',height:1.74,helmet:false,cape:true,tint:[1,1,1]},
@@ -39,6 +40,7 @@ function locomotion(actor,phase,speed,time,collapsed){
  return {clip:selectGait(speed,forward,lateral),loop:true,distance,speed,forward,lateral,lean:lean+(speed>2.3?.035:0),collapsed};
 }
 export function playerCharacterState(actor,pose,condition,time){
+ const physical=physicalState(actor);if(physical)return physical;
  if(condition.dead)return {clip:'Death_A',key:'death',oneShot:true};
  if(condition.stagger>0)return {clip:'Hit_A',key:'stagger',oneShot:true,staggerRemaining:condition.stagger};
  if(pose){
@@ -51,6 +53,7 @@ export function playerCharacterState(actor,pose,condition,time){
  return locomotion(actor,actor.phase,Math.hypot(actor.vx,actor.vz),time,condition.level===5);
 }
 export function enemyCharacterState(e,time){
+ const physical=physicalState(e);if(physical)return physical;
  if(e.hp<=0)return {clip:'Death_A',key:'death',oneShot:true};
  if(e.stagger>0)return {clip:'Hit_A',key:'stagger',oneShot:true,staggerRemaining:e.stagger};
  if(e.mode==='focus')return {clip:'Spellcast_Long',progress:clamp(1-e.timer/Math.max(.001,e.focusDuration)),lean:e.v?.collapsed?.12:0};

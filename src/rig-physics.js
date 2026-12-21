@@ -1,0 +1,79 @@
+import {ANATOMY,JOINTS,AIM_CHILD,mapAnatomy,BODY_HEIGHT} from './anatomy.js';
+import {sub,add,mul,len,norm,dot,cross} from './body-physics.js';
+const quat=(q)=>[q.x,q.y,q.z,q.w],v3=v=>[v.x,v.y,v.z];
+const qmul=(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
+const inv=q=>[-q[0],-q[1],-q[2],q[3]];
+function unitQ(q){const d=Math.hypot(...q)||1;return q.map(x=>x/d);}
+export function arcRotation(from,to){
+ const a=norm(from),b=norm(to),d=dot(a,b);
+ if(len(a)<.001||len(b)<.001||d>.999999)return [0,0,0,1];
+ if(d<-.999999){const axis=norm(cross(a,Math.abs(a[0])<.8?[1,0,0]:[0,1,0]));return [...axis,0];}
+ return unitQ([...cross(a,b),1+d]);
+}
+function rotate(q,v){return qmul(qmul(q,[...v,0]),inv(q)).slice(0,3);}
+function frameRotation(initial,points,key){
+ const child=AIM_CHILD[key],a=sub(initial[child],initial[key]),b=sub(points[child],points[key]);
+ const base=arcRotation(a,b);
+ if(!['pelvis','spine','chest'].includes(key))return base;
+ const pair=key==='pelvis'?['hipL','hipR']:['shoulderL','shoulderR'];
+ const axis=norm(b),proj=v=>norm(sub(v,mul(axis,dot(v,axis))));
+ const u=proj(rotate(base,sub(initial[pair[1]],initial[pair[0]]))),v=proj(sub(points[pair[1]],points[pair[0]]));
+ if(len(u)<.01||len(v)<.01)return base;
+ const angle=Math.atan2(dot(axis,cross(u,v)),dot(u,v)),twist=[...mul(axis,Math.sin(angle/2)),Math.cos(angle/2)];
+ return unitQ(qmul(twist,base));
+}
+function worldTransform(B,node){
+ const m=node.computeWorldMatrix(true),s=new B.Vector3(),q=new B.Quaternion(),p=new B.Vector3();m.decompose(s,q,p);return {p:v3(p),q:quat(q),s:v3(s)};
+}
+export function bindAnatomicalRig(B,root,entry,role){
+ const nodes=new Map();
+ for(const skeleton of entry.skeletons)for(const bone of skeleton.bones){const node=bone.getTransformNode?.();if(node)nodes.set(bone.name,node);}
+ for(const node of root.getDescendants(false))if(node.scaling&&node.position&&!nodes.has(node.name))nodes.set(node.name,node);
+ const map=mapAnatomy([...nodes.keys()]);if(!map.valid)return null;
+ const joints=Object.fromEntries(Object.entries(map.joints).map(([k,n])=>[k,nodes.get(n)]));
+ const depth=n=>{let i=0;while(n.parent){i++;n=n.parent;}return i;};
+ const order=Object.keys(joints).sort((a,b)=>depth(joints[a])-depth(joints[b]));
+ return {joints,order,map,role,reference:null,rest:Object.fromEntries(order.map(k=>{const n=joints[k];return [k,{position:n.position.clone(),rotation:n.rotationQuaternion?.clone?.()||B.Quaternion.FromEulerAngles(n.rotation.x,n.rotation.y,n.rotation.z)}]}))};
+}
+export function captureRigPose(B,item,actor){
+ const rig=item.anatomy;if(!rig)return;
+ const points={},rotations={};
+ for(const k of rig.order){const t=worldTransform(B,rig.joints[k]);points[k]=t.p;rotations[k]=t.q;}
+ // Virtual head endpoint along the actual head's local up axis. The head
+ // scale correction is already represented by the model's target height.
+ const headUp=rotate(rotations.head,[0,1,0]);
+ points.headTip=add(points.head,mul(headUp,BODY_HEIGHT[rig.role]*.115));
+ actor.rigPose={x:actor.x,z:actor.z,points};
+ rig.reference={points,rotations};
+}
+function setWorld(B,node,p,q){
+ const parent=node.parent;
+ if(parent?.computeWorldMatrix){
+  const m=parent.computeWorldMatrix(true),invM=m.clone();invM.invert();
+  node.position.copyFrom(B.Vector3.TransformCoordinates(new B.Vector3(...p),invM));
+  const scale=new B.Vector3(),rotation=new B.Quaternion(),translation=new B.Vector3();m.decompose(scale,rotation,translation);
+  const local=unitQ(qmul(inv(quat(rotation)),q));
+  if(!node.rotationQuaternion)node.rotationQuaternion=new B.Quaternion();
+  node.rotationQuaternion.copyFrom(new B.Quaternion(...local));
+ }else{node.position.set(...p);if(!node.rotationQuaternion)node.rotationQuaternion=new B.Quaternion();node.rotationQuaternion.copyFrom(new B.Quaternion(...q));}
+ node.computeWorldMatrix(true);
+}
+export function renderRagdoll(B,item,s){
+ const rig=item.anatomy;if(!rig||!rig.reference)return false;
+ if(item.physicsSource!==s){item.physicsSource=s;item.ragReference=rig.reference;}
+ const reference=item.ragReference,points=Object.fromEntries(JOINTS.map(k=>[k,s.points[k].p]));
+ for(const k of rig.order){
+  const parentKey=Object.keys(AIM_CHILD).find(a=>AIM_CHILD[a]===k);
+  let delta=AIM_CHILD[k]?frameRotation(reference.points,points,k):parentKey?frameRotation(reference.points,points,parentKey):[0,0,0,1];
+  const q=unitQ(qmul(delta,reference.rotations[k]));
+  setWorld(B,rig.joints[k],points[k],q);
+ }
+ return true;
+}
+export function addPhysicsTracks(item){
+ if(!item.anatomy)return;
+ const tracks=item.poseTracks;
+ for(const k of item.anatomy.order){const n=item.anatomy.joints[k];
+  for(const property of ['position','rotationQuaternion'])if(n[property]?.clone&&!tracks.some(t=>t.target===n&&t.property===property))tracks.push({target:n,property,rest:n[property].clone()});
+ }
+}

@@ -1,7 +1,9 @@
 import {enemyCharacterState} from './character-state.js';
+import {applyImpulse,startDeath,stepPhysics,physicsBusy} from './body-physics.js';
+import {drawPhysicsProxy} from './physics-proxy.js';
 import { player, updatePlayer } from './player.js';
 import {attackFootwork,startDischargeCinema} from './fluidity.js';
-import { valid, obj } from './world.js';
+import { valid, obj, world } from './world.js';
 import { SKILLS } from './skills.js';
 import { COMBO_WINDOW,attackSpec,nextStage,selectAttack,attackVictims } from './swordsmanship.js';
 import { screenDirection,facing,shapeHit,sweptMove,newVitals,addStrain,takeDamage,damagePacket,receiveDamage,recover,tickVitals,canStart,skillTarget,strainLevel,arnagaPower } from './combat-math.js';
@@ -20,6 +22,7 @@ function spawnEncounter(){
  combat.grace=1.8;
 }
 export function resetCombat(encounter='baseline'){
+ player.physics=null;player.rigPose=null;
  Object.assign(combat,{encounter:Object.hasOwn(ENCOUNTERS,encounter)?encounter:'baseline',v:newVitals(),cooldowns:Object.fromEntries(Object.keys(SKILLS).map(k=>[k,0])),action:null,enemies:[],effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,playerStagger:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,reflexTrail:null,hpReveal:0,attackSerial:0});spawnEncounter();
 }
 function message(s){combat.message=s;combat.messageTime=1.7;}
@@ -30,7 +33,7 @@ export function setAttackAiming(value){combat.attackAiming=!!value;}
 function resetCombo(){combat.combo=0;combat.comboTimer=0;}
 function finishAttack(stage){combat.combo=stage===3?0:stage;combat.comboTimer=stage===3?0:COMBO_WINDOW;}
 export function aimDirection(id){return id==='attack'?attackPreview().dir:skillTarget(SKILLS[id],player,combat.enemies,clear);}
-export function available(id){return !combat.reflex&&combat.playerStagger<=0&&canStart(combat.v,SKILLS[id],combat.cooldowns[id]||0,combat.action!==null);}
+export function available(id){return !combat.reflex&&!physicsBusy(player)&&combat.playerStagger<=0&&canStart(combat.v,SKILLS[id],combat.cooldowns[id]||0,combat.action!==null);}
 function setFacing(dir){player.yaw=Math.atan2(dir.x,dir.z);}
 function effect(id,x,z,dir,stage=0){combat.effects.push({id,x,z,dir,stage,life:.27,max:.27});}
 function damageText(target,kind,amount){if(amount>0)combat.texts.push({target,kind,value:String(amount),life:.75,color:kind==='strain'?'#e5c58a':'#e99a8b'});}
@@ -44,7 +47,7 @@ function damageEnemy(e,packet,stagger,color,source='skill'){
  }else combat.texts.push({target:e,value:'BRACED',life:.45,color:'#d7c5a2'});
  damageText(e,result.kind,amount);
  if(wasFocus){e.focusCD=.7;combat.texts.push({target:e,value:'INTERRUPTED',life:.65,color:'#e1c4aa'});}
- if(e.hp===0){combat.kills++;combat.texts.push({target:e,value:'DEFEATED',life:.75,color:'#e1d0a7'});}
+ if(e.hp===0){const dx=e.x-player.x,dz=e.z-player.z,n=Math.hypot(dx,dz)||1;startDeath(e,e.type||'swordsman',{x:dx/n,z:dz/n});combat.kills++;combat.texts.push({target:e,value:'DEFEATED',life:.75,color:'#e1d0a7'});}
  if(levels.length)discharge(levels,e);
 }
 // Threshold crossings retain their cinematic sequence, but pure-force
@@ -71,23 +74,19 @@ function processDischarge({levels,source}){
    else {source.collapseTime=0;combat.texts.push({target:source,value:'COLLAPSE',life:1,color:s.color});}
    continue;
   }
-  // Snapshot all movable actors in the blast. Static scenery is immovable.
-  // Dodge does not prevent the physical pressure of a Discharge.
-  const actors=[player,...combat.enemies].filter(a=>a!==source&&(a===player?!combat.v.dead:a.hp>0));
+  // Apply momentum, not position. The fixed-step body solver integrates it
+  // on subsequent simulation steps. Corpses are movable too.
+  const actors=[player,...combat.enemies].filter(a=>a!==source&&(a===player?!combat.v.dead||!!a.physics:a.hp>0||!!a.physics));
   const affected=actors.map(a=>({a,dx:a.x-x,dz:a.z-z,d:Math.hypot(a.x-x,a.z-z)}))
-   .filter(t=>t.d<=s.radius+.3&&clear(x,z,t.a.x,t.a.z)).sort((a,b)=>b.d-a.d);
-  // Move everyone first, farthest first so a nearer actor does not get blocked
-  // by another actor that is also being repelled. Walls can stop movement.
+   .filter(t=>t.d<=s.radius+.3&&clear(x,z,t.a.x,t.a.z));
   for(const {a,dx,dz,d} of affected){
-   const dir=d>1e-5?{x:dx/d,z:dz/d}:facing(a.yaw||0),r=a===player?.33:enemyType(a).radius;
-   a.vx=a.vz=0;
-   const moved=sweptMove(a,dir,s.knockback,(nx,nz,rad)=>valid(nx,nz,rad)&&
-     [player,...combat.enemies].every(o=>o===a||(o===player?combat.v.dead:o.hp<=0)||Math.hypot(o.x-nx,o.z-nz)>=rad+(o===player?.33:enemyType(o).radius)),r);
-   if(a===player)player.distance+=moved;
+   const dir=d>1e-5?{x:dx/d,z:dz/d}:facing(a.yaw||0);
+   applyImpulse(a,a===player?'almar':a.type||'swordsman',level,dir,d,s.radius,a===player?combat.v.dead:a.hp<=0);
   }
   // Pure impulse: no HP/Strain changes, damage numbers, or damage callbacks.
   // Even a wall-blocked target feels the shock and loses its committed action.
   for(const {a} of affected){
+   if(a===player?combat.v.dead:a.hp<=0)continue;
    if(a===player){
     const wasFocus=combat.action?.id==='focus';
     combat.action=null;resetCombo();combat.playerStagger=Math.max(combat.playerStagger,s.stagger);
@@ -153,7 +152,7 @@ function hitPlayer(packet,e){
  discharge(levels);
  if(!was&&v.collapsed)message('ARNAGA COLLAPSE');
  damageText(player,result.kind,result.amount);
- if(v.dead){combat.action=null;message('ALMAR HAS FALLEN');}
+ if(v.dead){combat.action=null;const dx=player.x-e.x,dz=player.z-e.z,n=Math.hypot(dx,dz)||1;startDeath(player,'almar',{x:dx/n,z:dz/n});message('ALMAR HAS FALLEN');}
 }
 function invulnerable(){const a=combat.action;return !!a&&((a.id==='dodge'&&a.t<.25)||a.id==='reflex');}
 function safeReflexRoutes(e){
@@ -165,6 +164,7 @@ function safeReflexRoutes(e){
  return result;
 }
 function beginReflex(e,damage){
+ if(physicsBusy(player))return false;
  const routes=safeReflexRoutes(e);if(!routes.length)return false;
  const route=routes[Math.floor(Math.random()*routes.length)];
  combat.reflex={attacker:e,route,damage,lead:REFLEX.lead,remaining:REFLEX.window};
@@ -188,6 +188,7 @@ export function resolveReflex(direction){
   if(wasFocus)combat.refocusInterrupt=.45;
   const amount=Math.min(combat.v.hp,q.damage);directHP(combat.v,amount);combat.hpReveal=3;
   damageText(player,'hp',amount);
+  if(combat.v.dead){const dx=player.x-e.x,dz=player.z-e.z,n=Math.hypot(dx,dz)||1;startDeath(player,'almar',{x:dx/n,z:dz/n});}
   message(combat.v.dead?'ALMAR HAS FALLEN':'DIRECT HIT');
   combat.hitstop=.07;try{navigator.vibrate?.([50,25,30]);}catch{}
  }
@@ -245,7 +246,7 @@ function updateEnemies(dt,slowOnly=false){
  for(const e of combat.enemies){
   if(e.hp<=0||e===combat.reflex?.attacker||(slowOnly&&e.mode!=='guard'))continue;e.walkBlend=Math.max(0,e.walkBlend-dt*7);e.flash=Math.max(0,e.flash-dt);e.attackCD=Math.max(0,e.attackCD-dt);
   if(e.v&&!slowOnly){e.focusCD=Math.max(0,e.focusCD-dt);for(const id of Object.keys(e.skillCD))e.skillCD[id]=Math.max(0,e.skillCD[id]-dt);if(e.v.collapsed)e.collapseTime+=dt;if(e.mode!=='focus')tickVitals(e.v,dt);if(!['windup','recovery','dodge'].includes(e.mode)){e.comboTimer=Math.max(0,e.comboTimer-dt);if(!e.comboTimer)e.combo=0;}}
-  if(e.stagger>0){e.stagger=Math.max(0,e.stagger-dt);e.vx=e.vz=0;e.openTime=0;continue;}
+  if(physicsBusy(e)||e.stagger>0){e.stagger=Math.max(0,e.stagger-dt);e.vx=e.vz=0;e.openTime=0;continue;}
   const profile=enemyType(e),desired=preferredDistance(level,e);
   const dx=player.x-e.x,dz=player.z-e.z,d=Math.hypot(dx,dz),ux=dx/Math.max(.001,d),uz=dz/Math.max(.001,d);
   if(e.mode!=='windup'&&e.mode!=='dodge'&&d>.001)e.yaw=trackAngle(e.yaw,Math.atan2(dx,dz),dt,profile.faceRate);
@@ -333,16 +334,27 @@ function tickPresentation(dt){
  for(const f of combat.effects)f.life-=dt;combat.effects=combat.effects.filter(f=>f.life>0);
  for(const t of combat.texts)t.life-=dt;combat.texts=combat.texts.filter(t=>t.life>0);
 }
+function physicsValid(a,x,z){
+ const r=a===player?.33:enemyType(a).radius;
+ if(!valid(x,z,r))return false;
+ return [player,...combat.enemies].every(o=>o===a||(o===player?combat.v.dead:o.hp<=0)||Math.hypot(o.x-x,o.z-z)>=r+(o===player?.33:enemyType(o).radius));
+}
+function tickBodies(dt){
+ for(const a of [player,...combat.enemies]){
+  if(a.physics)stepPhysics(a,dt,world,physicsValid);
+ }
+}
 export function updateCombat(dt,input){
+ if(combat.hitstop>0&&!combat.v.dead&&!combat.reflex){combat.hitstop=Math.max(0,combat.hitstop-dt);return;}
+ tickBodies(dt);
  if(combat.v.dead){tickPresentation(dt);return;}
  if(combat.reflex){tickPresentation(dt);updateEnemies(dt,true);return;}
- if(combat.hitstop>0){combat.hitstop=Math.max(0,combat.hitstop-dt);return;}
  for(const id of Object.keys(SKILLS))combat.cooldowns[id]=Math.max(0,(combat.cooldowns[id]||0)-dt);
  if(!combat.attackAiming&&!['attack','dodge','reflex'].includes(combat.action?.id)){combat.comboTimer=Math.max(0,combat.comboTimer-dt);if(combat.comboTimer<=0)resetCombo();}combat.messageTime=Math.max(0,combat.messageTime-dt);
  combat.voiceDelay=Math.max(0,combat.voiceDelay-dt);combat.flash=Math.max(0,combat.flash-dt);combat.refocusInterrupt=Math.max(0,combat.refocusInterrupt-dt);
  tickPresentation(dt);
  const a=combat.action;
- if(combat.playerStagger>0){combat.playerStagger=Math.max(0,combat.playerStagger-dt);player.vx=player.vz=0;}
+ if(physicsBusy(player)||combat.playerStagger>0){combat.playerStagger=Math.max(0,combat.playerStagger-dt);player.vx=player.vz=0;}
  else if(a){
   a.t+=dt;
   if(a.id==='dodge'||a.id==='reflex'){setFacing(a.dir);player.distance+=sweptMove(player,a.dir,(a.id==='reflex'?a.distance:SKILLS.dodge.range)*Math.min(dt,Math.max(0,a.duration-(a.t-dt)))/a.duration,valid);}
@@ -377,6 +389,7 @@ function drawArchetype(r,e){
 export function drawEnemies(r,time){
  for(const e of combat.enemies){
   if(r.drawCharacter?.(e,e.type||'swordsman',enemyCharacterState(e,time),time)){if(e.hp>0)r.draw(obj('disc',e.x,.045,e.z,e.type==='vanguard'?1.12:.79,.022,e.type==='vanguard'?.91:.67,'#2b2724'));continue;}
+  if(e.physics?.points){drawPhysicsProxy(r,e,e.type||'swordsman');continue;}
   if(e.hp<=0)continue;if(e.type&&e.type!=='swordsman'){drawArchetype(r,e);continue;}
   const c=e.flash>0?'#f3d4b6':e.mode==='windup'?'#bd6754':e.mode==='commit'?'#946053':e.mode==='retreat'?'#665953':'#774b42',body=e.stagger>0?'#a28d70':c;
   r.draw(obj('disc',e.x,.045,e.z,.79,.022,.67,'#2b2724'));

@@ -18,7 +18,7 @@ function sourcePose(actor,role){
  return anatomicalPose(actor,role);
 }
 function makeRagdoll(actor,role,velocity,dead=false){
- const previous=actor.physics,points=sourcePose(actor,role),p={};
+ const previous=actor.physics,points=previous?.mode==='recover'&&previous.points?Object.fromEntries(JOINTS.map(k=>[k,previous.points[k].p.slice()])):sourcePose(actor,role),p={};
  for(const k of JOINTS){
   const pos=points[k].slice(),relative=pos[1]-points.pelvis[1],kick=mul(velocity,1+clamp(relative*.65,-.35,.45));
   // Differential impulse causes the trunk and limbs to tumble; no canned fall.
@@ -32,7 +32,7 @@ function makeRagdoll(actor,role,velocity,dead=false){
  return {mode:'ragdoll',role,dead,points:p,constraints,hinges,self,initial:points,age:0,quiet:0,accumulator:previous?.accumulator||0,yaw:actor.yaw||0};
 }
 export function startDeath(actor,role,dir={x:0,z:1}){
- if(actor.physics?.points){actor.physics.dead=true;actor.physics.mode='ragdoll';actor.physics.quiet=0;return;}
+ if(actor.physics?.points){actor.physics.dead=true;actor.physics.mode='ragdoll';actor.physics.quiet=0;actor.physics.age=0;return;}
  const old=actor.physics,v=[(actor.vx||0)+dir.x*1.4,.65,(actor.vz||0)+dir.z*1.4];
  if(old?.mode==='impulse'){v[0]+=old.vx;v[2]+=old.vz;}
  actor.physics=makeRagdoll(actor,role,v,true);actor.vx=actor.vz=0;
@@ -42,7 +42,7 @@ export function applyImpulse(actor,role,level,dir,distance,radius,dead=false){
  const v=forceVelocity(level,BODY_MASS[role],distance,radius),old=actor.physics;
  const vx=dir.x*v.speed,vz=dir.z*v.speed;
  if(old?.points&&old.mode!=='recover'){
-  for(const [k,j] of Object.entries(old.points)){const ratio=k==='chest'||k==='head'||k==='headTip'?1.15:1;j.prev=sub(j.prev,[vx*FIXED_STEP*ratio,v.up*FIXED_STEP,vz*FIXED_STEP*ratio]);}
+  for(const k of JOINTS){const j=old.points[k],ratio=k==='chest'||k==='head'||k==='headTip'?1.15:1;j.prev=sub(j.prev,[vx*FIXED_STEP*ratio,v.up*FIXED_STEP,vz*FIXED_STEP*ratio]);}
   old.mode='ragdoll';old.dead=dead||old.dead;old.quiet=0;old.age=0;return old;
  }
  const momentum=[vx+(old?.mode==='impulse'?old.vx:actor.vx||0),v.up,vz+(old?.mode==='impulse'?old.vz:actor.vz||0)];
