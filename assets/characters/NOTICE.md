@@ -18,3 +18,7 @@ The original assets are retained. The renderer corrects head proportions using m
 ## 0.0.9b — anatomical physics interface
 
 Both rig families resolve through src/anatomy.js (18 native anatomical joints and one virtual head endpoint). The fixed-step position-based solver in src/body-physics.js owns impulse motion, articulated constraints, approximate limb contact and recovery; src/rig-physics.js maps its world-space pose to the cloned skeleton. Existing mesh geometry, animation clips and equipment attachments are unchanged. This is a lightweight prototype, not a general rigid-body engine or a completed animation retargeting pipeline. Environment colliders are conservative vertical columns; no dynamic prop or inter-ragdoll collision solver is included.
+
+## 0.0.9c — physical refinement
+
+Recovery samples always restore immutable local joint translations, rotations and scales before animation evaluation, and leaving physics explicitly resets the rig. A toe-height safety check applies to upright locomotion. Discharge uses X/Z radial momentum, reduced Y lift, shorter horizontal travel and capped repeated impulses. Aim/telegraphs, Arnaga rings, sparks and trails share world-space geometry emitted into one transparent, depth-tested Babylon mesh. The legacy renderer retains the 2D effects fallback. No character geometry or source animation assets were changed.

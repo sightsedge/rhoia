@@ -27,7 +27,7 @@ export class BabylonEffects extends EffectGeometry{
   const B=this.B,mesh=this.mesh,n=this.positions.length/3;if(!n){mesh.setEnabled(false);return;}
   if(n>this.capacity){this.capacity=Math.max(1024,2**Math.ceil(Math.log2(n)));const cap=this.capacity;
    mesh.setVerticesData(B.VertexBuffer.PositionKind,new Float32Array(cap*3),true,3);mesh.setVerticesData(B.VertexBuffer.ColorKind,new Float32Array(cap*4),true,4);
-   mesh.setIndices(Uint32Array.from({length:cap},(_,i)=>i),cap,true);
+   const Index=cap<=65535?Uint16Array:Uint32Array;mesh.setIndices(Index.from({length:cap},(_,i)=>i),cap,true);
   }
   mesh.getVertexBuffer(B.VertexBuffer.PositionKind).updateDirectly(Float32Array.from(this.positions),0);
   mesh.getVertexBuffer(B.VertexBuffer.ColorKind).updateDirectly(Float32Array.from(this.colors),0);

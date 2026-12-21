@@ -1,17 +1,13 @@
-import { enemyAttack } from './instinct-math.js';
 import {enemyType} from './enemy-types.js';
 import {practitionerIndicator} from './practitioner.js';
-import {cinemaSample,burstSample} from './fluidity.js';
+import {cinemaSample} from './fluidity.js';
 import { projectPoint,textAnchor } from './presentation-math.js';
 import { M } from './geometry.js';
 import { cameraFrame,perspectiveMatrix } from './control-math.js';
 import { player } from './player.js';
-import { attackSpec } from './swordsmanship.js';
-import { SKILLS } from './skills.js';
 import { combat,aimDirection,enemyStrikeOrigin,attackPreview } from './combat.js';
 import { aiming } from './skill-input.js';
 import { LEVELS } from './strain-config.js';
-import { facing,screenDirection,strainLevel } from './combat-math.js';
 import { readInput } from './input.js';
 import {emitWorldEffects} from './world-effects.js';
 const canvas=document.querySelector('#combatOverlay'),ctx=canvas.getContext('2d');

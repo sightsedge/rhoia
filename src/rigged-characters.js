@@ -152,7 +152,7 @@ export class RiggedCharacters{
   if(item.headRest)item.headNode.scaling.scaleInPlace(item.headScale);
   if(!state.recover){
    // Ground safety net is visual only, never changes gameplay position.
-   const lift=groundLift(item.groundReference,footHeight(item),CHARACTER_ROLES[role].height);if(lift>0)root.position.y+=lift;
+   const lift=state.loop?groundLift(item.groundReference,footHeight(item),CHARACTER_ROLES[role].height):0;if(lift>0)root.position.y+=lift;
    item.physicsSource=null;item.ragReference=null;item.wasRagdoll=false;captureRigPose(this.B,item,actor);
   }
   return true;
