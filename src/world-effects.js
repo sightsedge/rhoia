@@ -1,0 +1,46 @@
+// All spatial effects are expressed in world metres. The same geometry is
+// used by the Babylon depth-tested batch and the legacy 2D fallback.
+import {cinemaSample,burstSample} from './fluidity.js';
+import {enemyAttack} from './instinct-math.js';
+import {attackSpec} from './swordsmanship.js';
+import {SKILLS} from './skills.js';
+import {LEVELS} from './strain-config.js';
+import {facing,screenDirection,strainLevel} from './combat-math.js';
+export const GROUND_Y=.122;
+export function ringPoints(x,z,r,y=GROUND_Y){return Array.from({length:40},(_,i)=>{const a=i*Math.PI/20;return [x+Math.cos(a)*r,y,z+Math.sin(a)*r];});}
+export function shapePoints(s,x,z,d,y=GROUND_Y+.003){
+ if(s.shape==='corridor'){
+  const l=Math.max(.001,s.range),a=Math.min(s.radius,l*.999),px=d.z*a,pz=-d.x*a,pts=[[x+px,y,z+pz],[x+d.x*Math.sqrt(l*l-a*a)+px,y,z+d.z*Math.sqrt(l*l-a*a)+pz]];
+  const angle=Math.atan2(d.z,d.x),edge=Math.asin(a/l);
+  for(let i=0;i<=12;i++){const q=angle-edge+2*edge*i/12;pts.push([x+l*Math.cos(q),y,z+l*Math.sin(q)]);}
+  pts.push([x-px,y,z-pz]);return pts;
+ }
+ if(s.shape==='line'){const a=s.width/2,l=s.range,px=d.z*a,pz=-d.x*a;return [[x+px,y,z+pz],[x+d.x*l+px,y,z+d.z*l+pz],[x+d.x*l-px,y,z+d.z*l-pz],[x-px,y,z-pz]];}
+ if(s.shape==='cone'){const a=Math.atan2(d.z,d.x),pts=[[x,y,z]];for(let i=0;i<=28;i++){const q=a-s.angle/2+s.angle*i/28;pts.push([x+Math.cos(q)*s.range,y,z+Math.sin(q)*s.range]);}return pts;}
+ return ringPoints(x,z,1.15,y);
+}
+export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,attackPreview,aimDirection,enemyStrikeOrigin}){
+ const polygon=(points,fill,stroke,alpha=1,dash=false)=>sink.polygon(points,fill,stroke,alpha,dash);
+ const ring=(x,z,r,fill,stroke,alpha=1,dash=false)=>polygon(ringPoints(x,z,r),fill,stroke,alpha,dash);
+ const shape=(s,x,z,d,fill,stroke,alpha=1)=>polygon(shapePoints(s,x,z,d),fill,stroke,alpha);
+ const line=(a,b,color,alpha=1,width=.025)=>sink.line(a,b,color,alpha,width);
+ const spark=(x,y,z,a,color,alpha,span=.12,width=.025)=>line([x,y,z],[x+Math.cos(a)*span,y+span*.85,z+Math.sin(a)*span],color,alpha,width);
+ for(const e of combat.enemies){if(e.hp<=0)continue;if(e.mode==='windup'){const a=enemyAttack(e),s={...a,shape:a.shape||'cone'},d=e.attackDir||facing(e.yaw),fill=e.special?'#e9b66535':'#dc695b36',stroke=e.special?'#f0c581':'#ec8b78',o=enemyStrikeOrigin(e);shape(s,o.x,o.z,d,fill,stroke);shape({...s,range:Math.max(s.shape==='corridor'?s.radius+.01:.05,a.range*Math.max(.05,1-e.timer/a.windup))},o.x,o.z,d,e.special?'#f2c27465':'#e36d5750',null);}}
+ function aura(actor,level,playerAura=false){if(level<=1||level>=5)return;const style=LEVELS[level-1];ring(actor.x,actor.z,.64+level*.12,style.color+'15',style.color+'80');const count=level*5;
+  for(let i=0;i<count;i++){const a=i*Math.PI*2/count+elapsed*(.5+level*.19),r=.52+.14*level+(playerAura?.09*Math.sin(elapsed*(2+level)+i):0),y=.25+(i%4)*.32+(playerAura?.13*Math.sin(elapsed*4+i):0);spark(actor.x+Math.cos(a)*r,y,actor.z+Math.sin(a)*r,a,style.color,playerAura?.38+level*.10:.55,.10+level*.012,level===4?.035:.024);}
+ }
+ for(const e of combat.enemies){if(!e.v||e.hp<=0)continue;aura(e,strainLevel(e.v));if(e.mode==='focus'){ring(e.x,e.z,1,null,'#a8dbb9');ring(e.x,e.z,Math.max(.05,1-e.timer/e.focusDuration),'#a8dbb94a',null);}}
+ if(!combat.v.dead)aura(player,strainLevel(combat.v),true);
+ for(const f of combat.discharges){if(f.cinematic)continue;const p=1-f.life/f.max,rad=f.radius*(f.level===5?1-.85*p:.2+.8*p),c=f.color,alpha=Math.max(0,1-p);ring(f.x,f.z,rad,f.level===5?null:c+'30',c,alpha);ring(f.x,f.z,Math.max(.1,rad-.3),null,c+'90',alpha);if(f.level!==5)for(let i=0;i<12;i++){const a=i*Math.PI/6;line([f.x,.85,f.z],[f.x+Math.cos(a)*rad,.25+(1-p)*1.1,f.z+Math.sin(a)*rad],c,alpha,.025);}}
+ const cinematic=combat.dischargeCinema;
+ if(cinematic&&!combat.reflex)for(const b of cinematic.bursts){const q=burstSample(b,cinematic.elapsed);if(!q.active)continue;const loc=b.origin||b.source||player,style=LEVELS[b.level-1],collapse=b.level===5,color=style.color,pre=q.phase==='contract'||q.phase==='suspend',r=collapse?style.radius*(1-q.contract)*.85+.22:pre?style.radius*(1-q.contract)*.72+.28:.28+style.radius*q.eruption,alpha=q.fade*(pre?.8:1);
+  ring(loc.x,loc.z,r,pre||collapse?null:color+'38',color,alpha);ring(loc.x,loc.z,Math.max(.06,r*.72),null,color+'a0',alpha);
+  const count=12+b.level*6;for(let i=0;i<count;i++){const a=i*Math.PI*2/count+q.p*.65,dist=pre?r*(.85+(i%3)*.10):r*(.8+(i%4)*.1),y=.25+(i%5)*.24;spark(loc.x+Math.cos(a)*dist,y,loc.z+Math.sin(a)*dist,pre?a+Math.PI:a,color,alpha,pre?.12:.28*q.fade+.02,pre?.025:.043);}
+ }
+ for(const e of combat.enemies)if(e.mode==='dodge'&&e.attackDir)line([e.x-e.attackDir.x*.65,.65,e.z-e.attackDir.z*.65],[e.x,.65,e.z],'#b9eee0',.6,.05);
+ if(aiming){const a=aiming,preview=a.id==='attack'?attackPreview(a.dragged?a.dir:null,a.stage):null,s=preview?attackSpec(a.stage):SKILLS[a.id],input=readInput(),d=preview?preview.dir:a.dir||(a.id==='dodge'?screenDirection(input.x,input.y)||facing(player.yaw):aimDirection(a.id)),c=a.cancel?'#fa8174':preview?'#f2d4a0':'#a8e1e8';ring(player.x,player.z,s.range,null,c+'80',1,true);shape(s,player.x,player.z,d,c+'30',c);}
+ const strike=combat.action;if(strike?.id==='attack'&&!strike.hit){const s=attackSpec(strike.combo);shape(s,strike.origin.x,strike.origin.z,strike.dir,'#f4e5c316','#e6cca1a0');}
+ for(const f of combat.effects){const s=f.spec||(f.id==='attack'?attackSpec(f.stage):SKILLS[f.id]);shape(s,f.x,f.z,f.dir,s.color+'60',s.color,Math.max(0,f.life/f.max));}
+ if(combat.action?.id==='focus'){const a=combat.action;ring(player.x,player.z,1,null,'#a8dbb9');ring(player.x,player.z,Math.max(.005,Math.min(1,a.t/a.duration)),'#a8dbb94a',null);}
+ const trail=combat.reflexTrail;if(trail){const alpha=Math.max(0,trail.life/trail.max),end=[combat.action?.id==='reflex'?player.x:trail.x+trail.dir.x*trail.distance,.6,combat.action?.id==='reflex'?player.z:trail.z+trail.dir.z*trail.distance];for(let i=0;i<4;i++)line([trail.x,.35+i*.18,trail.z],end,'#b9eee0',alpha*(.35+i*.12),.03+i*.008);}
+}

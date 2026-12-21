@@ -1,13 +1,14 @@
 import {BODY_MASS,BODY_HEIGHT,JOINTS,SEGMENTS,BRACES,HINGES,jointMass,jointRadius,anatomicalPose} from './anatomy.js';
 export const FIXED_STEP=1/120;
-export const FORCE={2:{impulse:350,up:0,drag:5.2,stagger:.32},3:{impulse:525,up:1.55,drag:4.2,stagger:.65},4:{impulse:720,up:3.1,drag:3.4,stagger:1}};
+// Y is vertical; X/Z remain a radial ground-plane impulse.
+export const FORCE={2:{impulse:300,up:0,drag:5.6,stagger:.32},3:{impulse:410,up:.25,drag:4.8,stagger:.65},4:{impulse:480,up:.65,drag:4.4,stagger:1}};
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const sub=(a,b)=>a.map((x,i)=>x-b[i]),add=(a,b)=>a.map((x,i)=>x+b[i]),mul=(a,n)=>a.map(x=>x*n),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),len=a=>Math.hypot(...a),norm=a=>mul(a,1/(len(a)||1));
 export const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 export function forceVelocity(level,mass,distance,radius){
  const f=FORCE[level];if(!f)return {speed:0,up:0,ragdoll:false};
- const falloff=1-.40*clamp(distance/Math.max(.01,radius),0,1),speed=Math.min(11.5,f.impulse*falloff/mass);
- return {speed,up:f.up*falloff*65/mass,ragdoll:level===4||(level===3&&speed>=5)};
+ const falloff=1-.40*clamp(distance/Math.max(.01,radius),0,1),speed=Math.min(8.5,f.impulse*falloff/mass);
+ return {speed,up:f.up*falloff*65/mass,ragdoll:level===4||(level===3&&speed>=4)};
 }
 export function physicsBusy(actor){return !!actor.physics&&actor.physics.mode!=='corpse';}
 function sourcePose(actor,role){
@@ -22,7 +23,7 @@ function makeRagdoll(actor,role,velocity,dead=false){
  for(const k of JOINTS){
   const pos=points[k].slice(),relative=pos[1]-points.pelvis[1],kick=mul(velocity,1+clamp(relative*.65,-.35,.45));
   // Differential impulse causes the trunk and limbs to tumble; no canned fall.
-  kick[1]+=Math.hypot(velocity[0],velocity[2])*relative*.23;
+  kick[1]+=Math.hypot(velocity[0],velocity[2])*relative*.035;
   p[k]={p:pos,prev:sub(pos,mul(kick,FIXED_STEP)),inv:1/jointMass(k,role),r:jointRadius(k,role)};
  }
  const constraints=[...SEGMENTS,...BRACES].map(([a,b])=>({a,b,length:Math.max(.012,len(sub(p[a].p,p[b].p)))}));
@@ -42,10 +43,11 @@ export function applyImpulse(actor,role,level,dir,distance,radius,dead=false){
  const v=forceVelocity(level,BODY_MASS[role],distance,radius),old=actor.physics;
  const vx=dir.x*v.speed,vz=dir.z*v.speed;
  if(old?.points&&old.mode!=='recover'){
-  for(const k of JOINTS){const j=old.points[k],ratio=k==='chest'||k==='head'||k==='headTip'?1.15:1;j.prev=sub(j.prev,[vx*FIXED_STEP*ratio,v.up*FIXED_STEP,vz*FIXED_STEP*ratio]);}
+  for(const k of JOINTS){const j=old.points[k],ratio=k==='chest'||k==='head'||k==='headTip'?1.15:1;const motion=add(sub(j.p,j.prev),[vx*FIXED_STEP*ratio,v.up*FIXED_STEP,vz*FIXED_STEP*ratio]),horizontal=Math.hypot(motion[0],motion[2]),cap=8.5*FIXED_STEP;if(horizontal>cap){motion[0]*=cap/horizontal;motion[2]*=cap/horizontal;}motion[1]=Math.min(motion[1],1.2*FIXED_STEP);j.prev=sub(j.p,motion);}
   old.mode='ragdoll';old.dead=dead||old.dead;old.quiet=0;old.age=0;return old;
  }
  const momentum=[vx+(old?.mode==='impulse'?old.vx:actor.vx||0),v.up,vz+(old?.mode==='impulse'?old.vz:actor.vz||0)];
+ const magnitude=Math.hypot(momentum[0],momentum[2]);if(magnitude>8.5){momentum[0]*=8.5/magnitude;momentum[2]*=8.5/magnitude;}
  actor.physics=v.ragdoll||dead||old?.mode==='recover'?makeRagdoll(actor,role,momentum,dead):{mode:'impulse',role,level,vx:momentum[0],vz:momentum[2],age:0,drag:f.drag,minimum:f.stagger,accumulator:0};
  actor.vx=actor.vz=0;return actor.physics;
 }
@@ -94,7 +96,7 @@ function ragStep(s,world,dt){
  // The native hip labels can have opposite lateral signs in different assets.
  const initial=s.initial,side=norm(sub(initial.hipR,initial.hipL)),up=norm(sub(initial.chest,initial.pelvis));
  p._forwardSign=dot(cross(side,up),[Math.sin(s.yaw),0,Math.cos(s.yaw)])<0?-1:1;
- for(const k of JOINTS){const j=p[k];old[k]=j.p.slice();const v=mul(sub(j.p,j.prev),Math.exp(-1.25*dt));j.prev=j.p.slice();j.p=add(add(j.p,v),[0,-9.81*dt*dt,0]);}
+ for(const k of JOINTS){const j=p[k];old[k]=j.p.slice();const v=mul(sub(j.p,j.prev),Math.exp(-2.15*dt));j.prev=j.p.slice();j.p=add(add(j.p,v),[0,-9.81*dt*dt,0]);}
  for(let i=0;i<8;i++){
   for(const c of s.constraints)distanceConstraint(p[c.a],p[c.b],c.length);
   for(const h of s.hinges)limitHinge(p,h);
@@ -104,7 +106,7 @@ function ragStep(s,world,dt){
  }
  let speed=0,ground=0;
  for(const k of JOINTS){const j=p[k],v=sub(j.p,old[k]),onGround=j.p[1]<=j.r+.003;
-  if(onGround){ground++;v[0]*=.76;v[2]*=.76;v[1]=Math.max(0,v[1])*.08;}
+  if(onGround){ground++;v[0]*=.70;v[2]*=.70;v[1]=Math.max(0,v[1])*.08;}
   const projected=projectWorld(add(j.p,v),j.r,world);
   const clipped=sub(projected,j.p);j.prev=sub(j.p,clipped);speed+=len(clipped)/dt;
  }

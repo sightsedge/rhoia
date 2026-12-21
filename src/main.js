@@ -9,7 +9,7 @@ import { LEVELS } from './strain-config.js';
 import {ENCOUNTERS} from './enemy-types.js';
 import { speakLine,stopVoice } from './voice.js';
 import { enableSkills,cancelAim,aiming } from './skill-input.js';
-import { drawOverlay } from './combat-overlay.js';
+import { drawOverlay,drawWorldEffects } from './combat-overlay.js';
 import { enablePan,resetCamera,updateCamera } from './camera-control.js';
 import { REFLEX } from './instinct-math.js';
 import {simulationScale,advanceCinema,burstSample} from './fluidity.js';
@@ -52,7 +52,7 @@ $('#reset').addEventListener('click',reset);
 $('#pause').addEventListener('click',()=>{if(!ready||portrait.matches)return;paused=!paused;$('#pauseCover').hidden=!paused;keys.clear();release();last=0;syncControls();});
 $('#resume').addEventListener('click',()=>$('#pause').click());
 $('#full').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();}catch(e){$('#notice').textContent='Use your browser’s fullscreen or rotate your device.';}});
-function render(){renderer.begin(cam);drawWorld(renderer,elapsed,empty,false);drawEnemies(renderer,elapsed);drawAlmar(renderer,elapsed,playerPose(),{level:strainLevel(combat.v),flash:combat.flash,dead:combat.v.dead,stagger:combat.playerStagger});renderer.end?.();if(ready&&renderer.characterStatus)setRenderer('BABYLON '+BABYLON_VERSION+' · '+renderer.characterStatus(player));drawOverlay(cam,!!renderer.software,elapsed,a=>renderer.characterHeight?.(a));}
+function render(){renderer.begin(cam);drawWorld(renderer,elapsed,empty,false);drawEnemies(renderer,elapsed);drawAlmar(renderer,elapsed,playerPose(),{level:strainLevel(combat.v),flash:combat.flash,dead:combat.v.dead,stagger:combat.playerStagger});if(renderer.effects)drawWorldEffects(renderer.effects,elapsed);renderer.end?.();if(ready&&renderer.characterStatus)setRenderer('BABYLON '+BABYLON_VERSION+' · '+renderer.characterStatus(player));drawOverlay(cam,!!renderer.software,elapsed,a=>renderer.characterHeight?.(a),!!renderer.effects);}
 function frame(ms){const raw=last?(ms-last)/1000:0,dt=Math.min(.05,raw);last=ms;
  if(!suspended()){
   const wasReflex=!!combat.reflex,cinema=combat.dischargeCinema,simDt=dt*simulationScale(cinema,wasReflex,REFLEX.slow);elapsed+=simDt;updateCombat(simDt,readInput());

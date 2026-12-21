@@ -71,9 +71,16 @@ export function renderRagdoll(B,item,s){
  return true;
 }
 export function addPhysicsTracks(item){
- if(!item.anatomy)return;
- const tracks=item.poseTracks;
- for(const k of item.anatomy.order){const n=item.anatomy.joints[k];
-  for(const property of ['position','rotationQuaternion'])if(n[property]?.clone&&!tracks.some(t=>t.target===n&&t.property===property))tracks.push({target:n,property,rest:n[property].clone()});
- }
+ const tracks=item.poseTracks,nodes=new Set();
+ for(const skeleton of item.entry.skeletons)for(const bone of skeleton.bones){const n=bone.getTransformNode?.();if(n)nodes.add(n);}
+ if(item.anatomy)for(const k of item.anatomy.order)nodes.add(item.anatomy.joints[k]);
+ for(const n of nodes)for(const property of ['position','rotationQuaternion','scaling'])if(n[property]?.clone&&!tracks.some(t=>t.target===n&&t.property===property))tracks.push({target:n,property,rest:n[property].clone()});
 }
+// Start from immutable local transforms before every recovery sample. Otherwise
+// unkeyed translations are blended toward their own previous blended value.
+export function resetLocalPose(item){for(const b of item.poseTracks)if(b.target[b.property]?.copyFrom)b.target[b.property].copyFrom(b.rest);}
+export function captureLocalPose(item){return item.poseTracks.filter(b=>b.property!=='scaling').map(b=>({...b,value:b.target[b.property].clone()}));}
+export function blendLocalPose(B,snapshot,progress){const p=Math.max(0,Math.min(1,progress)),f=p*p*(3-2*p);for(const b of snapshot){const value=b.target[b.property];if(value?.copyFrom)value.copyFrom(b.property==='rotationQuaternion'?B.Quaternion.Slerp(b.value,value,f):B.Vector3.Lerp(b.value,value,f));}}
+export function footHeight(item){const rig=item.anatomy;if(!rig)return null;const feet=['toeL','toeR'].map(k=>rig.joints[k].computeWorldMatrix(true).getTranslation().y);return feet.every(Number.isFinite)?Math.min(...feet):null;}
+export function groundLift(reference,current,height){return Number.isFinite(reference)&&Number.isFinite(current)?Math.min(height,Math.max(0,reference-current-.015)):0;}
+

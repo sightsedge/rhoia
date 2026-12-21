@@ -2,6 +2,7 @@
 import { M, cube, cylinder, sphere } from './geometry.js';
 import { cameraFrame } from './control-math.js';
 import {RiggedCharacters} from './rigged-characters.js';
+import {BabylonEffects} from './babylon-effects.js';
 
 export const BABYLON_VERSION = '8.47.2';
 const CDN = 'https://cdnjs.cloudflare.com/ajax/libs/babylonjs/' + BABYLON_VERSION + '/babylon.js';
@@ -44,7 +45,7 @@ export class BabylonRenderer {
         }
         data.applyToMesh(mesh);mesh.setEnabled(false);mesh.isPickable=false;this.templates.set(name,mesh);
       }
-      this.width=0;this.height=0;this.cursor=0;this.characters=new RiggedCharacters(B,scene);
+      this.width=0;this.height=0;this.cursor=0;this.characters=new RiggedCharacters(B,scene);this.effects=new BabylonEffects(B,scene);
     }catch(error){this.engine.dispose();throw error;}
   }
   async loadCharacters(){return this.characters.load();}
@@ -58,7 +59,7 @@ export class BabylonRenderer {
     this.camera.fov=frame.fov;
     this.camera.position.set(...frame.eye);
     this.camera.setTarget(new this.B.Vector3(...frame.target));
-    this.cursor=0;this.characters.begin();
+    this.cursor=0;this.characters.begin();this.effects.begin(frame.eye);
   }
   material(color,glow){
     const key=color.join(',')+':'+glow;
@@ -89,7 +90,7 @@ export class BabylonRenderer {
   }
   end(){
     for(let i=this.cursor;i<this.pool.length;i++)this.pool[i].mesh.setEnabled(false);
-    this.characters.end();this.scene.render();
+    this.characters.end();this.effects.flush();this.scene.render();
   }
-  dispose(){this.characters?.dispose();this.scene?.dispose();this.engine.dispose();}
+  dispose(){this.effects?.dispose();this.characters?.dispose();this.scene?.dispose();this.engine.dispose();}
 }

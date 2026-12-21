@@ -1,6 +1,6 @@
 import {CHARACTER_ROLES} from './character-state.js';
 import {headProportion,assetClip,gaitProfile,stepGait,selectGait,blendSpan} from './character-motion.js';
-import {bindAnatomicalRig,captureRigPose,renderRagdoll,addPhysicsTracks} from './rig-physics.js';
+import {bindAnatomicalRig,captureRigPose,renderRagdoll,addPhysicsTracks,resetLocalPose,captureLocalPose,blendLocalPose,footHeight,groundLift} from './rig-physics.js';
 const LOADER_VERSION='8.47.2';
 const LOADER_URL='https://cdn.jsdelivr.net/npm/babylonjs-loaders@'+LOADER_VERSION+'/babylonjs.loaders.min.js';
 const assetBase=new URL('../assets/characters/',import.meta.url);
@@ -75,13 +75,14 @@ export class RiggedCharacters{
    const poseTracks=[],seenTracks=new Map();
    for(const g of groups.values())for(const {target,animation} of g.targetedAnimations){
     const property=animation.targetProperty;
-    if(!['rotationQuaternion','position'].includes(property)||!target[property]?.clone)continue;
+    if(!['rotationQuaternion','position','scaling'].includes(property)||!target[property]?.clone)continue;
     let set=seenTracks.get(target);if(!set)seenTracks.set(target,set=new Set());
     if(!set.has(property)){set.add(property);poseTracks.push({target,property,rest:target[property].clone()});}
    }
    const item={role,model,asset,root,entry,groups,materials,scale,headNode,headRest,headScale:headRest?proportion.headScale:1,poseTracks,
     clip:null,key:null,since:0,lastTime:0,seen:true,blend:null,blendTime:0,gait:null,logicalGait:'',staggerStart:0,staggerLast:0,visualYaw:null};
    item.anatomy=bindAnatomicalRig(B,root,entry,role);if(!item.anatomy)this.errors.push(role+': incomplete anatomical mapping');addPhysicsTracks(item);
+   root.position.y=-asset.spec.minY*scale;item.groundReference=footHeight(item);item.physicsOwned=false;
    this.instances.set(actor,item);return item;
   }catch(error){entry?.dispose?.();root?.dispose?.();this.errors.push(role+': '+error.message);this.failedModels.add(role+':'+model);console.warn('Rig clone unavailable',error);if(style.fallback&&model!==style.fallback)return this.create(actor,role);this.failedActors.add(actor);return null;}
  }
@@ -91,6 +92,9 @@ export class RiggedCharacters{
   const {root,asset,scale}=item,reset=time<item.lastTime;
   root.setEnabled(true);
   if(reset){item.physicsSource=null;item.ragReference=null;item.recoveryPose=null;item.wasRagdoll=false;}
+  if(reset||(!state.ragdoll&&!state.recover&&item.physicsOwned)){
+   if(item.clip)item.groups.get(item.clip)?.stop();resetLocalPose(item);item.clip=null;item.key=null;item.blend=null;item.recoveryPose=null;item.physicsOwned=false;
+  }
   const dt=reset?0:Math.max(0,Math.min(.10,time-item.lastTime));
   root.position.set(actor.x,-asset.spec.minY*scale,actor.z);
   const customCollapse=state.idle&&state.collapsed&&item.groups.has('Collapse_Idle');
@@ -101,12 +105,17 @@ export class RiggedCharacters{
   else{const delta=Math.atan2(Math.sin(yaw-item.visualYaw),Math.cos(yaw-item.visualYaw));item.visualYaw+=Math.sign(delta)*Math.min(Math.abs(delta),dt*18);}
   root.rotation.set(customCollapse?0:state.lean||0,item.visualYaw,0);
   if(state.ragdoll){
+   item.physicsOwned=true;
    if(item.clip){item.groups.get(item.clip)?.stop();item.clip=null;item.key=null;item.blend=null;}
    if(renderRagdoll(this.B,item,state.physical)){item.lastTime=time;item.wasRagdoll=true;return true;}
    root.setEnabled(false);return false;
   }
-  if(state.recover&&item.wasRagdoll){renderRagdoll(this.B,item,state.physical);item.recoveryPose=item.poseTracks.map(b=>({...b,value:b.target[b.property].clone()}));item.wasRagdoll=false;}
-  if(!state.recover)item.recoveryPose=null;
+  if(state.recover){
+   item.physicsOwned=true;
+   if(item.wasRagdoll){renderRagdoll(this.B,item,state.physical);item.recoveryPose=captureLocalPose(item);item.wasRagdoll=false;}
+   // Sample stand-up from clean local transforms, never from last frame's blend.
+   resetLocalPose(item);
+  }else item.recoveryPose=null;
   const gaitActive=state.loop&&!state.idle&&state.speed!==undefined;
   const logical=gaitActive?selectGait(state.speed,state.forward,state.lateral,item.logicalGait):state.clip;
   item.logicalGait=gaitActive?logical:'';
@@ -119,7 +128,7 @@ export class RiggedCharacters{
   if(item.clip!==clip||item.key!==key||reset||newStagger){
    const span=state.recover?0:blendSpan(state);
    item.blendTime=span;
-   item.blend=item.clip&&span>0&&!reset?item.poseTracks.map(b=>({...b,value:b.target[b.property].clone()})):null;
+   item.blend=item.clip&&span>0&&!reset?captureLocalPose(item):null;
    if(item.clip)item.groups.get(item.clip)?.stop();
    // Avoid pose residue on joints not keyed by the next clip.
    const active=new Map();
@@ -139,9 +148,13 @@ export class RiggedCharacters{
    for(const b of item.blend){const value=b.target[b.property];if(value?.copyFrom)value.copyFrom(b.property==='rotationQuaternion'?this.B.Quaternion.Slerp(b.value,value,f):this.B.Vector3.Lerp(b.value,value,f));}
    if(t>=1)item.blend=null;
   }
-  if(item.recoveryPose&&state.recover){const f=Math.max(0,Math.min(1,state.progress||0)),w=f*f*(3-2*f);for(const b of item.recoveryPose){const value=b.target[b.property];if(value?.copyFrom)value.copyFrom(b.property==='rotationQuaternion'?this.B.Quaternion.Slerp(b.value,value,w):this.B.Vector3.Lerp(b.value,value,w));}}
+  if(item.recoveryPose&&state.recover)blendLocalPose(this.B,item.recoveryPose,Math.min(1,(state.progress||0)/.72));
   if(item.headRest)item.headNode.scaling.scaleInPlace(item.headScale);
-  if(!state.recover){item.physicsSource=null;item.ragReference=null;item.wasRagdoll=false;captureRigPose(this.B,item,actor);}
+  if(!state.recover){
+   // Ground safety net is visual only, never changes gameplay position.
+   const lift=groundLift(item.groundReference,footHeight(item),CHARACTER_ROLES[role].height);if(lift>0)root.position.y+=lift;
+   item.physicsSource=null;item.ragReference=null;item.wasRagdoll=false;captureRigPose(this.B,item,actor);
+  }
   return true;
  }
  headHeight(actor){const item=this.instances.get(actor);return item?CHARACTER_ROLES[item.role].height:undefined;}
