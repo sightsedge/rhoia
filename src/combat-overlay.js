@@ -38,6 +38,15 @@ function onScreen(p){return p&&p[0]>=0&&p[0]<=w&&p[1]>=0&&p[1]<=h;}
 function writeText(s,x,y,color,font,alpha=1){
  ctx.globalAlpha=alpha;ctx.textAlign='center';ctx.textBaseline='bottom';ctx.font=font;ctx.lineJoin='round';ctx.strokeStyle='#111915';ctx.lineWidth=3;ctx.strokeText(s,x,y);ctx.fillStyle=color;ctx.fillText(s,x,y);ctx.globalAlpha=1;
 }
+function drawDamage(t,x,y,size){
+ const alpha=Math.min(1,t.life/.2),font='bold '+size+'px system-ui',r=size*.35;
+ ctx.save();ctx.globalAlpha=alpha;ctx.font=font;const width=ctx.measureText(t.value).width,ix=x-width/2-r-2,iy=y-size*.44;
+ ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();
+ if(t.kind==='strain'){ctx.moveTo(ix,iy-r);ctx.lineTo(ix+r,iy);ctx.lineTo(ix,iy+r);ctx.lineTo(ix-r,iy);ctx.closePath();}
+ else {ctx.moveTo(ix-r*.65,iy+r*.85);ctx.lineTo(ix+r*.85,iy-r*.90);ctx.lineTo(ix+r*.75,iy-r*.20);ctx.lineTo(ix-r*.15,iy+r*.65);ctx.moveTo(ix-r*.9,iy+r*.20);ctx.lineTo(ix+r*.25,iy+r*.95);}
+ ctx.strokeStyle='#111915';ctx.lineWidth=3.5;ctx.stroke();ctx.strokeStyle=t.color;ctx.lineWidth=1.5;ctx.stroke();ctx.restore();
+ writeText(t.value,x+r+1,y,t.color,font,alpha);
+}
 function drawPractitionerDiamond(e,x,y){
  const state=practitionerIndicator(e),style=LEVELS[state.level-1],r=Math.max(12,Math.min(18,h*.046)),cy=y-r-3,c=state.collapsed?'#d57e72':style.color;
  const path=()=>{ctx.beginPath();ctx.moveTo(x,cy-r);ctx.lineTo(x+r,cy);ctx.lineTo(x,cy+r);ctx.lineTo(x-r,cy);ctx.closePath();};
@@ -70,8 +79,8 @@ function drawActorText(){
   let top=gap;
   for(let i=0;i<numbers.length;i++){
    const t=numbers[i],a=textAnchor(t),p=project(a.x,head,a.z);if(!p)continue;
-   const rise=(1-Math.min(1,t.life/.75))*15,dy=gap+i*lineHeight+rise;
-   writeText(t.value,p[0],p[1]-dy,t.color,'bold '+size+'px system-ui',Math.min(1,t.life/.2));
+   const progress=1-Math.min(1,t.life/.75),rise=t.kind==='hp'?22*(1-Math.pow(1-progress,3)):t.kind==='strain'?15*progress:15*progress,dy=gap+i*lineHeight+rise;
+   if(t.kind)drawDamage(t,p[0],p[1]-dy,size);else writeText(t.value,p[0],p[1]-dy,t.color,'bold '+size+'px system-ui',Math.min(1,t.life/.2));
    top=Math.max(top,dy+lineHeight);
   }
   const speech=isPlayer?combat.speech:actor.speech;

@@ -19,7 +19,7 @@ export function practitionerAttack(e,p,action=null,clear=()=>true){
 }
 export function committedPractitionerAttack(e,attack){
  const level=strainLevel(e.v),mult=attack.strain?[1,1.05,1.12,1.25][Math.min(3,level-1)]:1;
- return {...attack,damage:Math.round(attack.damage*(attack.strain?arnagaPower(level):1)),recovery:(attack.duration-attack.windup)*mult};
+ return {...attack,strainDamage:Math.round((attack.strainDamage??attack.damage)*(attack.strain?arnagaPower(level):1)),recovery:(attack.duration-attack.windup)*mult};
 }
 export function wantsRefocus(e,d,occluded=false){
  const level=strainLevel(e.v);
@@ -48,4 +48,11 @@ export function escapeRoute(e,p,a,valid,clear,distance=SKILLS.dodge.range){
 export function practitionerIndicator(e){
  const v=e.v,level=strainLevel(v);
  return {level,collapsed:v.collapsed,progress:v.collapsed?v.hp/e.maxHP:levelProgress(v),focus:e.mode==='focus'?Math.max(0,Math.min(1,1-e.timer/e.focusDuration)):null};
+}
+
+// Sample at most once per observed committed action, never per frame.
+export function reactiveEvasion(e,action,random=Math.random){
+ if(!action||e.lastEvasionAction===action||strainLevel(e.v)>2)return false;
+ e.lastEvasionAction=action;
+ return random()<(strainLevel(e.v)===1?.65:.35);
 }

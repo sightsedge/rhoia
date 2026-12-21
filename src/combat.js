@@ -3,19 +3,19 @@ import {attackFootwork,startDischargeCinema} from './fluidity.js';
 import { valid, obj } from './world.js';
 import { SKILLS } from './skills.js';
 import { COMBO_WINDOW,attackSpec,nextStage,selectAttack,attackVictims } from './swordsmanship.js';
-import { screenDirection,facing,shapeHit,sweptMove,newVitals,addStrain,takeDamage,recover,tickVitals,canStart,skillTarget,strainLevel,arnagaPower } from './combat-math.js';
+import { screenDirection,facing,shapeHit,sweptMove,newVitals,addStrain,takeDamage,damagePacket,receiveDamage,recover,tickVitals,canStart,skillTarget,strainLevel,arnagaPower } from './combat-math.js';
 import { REFLEX,enemyAttack,directHP,reflexEligible,clockStep,enemyMotionStep,trackAngle,attackPhases } from './instinct-math.js';
 import { LEVELS } from './strain-config.js';
 import { preferredDistance,selectAttackers,opening,flankDirection,rearPosition } from './enemy-tactics.js';
 import { enemyType,nextEnemySpecial,resistsInterrupt,ENCOUNTERS } from './enemy-types.js';
 import { M } from './geometry.js';
-import {practitionerAttack,committedPractitionerAttack,wantsRefocus,focusDuration,playerThreat,escapeRoute} from './practitioner.js';
+import {practitionerAttack,committedPractitionerAttack,wantsRefocus,focusDuration,playerThreat,escapeRoute,reactiveEvasion} from './practitioner.js';
 import {attackContains} from './swordsmanship.js';
 export const combat={encounter:'baseline',v:newVitals(),cooldowns:{},action:null,enemies:[],effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,reflexTrail:null,hpReveal:0,attackSerial:0};
 const spawns=[[-6,-4],[6,4],[-5,5]];
 function spawnEncounter(){
  const types=ENCOUNTERS[combat.encounter].types;
- combat.enemies=types.map((type,i)=>{const [x,z]=types.length===1?[0,4]:spawns[i],hp=enemyType({type}).hp;return {x,z,type,id:i,v:type==='practitioner'?newVitals():null,focusCD:0,focusDuration:0,collapseTime:0,committedAttack:null,skillCD:{},combo:0,comboTimer:0,threatTime:0,attackOrigin:null,yaw:Math.atan2(-x,-z),moveYaw:Math.atan2(-x,-z),vx:0,vz:0,hp,maxHP:hp,mode:'guard',timer:0,flash:0,stagger:0,attackCD:1.6+i*.65,wait:0,side:i%2?1:-1,orbitTime:0,walkPhase:0,walkBlend:0,speech:null,barkDelay:0,barks:0,special:false,lungeRemaining:0,stepX:0,stepZ:0,attackCount:0,openTime:0};});
+ combat.enemies=types.map((type,i)=>{const [x,z]=types.length===1?[0,4]:spawns[i],hp=enemyType({type}).hp;return {x,z,type,id:i,v:type==='practitioner'?newVitals():null,focusCD:0,focusDuration:0,collapseTime:0,committedAttack:null,skillCD:{},combo:0,comboTimer:0,threatTime:0,lastEvasionAction:null,attackOrigin:null,yaw:Math.atan2(-x,-z),moveYaw:Math.atan2(-x,-z),vx:0,vz:0,hp,maxHP:hp,mode:'guard',timer:0,flash:0,stagger:0,attackCD:1.6+i*.65,wait:0,side:i%2?1:-1,orbitTime:0,walkPhase:0,walkBlend:0,speech:null,barkDelay:0,barks:0,special:false,lungeRemaining:0,stepX:0,stepZ:0,attackCount:0,openTime:0};});
  combat.grace=1.8;
 }
 export function resetCombat(encounter='baseline'){
@@ -32,15 +32,16 @@ export function aimDirection(id){return id==='attack'?attackPreview().dir:skillT
 export function available(id){return !combat.reflex&&canStart(combat.v,SKILLS[id],combat.cooldowns[id]||0,combat.action!==null);}
 function setFacing(dir){player.yaw=Math.atan2(dir.x,dir.z);}
 function effect(id,x,z,dir,stage=0){combat.effects.push({id,x,z,dir,stage,life:.27,max:.27});}
-function damageEnemy(e,damage,stagger,color,source='skill'){
+function damageText(target,kind,amount){if(amount>0)combat.texts.push({target,kind,value:String(amount),life:.75,color:kind==='strain'?'#e5c58a':'#e99a8b'});}
+function damageEnemy(e,packet,stagger,color,source='skill'){
  if(e.hp<=0||e.mode==='dodge')return;
- const wasCollapsed=e.v?.collapsed,wasFocus=e.mode==='focus';
- const levels=e.v?takeDamage(e.v,damage):[];
- e.hp=e.v?e.v.hp:Math.max(0,e.hp-damage);e.flash=.18;
+ const wasFocus=e.mode==='focus',result=receiveDamage(e.v,packet),levels=result.levels;
+ const amount=Math.min(result.amount,e.v?Infinity:e.hp);
+ e.hp=e.v?e.v.hp:Math.max(0,e.hp-amount);e.flash=.18;
  if(e.hp===0||!resistsInterrupt(e,source)){
   e.vx=e.vz=0;e.lungeRemaining=0;e.stagger=Math.max(e.stagger,stagger*enemyType(e).stagger);e.mode='guard';e.committedAttack=null;e.timer=0;e.wait=0;e.attackCD=Math.max(e.attackCD,e.v?(e.v.collapsed?.15:.30):.65);if(e.v){e.combo=0;e.comboTimer=0;}
  }else combat.texts.push({target:e,value:'BRACED',life:.45,color:'#d7c5a2'});
- combat.texts.push({target:e,value:e.v?(wasCollapsed?'-'+damage+' HP':'+'+damage+' STRAIN'):String(damage),life:.65,color});
+ damageText(e,result.kind,amount);
  if(wasFocus){e.focusCD=.7;combat.texts.push({target:e,value:'INTERRUPTED',life:.65,color:'#e1c4aa'});}
  if(e.hp===0){combat.kills++;combat.texts.push({target:e,value:'DEFEATED',life:.75,color:'#e1d0a7'});}
  if(levels.length)discharge(levels,e);
@@ -50,17 +51,18 @@ function damageEnemy(e,damage,stagger,color,source='skill'){
 const dischargeQueue=[];let processingDischarge=false;
 function discharge(levels,source=player){
  if(!levels.length)return;
- dischargeQueue.push({levels,source,x:source.x,z:source.z});
+ dischargeQueue.push({levels,source});
  if(processingDischarge)return;
  processingDischarge=true;
  try{while(dischargeQueue.length)processDischarge(dischargeQueue.shift());}
  finally{processingDischarge=false;dischargeQueue.length=0;}
 }
-function processDischarge({levels,source,x,z}){
+function processDischarge({levels,source}){
  const own=source===player,highest=Math.max(...levels);
- combat.dischargeCinema=startDischargeCinema(levels,combat.dischargeCinema,source,{x,z});
  for(const level of levels){
-  const s=LEVELS[level-1];
+  // Resolve each threshold at the source's CURRENT position, after earlier pushes.
+  const x=source.x,z=source.z,s=LEVELS[level-1];
+  combat.dischargeCinema=startDischargeCinema([level],combat.dischargeCinema,source,{x,z});
   combat.discharges.push({level,x,z,life:.64,max:.64,radius:s.radius,color:s.color,source,cinematic:true});
   if(own)combat.flash=Math.max(combat.flash,level===5?.55:.26);
   if(level===5){
@@ -68,22 +70,29 @@ function processDischarge({levels,source,x,z}){
    else {source.collapseTime=0;combat.texts.push({target:source,value:'COLLAPSE',life:1,color:s.color});}
    continue;
   }
-  if(own){
-   for(const e of combat.enemies){
-    if(e.hp<=0||e.mode==='dodge')continue;const dx=e.x-x,dz=e.z-z,d=Math.hypot(dx,dz);
-    if(d>s.radius+.3||!clear(x,z,e.x,e.z))continue;
-    damageEnemy(e,s.damage,s.stagger,s.color,'discharge');
-    if(e.hp>0&&d>1e-5)sweptMove(e,{x:dx/d,z:dz/d},s.knockback*enemyType(e).knockback,(nx,nz,r)=>valid(nx,nz,r)&&combat.enemies.every(o=>o===e||o.hp<=0||Math.hypot(o.x-nx,o.z-nz)>enemyType(e).radius+enemyType(o).radius),enemyType(e).radius);
-   }
-   message('STRAIN '+s.roman+' · DISCHARGE');
-  }else{
-   const dx=player.x-x,dz=player.z-z,d=Math.hypot(dx,dz);
-   if(!combat.v.dead&&!invulnerable()&&d<=s.radius+.3&&clear(x,z,player.x,player.z)){
-    hitPlayer(s.damage,source);
-    if(!combat.v.dead&&d>1e-5){player.vx=player.vz=0;player.distance+=sweptMove(player,{x:dx/d,z:dz/d},s.knockback,valid);}
-   }
-   combat.texts.push({target:source,value:'DISCHARGE '+s.roman,life:.75,color:s.color});
+  // Snapshot all movable actors in the blast. Static scenery is immovable.
+  // Dodge protects against damage, not the physical pressure of a Discharge.
+  const actors=[player,...combat.enemies].filter(a=>a!==source&&(a===player?!combat.v.dead:a.hp>0));
+  const affected=actors.map(a=>({a,dx:a.x-x,dz:a.z-z,d:Math.hypot(a.x-x,a.z-z)}))
+   .filter(t=>t.d<=s.radius+.3&&clear(x,z,t.a.x,t.a.z)).sort((a,b)=>b.d-a.d);
+  // Move everyone first, farthest first so a nearer actor does not get blocked
+  // by another actor that is also being repelled. Walls can stop movement.
+  for(const {a,dx,dz,d} of affected){
+   const dir=d>1e-5?{x:dx/d,z:dz/d}:facing(a.yaw||0),r=a===player?.33:enemyType(a).radius;
+   a.vx=a.vz=0;
+   const moved=sweptMove(a,dir,s.knockback,(nx,nz,rad)=>valid(nx,nz,rad)&&
+     [player,...combat.enemies].every(o=>o===a||(o===player?combat.v.dead:o.hp<=0)||Math.hypot(o.x-nx,o.z-nz)>=rad+(o===player?.33:enemyType(o).radius)),r);
+   if(a===player){player.distance+=moved;if(combat.action&&!combat.action.hit)combat.action.origin={x:player.x,z:player.z};}
+   else if(a.attackOrigin&&a.mode==='windup')a.attackOrigin={x:a.x,z:a.z};
   }
+  // Snapshot membership is preserved: a target hit by the original shockwave
+  // still takes damage even if it is now outside its radius.
+  for(const {a} of affected){
+   const packet=damagePacket(s);
+   if(a===player)hitPlayer(packet,source);else damageEnemy(a,packet,s.stagger,s.color,'discharge');
+  }
+  if(own)message('STRAIN '+s.roman+' · DISCHARGE');
+  else combat.texts.push({target:source,value:'DISCHARGE '+s.roman,life:.75,color:s.color});
  }
  const s=LEVELS[highest-1];
  if(own){
@@ -103,8 +112,7 @@ function impact(a){
  const victims=a.id==='attack'?attackVictims(s,origin,a.dir,combat.enemies,clear):combat.enemies.filter(e=>e.hp>0&&shapeHit(s,origin.x,origin.z,a.dir,e.x,e.z,.30)&&clear(origin.x,origin.z,e.x,e.z));
  for(const e of victims){
   if(e.mode==='dodge'||e.hp<=0)continue;
-  let damage=Math.round(s.damage*(a.power||1));
-  damageEnemy(e,damage,s.stagger||.13,s.color,a.id);
+  damageEnemy(e,damagePacket(s,a.power||1),s.stagger||.13,s.color,a.id);
   count++;
  }
  a.connected=count>0;
@@ -127,13 +135,13 @@ export function cast(id,dir,input={x:0,y:0}){
  if(v.collapsed&&s.strain)message('ARNAGA COLLAPSE');
  return true;
 }
-function hitPlayer(n,e){
- if(invulnerable())return;
- const v=combat.v,was=v.collapsed;const levels=takeDamage(v,n);if(was)combat.hpReveal=3;
+function hitPlayer(packet,e){
+ if(invulnerable()||combat.v.dead)return;
+ const v=combat.v,was=v.collapsed,result=receiveDamage(v,packet),levels=result.levels;if(was)combat.hpReveal=3;
  if(combat.action?.id==='focus'){combat.action=null;combat.refocusInterrupt=.45;message('REFOCUS INTERRUPTED');}
  discharge(levels);
  if(!was&&v.collapsed)message('ARNAGA COLLAPSE');
- combat.texts.push({target:player,value:was?'-'+n+' HP':'+'+n+' STRAIN',life:.75,color:'#f19c8b'});
+ damageText(player,result.kind,result.amount);
  if(v.dead){combat.action=null;message('ALMAR HAS FALLEN');}
 }
 function invulnerable(){const a=combat.action;return !!a&&((a.id==='dodge'&&a.t<.25)||a.id==='reflex');}
@@ -167,8 +175,8 @@ export function resolveReflex(direction){
   try{navigator.vibrate?.(22);}catch{}
  }else{
   if(wasFocus)combat.refocusInterrupt=.45;
-  directHP(combat.v,q.damage);combat.hpReveal=3;
-  combat.texts.push({target:player,value:'-'+q.damage+' HP',life:.75,color:'#f19c8b'});
+  const amount=Math.min(combat.v.hp,q.damage);directHP(combat.v,amount);combat.hpReveal=3;
+  damageText(player,'hp',amount);
   message(combat.v.dead?'ALMAR HAS FALLEN':'DIRECT HIT');
   combat.hitstop=.07;try{navigator.vibrate?.([50,25,30]);}catch{}
  }
@@ -238,10 +246,12 @@ function updateEnemies(dt,slowOnly=false){
    continue;
   }
   if(e.v&&!slowOnly&&['guard','commit','retreat'].includes(e.mode)){
-   const danger=playerThreat(e,player,combat.action);
+   const danger=strainLevel(e.v)<=2&&playerThreat(e,player,combat.action);
    e.threatTime=danger?e.threatTime+dt:0;
-   if((e.threatTime>=.075||e.v.collapsed&&d<3.25)&&!(e.skillCD.dodge>0)){
-    const route=escapeRoute(e,player,danger?combat.action:null,(x,z,r)=>enemyValid(e,x,z,r),clear);
+   const tactical=!(e.skillCD.dodge>0)&&((e.v.collapsed&&d<3.25)||(strainLevel(e.v)>=3&&!e.v.collapsed&&d<1.5&&e.v.strain>=85&&e.focusCD<=0&&!combat.action));
+   const reactive=e.threatTime>=.075&&reactiveEvasion(e,combat.action)&&!(e.skillCD.dodge>0);
+   if(reactive||tactical){
+    const route=escapeRoute(e,player,reactive?combat.action:null,(x,z,r)=>enemyValid(e,x,z,r),clear);
     if(route){e.mode='dodge';e.timer=SKILLS.dodge.duration;e.skillCD.dodge=SKILLS.dodge.cd;e.attackDir=route.dir;e.yaw=Math.atan2(route.dir.x,route.dir.z);e.lungeRemaining=route.distance;e.vx=e.vz=0;e.committedAttack=null;e.threatTime=0;combat.texts.push({target:e,value:'EVADED',life:.45,color:'#bde5db'});continue;}
    }
   }
@@ -269,7 +279,7 @@ function updateEnemies(dt,slowOnly=false){
     const landed=enemyHits(shape,origin,e.attackDir||{x:ux,z:uz},player)&&clear(origin.x,origin.z,player.x,player.z);
     if(reflexEligible(strainLevel(combat.v),e.special,landed,invulnerable())&&beginReflex(e,attack.damage))return;
     e.mode='recovery';e.timer=attack.recovery||profile.recovery;e.attackCD=e.v?.22:level===5?profile.collapseCD:profile.cooldown;
-    if(landed)hitPlayer(attack.damage,e);
+    if(landed)hitPlayer(damagePacket(attack),e);
    }
    continue;
   }

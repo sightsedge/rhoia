@@ -35,3 +35,7 @@ export function arnagaPower(level){return [1,1.15,1.35,1.6][Math.min(4,Math.max(
 export function canStart(v,s,cd,busy){return !v.dead&&!busy&&cd<=0&&!(v.collapsed&&s.strain>0);}
 
 export function skillTarget(s,p,enemies,clear){let best=null,dist=Infinity;for(const e of enemies){if(e.hp<=0)continue;const d=Math.hypot(e.x-p.x,e.z-p.z);if(d<dist&&d<=s.range+(s.lunge||0)+.4&&clear(p.x,p.z,e.x,e.z)){dist=d;best=e;}}return best&&dist>1e-6?{x:(best.x-p.x)/dist,z:(best.z-p.z)/dist}:facing(p.yaw);}
+
+// Physical damage is used only when there is no active Arnaga defence.
+export function damagePacket(spec,power=1){return {hp:spec.damage,strain:Math.round((spec.strainDamage??spec.damage)*power)};}
+export function receiveDamage(v,packet){const kind=v&&!v.collapsed?'strain':'hp',amount=v?Math.min(kind==='strain'?100-v.strain:v.hp,packet[kind]):packet.hp;return {kind,amount,levels:v?takeDamage(v,amount):[]};}
