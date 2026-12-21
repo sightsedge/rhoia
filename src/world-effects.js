@@ -9,6 +9,7 @@ import {facing,screenDirection,strainLevel} from './combat-math.js';
 export const GROUND_Y=.122;
 export function ringPoints(x,z,r,y=GROUND_Y){return Array.from({length:40},(_,i)=>{const a=i*Math.PI/20;return [x+Math.cos(a)*r,y,z+Math.sin(a)*r];});}
 export function shapePoints(s,x,z,d,y=GROUND_Y+.003){
+ if(!s||!d||![x,z,d.x,d.z,y].every(Number.isFinite))return [];
  if(s.shape==='corridor'){
   const l=Math.max(.001,s.range),a=Math.min(s.radius,l*.999),px=d.z*a,pz=-d.x*a,pts=[[x+px,y,z+pz],[x+d.x*Math.sqrt(l*l-a*a)+px,y,z+d.z*Math.sqrt(l*l-a*a)+pz]];
   const angle=Math.atan2(d.z,d.x),edge=Math.asin(a/l);
@@ -38,7 +39,7 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
   const count=12+b.level*6;for(let i=0;i<count;i++){const a=i*Math.PI*2/count+q.p*.65,dist=pre?r*(.85+(i%3)*.10):r*(.8+(i%4)*.1),y=.25+(i%5)*.24;spark(loc.x+Math.cos(a)*dist,y,loc.z+Math.sin(a)*dist,pre?a+Math.PI:a,color,alpha,pre?.12:.28*q.fade+.02,pre?.025:.043);}
  }
  for(const e of combat.enemies)if(e.mode==='dodge'&&e.attackDir)line([e.x-e.attackDir.x*.65,.65,e.z-e.attackDir.z*.65],[e.x,.65,e.z],'#b9eee0',.6,.05);
- if(aiming){const a=aiming,preview=a.id==='attack'?attackPreview(a.dragged?a.dir:null,a.stage):null,s=preview?attackSpec(a.stage):SKILLS[a.id],input=readInput(),d=preview?preview.dir:a.dir||(a.id==='dodge'?screenDirection(input.x,input.y)||facing(player.yaw):aimDirection(a.id)),c=a.cancel?'#fa8174':preview?'#f2d4a0':'#a8e1e8';ring(player.x,player.z,s.range,null,c+'80',1,true);shape(s,player.x,player.z,d,c+'30',c);}
+ if(aiming){const a=aiming,preview=a.id==='attack'?attackPreview(a.dragged?a.dir:null,a.stage):null,s=preview?attackSpec(a.stage):SKILLS[a.id],input=readInput(),d=preview?.dir||a.dir||(a.id==='dodge'?screenDirection(input.x,input.y):aimDirection(a.id))||facing(player.yaw),c=a.cancel?'#fa8174':preview?'#f2d4a0':'#a8e1e8';if(s&&Number.isFinite(s.range)){ring(player.x,player.z,s.range,null,c+'80',1,true);shape(s,player.x,player.z,d,c+'30',c);}}
  const strike=combat.action;if(strike?.id==='attack'&&!strike.hit){const s=attackSpec(strike.combo);shape(s,strike.origin.x,strike.origin.z,strike.dir,'#f4e5c316','#e6cca1a0');}
  for(const f of combat.effects){const s=f.spec||(f.id==='attack'?attackSpec(f.stage):SKILLS[f.id]);shape(s,f.x,f.z,f.dir,s.color+'60',s.color,Math.max(0,f.life/f.max));}
  if(combat.action?.id==='focus'){const a=combat.action;ring(player.x,player.z,1,null,'#a8dbb9');ring(player.x,player.z,Math.max(.005,Math.min(1,a.t/a.duration)),'#a8dbb94a',null);}

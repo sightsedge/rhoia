@@ -51,7 +51,7 @@ export class BabylonRenderer {
   async loadCharacters(){return this.characters.load();}
   drawCharacter(actor,role,state,time){return this.characters.draw(actor,role,state,time);}
   characterHeight(actor){return this.characters.headHeight(actor);}
-  characterStatus(actor){return this.characters.status(actor);}
+  characterStatus(actor){return this.characters.status(actor)+' · '+(this.effects.failed?'FX OFF':'WORLD FX');}
   begin(cam){
     const w=Math.max(1,this.canvas.clientWidth),h=Math.max(1,this.canvas.clientHeight);
     if(w!==this.width||h!==this.height){this.width=w;this.height=h;this.engine.resize();}
@@ -90,7 +90,7 @@ export class BabylonRenderer {
   }
   end(){
     for(let i=this.cursor;i<this.pool.length;i++)this.pool[i].mesh.setEnabled(false);
-    this.characters.end();this.effects.flush();this.scene.render();
+    this.characters.end();this.effects.flush();this.effects.renderScene(()=>this.scene.render());
   }
   dispose(){this.effects?.dispose();this.characters?.dispose();this.scene?.dispose();this.engine.dispose();}
 }
