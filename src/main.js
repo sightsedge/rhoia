@@ -46,7 +46,7 @@ function updateHUD(){
  if(combat.swordImpact&&combat.swordImpact!==lastImpact&&!suspended()){lastImpact=combat.swordImpact;if(lastImpact.metal)playBladeContact();else playSwordImpact(lastImpact.stage,lastImpact.count,!!combat.dischargeCinema);}
  if(combat.dischargeCinema&&!combat.reflex&&!suspended())for(const b of combat.dischargeCinema.bursts){const q=burstSample(b,combat.dischargeCinema.elapsed);if(q.active&&!b.audioStart){b.audioStart=true;playContraction(b.level);}if(q.p>=.40625&&!b.audioBurst){b.audioBurst=true;playDischarge(b.level);}}
  attackButton.classList.toggle('riposte',!!combat.riposte);if(combat.riposte)$('#attackStage').textContent='↯';
- if(!v.dead&&(player.attackLock>0||player.physics))$('#combatMessage').textContent='RECOVERING';
+ if(!v.dead&&(player.attackLock>0||player.physics))$('#combatMessage').textContent='RECOVERING';else if(combat.messageTime>0&&combat.message==='TARGET OUT OF REACH')$('#combatMessage').textContent=combat.message;
  for(const b of buttons){const id=b.dataset.skill,cd=combat.cooldowns[id]||0;b.classList.toggle('unavailable',!(available(id)||canBuffer(id)));b.querySelector('.cooldown').textContent=cd>.1?cd<1?cd.toFixed(1):String(Math.ceil(cd)):'';}
 }
 for(const [id,s] of Object.entries(ENCOUNTERS)){const option=document.createElement('option');option.value=id;option.textContent=s.label+' — '+s.description;$('#encounterSelect').append(option);}
@@ -63,7 +63,7 @@ function frame(ms){const raw=last?(ms-last)/1000:0,dt=Math.min(.05,raw);last=ms;
   const wasReflex=!!combat.reflex,cinema=combat.dischargeCinema,simDt=dt*simulationScale(cinema,wasReflex,REFLEX.slow);elapsed+=simDt;updateCombat(simDt,readInput());
   if(cinema&&combat.dischargeCinema===cinema&&!wasReflex&&!combat.reflex)combat.dischargeCinema=advanceCinema(cinema,raw);
   if(wasReflex)tickReflex(Math.max(0,raw));
-  if(aiming&&(!(available(aiming.id)||canBuffer(aiming.id))||combat.v.dead))cancelAim();
+  if(aiming&&(combat.v.dead||aiming.id!=='attack'&&!(available(aiming.id)||canBuffer(aiming.id))))cancelAim();
   syncControls();cam=updateCamera(dt,player,combat,elapsed);
  }else syncControls();
  updateHUD();if(!portrait.matches)render();frames++;dtSum+=raw;if(ms-fpsTime>700){$('#fps').textContent=Math.round(frames/Math.max(.001,dtSum))+' FPS';fpsTime=ms;frames=0;dtSum=0;}requestAnimationFrame(frame);

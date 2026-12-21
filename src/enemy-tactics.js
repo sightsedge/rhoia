@@ -23,8 +23,11 @@ export function flankDirection(e,p){
 export function selectAttackers(enemies,p,level,clear,action=null){
  const living=enemies.filter(e=>e.hp>0&&!physicsBusy(e)&&!(e.attackLock>0)),active=living.filter(e=>['commit','windup','recovery','retreat','parry','counter'].includes(e.mode)&&e.stagger<=0);
  const selected=new Set(active.map(e=>e.id)),capacity=Math.max(0,attackSlots(level)-selected.size);
- const eligible=living.filter(e=>!selected.has(e.id)&&e.stagger<=0&&e.attackCD<=0&&e.mode==='guard'&&!e.v?.collapsed&&Math.hypot(e.x-p.x,e.z-p.z)<=preferredDistance(level,e)+.8&&clear(e.x,e.z,p.x,p.z)&&(e.type!=='skirmisher'||((e.openTime||0)>=.12&&opening(e,p,action,level))));
+ const eligible=living.filter(e=>!selected.has(e.id)&&e.stagger<=0&&e.attackCD<=0&&e.mode==='guard'&&!e.v?.collapsed&&Math.hypot(e.x-p.x,e.z-p.z)<=preferredDistance(level,e)+.8&&clear(e.x,e.z,p.x,p.z)&&attackLane(e,p,enemies)&&(e.type!=='skirmisher'||((e.openTime||0)>=.12&&opening(e,p,action,level))));
  const priority=e=>(e.wait||0)+(e.type==='skirmisher'&&action?.id==='focus'?2:0)+(e.type==='vanguard'&&level>=3&&level<5?1.5:0);
  eligible.sort((a,b)=>priority(b)-priority(a)||Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z)||a.id-b.id);
  for(const e of eligible.slice(0,capacity))selected.add(e.id);return selected;
 }
+
+export function separation(e,enemies){let x=0,z=0;for(const o of enemies){if(o===e||o.hp<=0)continue;const dx=e.x-o.x,dz=e.z-o.z,d=Math.hypot(dx,dz),r=enemyType(e).radius+enemyType(o).radius+.95;if(d>=r)continue;const f=(1-d/r)**2*3.2;x+=(d>1e-5?dx/d:e.id<o.id?-1:1)*f;z+=(d>1e-5?dz/d:0)*f;}return {x,z};}
+export function attackLane(e,p,enemies){const dx=p.x-e.x,dz=p.z-e.z,dd=dx*dx+dz*dz;if(dd<.001)return true;return !enemies.some(o=>{if(o===e||o.hp<=0||o.physics?.points)return false;const x=o.x-e.x,z=o.z-e.z,t=(x*dx+z*dz)/dd;return t>.08&&t<.92&&Math.hypot(x-dx*t,z-dz*t)<enemyType(o).radius+.16;});}
