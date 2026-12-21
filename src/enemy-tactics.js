@@ -21,7 +21,7 @@ export function flankDirection(e,p){
  return {x:tx*side,z:tz*side};
 }
 export function selectAttackers(enemies,p,level,clear,action=null){
- const living=enemies.filter(e=>e.hp>0&&!physicsBusy(e)),active=living.filter(e=>['commit','windup','recovery','retreat'].includes(e.mode)&&e.stagger<=0);
+ const living=enemies.filter(e=>e.hp>0&&!physicsBusy(e)&&!(e.attackLock>0)),active=living.filter(e=>['commit','windup','recovery','retreat','parry','counter'].includes(e.mode)&&e.stagger<=0);
  const selected=new Set(active.map(e=>e.id)),capacity=Math.max(0,attackSlots(level)-selected.size);
  const eligible=living.filter(e=>!selected.has(e.id)&&e.stagger<=0&&e.attackCD<=0&&e.mode==='guard'&&!e.v?.collapsed&&Math.hypot(e.x-p.x,e.z-p.z)<=preferredDistance(level,e)+.8&&clear(e.x,e.z,p.x,p.z)&&(e.type!=='skirmisher'||((e.openTime||0)>=.12&&opening(e,p,action,level))));
  const priority=e=>(e.wait||0)+(e.type==='skirmisher'&&action?.id==='focus'?2:0)+(e.type==='vanguard'&&level>=3&&level<5?1.5:0);

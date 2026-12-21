@@ -30,6 +30,7 @@ export function updateCamera(dt,player,combat,elapsed){
  let desired=1,shake=0;
  const near=combat.enemies.some(e=>e.hp>0&&Math.hypot(e.x-player.x,e.z-player.z)<3.4);
  if(near&&!aiming&&!drag)desired=.94;
+ if(combat.engaged?.hp>0&&!aiming&&!drag&&!combat.dischargeCinema&&!combat.reflex){desired=.80;base.x=easeToward(base.x,player.x*.68+combat.engaged.x*.32,dt,9);base.z=easeToward(base.z,player.z*.68+combat.engaged.z*.32,dt,9);}
  const cinematic=combat.dischargeCinema,sample=cinemaSample(cinematic);
  if(combat.v.collapsed&&!aiming&&!drag&&!cinematic)desired=.97;
  if(aiming||drag)desired=1;

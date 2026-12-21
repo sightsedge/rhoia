@@ -3,7 +3,7 @@ import { player,drawAlmar } from './player.js';
 import { keys,release,readInput,resetAnchor,enableMovement } from './input.js';
 import { Renderer,SoftwareRenderer } from './legacy-renderer.js';
 import { BabylonRenderer,loadBabylon,BABYLON_VERSION } from './babylon-renderer.js';
-import { combat,resetCombat,updateCombat,drawEnemies,playerPose,available,tickReflex,nextAttackStage,debugDischarge,canGuard } from './combat.js';
+import { combat,resetCombat,updateCombat,drawEnemies,playerPose,available,tickReflex,nextAttackStage,debugDischarge,canBuffer } from './combat.js';
 import { strainLevel,levelProgress } from './combat-math.js';
 import { LEVELS } from './strain-config.js';
 import {ENCOUNTERS} from './enemy-types.js';
@@ -14,7 +14,7 @@ import { enablePan,resetCamera,updateCamera } from './camera-control.js';
 import { REFLEX } from './instinct-math.js';
 import {simulationScale,advanceCinema,burstSample} from './fluidity.js';
 import { updateReflexUI } from './reflex-input.js';
-import { playSwordImpact,playDischarge,playContraction } from './sword-audio.js';
+import { playSwordImpact,playDischarge,playContraction,playBladeContact } from './sword-audio.js';
 let lastSpeech=null,lastImpact=null,lastDischarge=null;
 let renderer,cam={x:0,z:0,zoom:1},last=0,elapsed=0,paused=false,ready=false,frames=0,fpsTime=0,dtSum=0;
 const $=s=>document.querySelector(s),buttons=[...document.querySelectorAll('[data-skill]')],empty=new Set();
@@ -43,10 +43,11 @@ function updateHUD(){
  const speech=combat.speech;
  if(speech&&speech.life>0&&speech!==lastSpeech&&!suspended()){lastSpeech=speech;speakLine(speech.text,speech.level);}
  const attackStage=combat.action?.id==='attack'?combat.action.combo:nextAttackStage();const attackButton=$('[data-skill=attack]');attackButton.dataset.stage=String(attackStage);$('#attackStage').textContent=['I','II','III'][attackStage-1];attackButton.setAttribute('aria-label','Attack '+['I','II','III'][attackStage-1]);
- if(combat.swordImpact&&combat.swordImpact!==lastImpact&&!suspended()){lastImpact=combat.swordImpact;playSwordImpact(lastImpact.stage,lastImpact.count,!!combat.dischargeCinema);}
+ if(combat.swordImpact&&combat.swordImpact!==lastImpact&&!suspended()){lastImpact=combat.swordImpact;if(lastImpact.metal)playBladeContact();else playSwordImpact(lastImpact.stage,lastImpact.count,!!combat.dischargeCinema);}
  if(combat.dischargeCinema&&!combat.reflex&&!suspended())for(const b of combat.dischargeCinema.bursts){const q=burstSample(b,combat.dischargeCinema.elapsed);if(q.active&&!b.audioStart){b.audioStart=true;playContraction(b.level);}if(q.p>=.40625&&!b.audioBurst){b.audioBurst=true;playDischarge(b.level);}}
- $('#guardButton').classList.toggle('unavailable',!canGuard());$('#guardButton').classList.toggle('aiming',!!combat.guard?.held);
- for(const b of buttons){const id=b.dataset.skill,cd=combat.cooldowns[id]||0;b.classList.toggle('unavailable',!available(id));b.querySelector('.cooldown').textContent=cd>.1?cd<1?cd.toFixed(1):String(Math.ceil(cd)):'';}
+ attackButton.classList.toggle('riposte',!!combat.riposte);if(combat.riposte)$('#attackStage').textContent='↯';
+ if(player.attackLock>0||player.physics)$('#combatMessage').textContent='RECOVERING';
+ for(const b of buttons){const id=b.dataset.skill,cd=combat.cooldowns[id]||0;b.classList.toggle('unavailable',!(available(id)||canBuffer(id)));b.querySelector('.cooldown').textContent=cd>.1?cd<1?cd.toFixed(1):String(Math.ceil(cd)):'';}
 }
 for(const [id,s] of Object.entries(ENCOUNTERS)){const option=document.createElement('option');option.value=id;option.textContent=s.label+' — '+s.description;$('#encounterSelect').append(option);}
 $('#loadEncounter').addEventListener('click',()=>{encounter=$('#encounterSelect').value;reset();});
@@ -62,7 +63,7 @@ function frame(ms){const raw=last?(ms-last)/1000:0,dt=Math.min(.05,raw);last=ms;
   const wasReflex=!!combat.reflex,cinema=combat.dischargeCinema,simDt=dt*simulationScale(cinema,wasReflex,REFLEX.slow);elapsed+=simDt;updateCombat(simDt,readInput());
   if(cinema&&combat.dischargeCinema===cinema&&!wasReflex&&!combat.reflex)combat.dischargeCinema=advanceCinema(cinema,raw);
   if(wasReflex)tickReflex(Math.max(0,raw));
-  if(aiming&&(!available(aiming.id)||combat.v.dead))cancelAim();
+  if(aiming&&(!(available(aiming.id)||canBuffer(aiming.id))||combat.v.dead))cancelAim();
   syncControls();cam=updateCamera(dt,player,combat,elapsed);
  }else syncControls();
  updateHUD();if(!portrait.matches)render();frames++;dtSum+=raw;if(ms-fpsTime>700){$('#fps').textContent=Math.round(frames/Math.max(.001,dtSum))+' FPS';fpsTime=ms;frames=0;dtSum=0;}requestAnimationFrame(frame);

@@ -40,3 +40,5 @@ export function playContraction(level){
  if(!enabled||!context||context.state!=='running')return;
  try{const t=context.currentTime,d=[0,0,.32,.49,.65,.81][level]||.3,osc=context.createOscillator(),gain=context.createGain();osc.type='sine';osc.frequency.setValueAtTime(level===5?90:43,t);osc.frequency.exponentialRampToValueAtTime(level===5?27:90+level*14,t+d);gain.gain.setValueAtTime(.001,t);gain.gain.linearRampToValueAtTime(.025+level*.008,t+d*.55);gain.gain.exponentialRampToValueAtTime(.001,t+d);osc.connect(gain);gain.connect(context.destination);osc.start(t);osc.stop(t+d);}catch{}
 }
+
+export function playBladeContact(){if(!enabled||!context||context.state!=='running')return;try{const t=context.currentTime;for(const [freq,amp] of [[1040,.075],[1810,.05],[2830,.035],[3970,.018]]){const o=context.createOscillator(),g=context.createGain();o.type='triangle';o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(amp,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);o.connect(g);g.connect(context.destination);o.start(t);o.stop(t+.16);}}catch{}}

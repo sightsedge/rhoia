@@ -43,11 +43,10 @@ export function playerCharacterState(actor,pose,condition,time){
  const physical=physicalState(actor);if(physical)return physical;
  if(condition.dead)return {clip:'Death_A',key:'death',oneShot:true};
  if(condition.stagger>0)return {clip:'Hit_A',key:'stagger',oneShot:true,staggerRemaining:condition.stagger};
- if(pose?.id==='guard')return {clip:'Block_Attack',key:'guard',progress:.42};
  if(pose){
   const dodge=pose.id==='dodge'||pose.id==='reflex',focus=pose.id==='focus';
   const visualYaw=pose.visualYaw??actor.yaw;
-  const clip=dodge?dodgeClip(visualYaw,pose.dir):actionClip(pose.id,pose.combo);
+  const clip=pose.riposte?'1H_Melee_Attack_Stab':dodge?dodgeClip(visualYaw,pose.dir):actionClip(pose.id,pose.combo);
   const progress=focus||dodge?clamp(pose.progress):strikeProgress(clip,pose.t,pose.windup,pose.duration);
   return {clip,progress,key:pose.key||clip,visualYaw:dodge?visualYaw:undefined,windup:focus||dodge?undefined:pose.windup,t:pose.t,lean:condition.level===5?.12:0};
  }
@@ -57,7 +56,8 @@ export function enemyCharacterState(e,time){
  const physical=physicalState(e);if(physical)return physical;
  if(e.hp<=0)return {clip:'Death_A',key:'death',oneShot:true};
  if(e.stagger>0)return {clip:'Hit_A',key:'stagger',oneShot:true,staggerRemaining:e.stagger};
- if(e.guardPose>0)return {clip:'Block_Attack',key:'guard',progress:.42};
+ if(e.attackLock>0)return {clip:'Idle',loop:true,idle:true};
+ if(e.mode==='parry'||e.mode==='counter')return {clip:'Block_Attack',key:'parry',progress:e.mode==='counter'?.64:.40};
  if(e.mode==='focus')return {clip:'Spellcast_Long',progress:clamp(1-e.timer/Math.max(.001,e.focusDuration)),lean:e.v?.collapsed?.12:0};
  if(e.mode==='dodge'){const yaw=e.dodgeVisualYaw??e.yaw;return {clip:dodgeClip(yaw,e.attackDir),progress:clamp(1-e.timer/.25),visualYaw:yaw};}
  if(e.mode==='windup'||e.mode==='recovery'){
