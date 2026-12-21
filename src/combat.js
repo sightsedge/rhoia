@@ -163,7 +163,7 @@ function impact(a){
  for(const e of victims){
   if(e.mode==='dodge'||e.hp<=0)continue;
   if(a.id==='attack'&&combat.grace<=0&&!a.riposte&&e.mode==='parry'&&facingEachOther(player,e,a.dir,facing(e.yaw))){enemyParry(e);return;}
-  if(a.id==='attack'&&combat.grace<=0&&!a.riposte&&swordContact(player,e,a,enemyAttack(e),clear)){clash(e);return;}
+  if(a.id==='attack'&&combat.grace<=0&&swordContact(player,e,a,enemyAttack(e),clear)){clash(e);return;}
   const counter=a.id==='beat'&&['windup','counter','parry','commit'].includes(e.mode);
   const committed=a.id==='attack'&&!a.riposte&&combat.grace<=0&&e.mode==='windup';
   damageEnemy(e,damagePacket(s,a.power||1),counter?1.15:s.stagger||.13,s.color,a.id,committed);

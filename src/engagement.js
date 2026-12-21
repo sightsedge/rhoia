@@ -17,7 +17,7 @@ export function facingEachOther(p,e,dir,enemyDir){const d=directionTo(p,e);retur
 export function swordContact(p,e,a,enemy,clear){
  if(!a||a.id!=='attack'||!enemy||enemy.id&&enemy.id!=='attack'||e.mode!=='windup'||locked(p)||locked(e))return false;
  if(Math.abs(Math.max(0,a.windup-a.t)-Math.max(0,e.timer))>ENGAGEMENT.clashWindow)return false;
- return Math.hypot(p.x-e.x,p.z-e.z)<=Math.min(2.35,(enemy.range||1.65)+.48)&&clear(p.x,p.z,e.x,e.z)&&facingEachOther(p,e,a.dir,e.attackDir||facing(e.yaw));
+ return Math.hypot(p.x-e.x,p.z-e.z)<=Math.min((a.spec?.range||1.85)+.30,(enemy.range||1.65)+.48)&&clear(p.x,p.z,e.x,e.z)&&facingEachOther(p,e,a.dir,e.attackDir||facing(e.yaw));
 }
 export function canParry(e,p,a,clear){return ['swordsman','practitioner'].includes(e.type)&&['guard','commit'].includes(e.mode)&&!e.stagger&&!locked(e)&&!e.v?.collapsed&&(e.parryCD||0)<=0&&a?.id==='attack'&&!a.hit&&a.t>=.075&&a.windup-a.t>=.13&&Math.hypot(p.x-e.x,p.z-e.z)<=2.15&&clear(p.x,p.z,e.x,e.z)&&facingEachOther(p,e,a.dir,facing(e.yaw));}
 export function riposteSpec(s){return {...s,shape:'corridor',radius:.40,windup:.22,impactTime:.10,recovery:.20,duration:.52,damage:Math.round(s.damage*1.25),strainDamage:Math.round(s.strainDamage*1.25)};}
