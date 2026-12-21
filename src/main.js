@@ -3,7 +3,7 @@ import { player,drawAlmar } from './player.js';
 import { keys,release,readInput,resetAnchor,enableMovement } from './input.js';
 import { Renderer,SoftwareRenderer } from './legacy-renderer.js';
 import { BabylonRenderer,loadBabylon,BABYLON_VERSION } from './babylon-renderer.js';
-import { combat,resetCombat,updateCombat,drawEnemies,playerPose,available,tickReflex,nextAttackStage,debugDischarge } from './combat.js';
+import { combat,resetCombat,updateCombat,drawEnemies,playerPose,available,tickReflex,nextAttackStage,debugDischarge,canGuard } from './combat.js';
 import { strainLevel,levelProgress } from './combat-math.js';
 import { LEVELS } from './strain-config.js';
 import {ENCOUNTERS} from './enemy-types.js';
@@ -45,6 +45,7 @@ function updateHUD(){
  const attackStage=combat.action?.id==='attack'?combat.action.combo:nextAttackStage();const attackButton=$('[data-skill=attack]');attackButton.dataset.stage=String(attackStage);$('#attackStage').textContent=['I','II','III'][attackStage-1];attackButton.setAttribute('aria-label','Attack '+['I','II','III'][attackStage-1]);
  if(combat.swordImpact&&combat.swordImpact!==lastImpact&&!suspended()){lastImpact=combat.swordImpact;playSwordImpact(lastImpact.stage,lastImpact.count,!!combat.dischargeCinema);}
  if(combat.dischargeCinema&&!combat.reflex&&!suspended())for(const b of combat.dischargeCinema.bursts){const q=burstSample(b,combat.dischargeCinema.elapsed);if(q.active&&!b.audioStart){b.audioStart=true;playContraction(b.level);}if(q.p>=.40625&&!b.audioBurst){b.audioBurst=true;playDischarge(b.level);}}
+ $('#guardButton').classList.toggle('unavailable',!canGuard());$('#guardButton').classList.toggle('aiming',!!combat.guard?.held);
  for(const b of buttons){const id=b.dataset.skill,cd=combat.cooldowns[id]||0;b.classList.toggle('unavailable',!available(id));b.querySelector('.cooldown').textContent=cd>.1?cd<1?cd.toFixed(1):String(Math.ceil(cd)):'';}
 }
 for(const [id,s] of Object.entries(ENCOUNTERS)){const option=document.createElement('option');option.value=id;option.textContent=s.label+' — '+s.description;$('#encounterSelect').append(option);}

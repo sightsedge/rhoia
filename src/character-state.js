@@ -43,6 +43,7 @@ export function playerCharacterState(actor,pose,condition,time){
  const physical=physicalState(actor);if(physical)return physical;
  if(condition.dead)return {clip:'Death_A',key:'death',oneShot:true};
  if(condition.stagger>0)return {clip:'Hit_A',key:'stagger',oneShot:true,staggerRemaining:condition.stagger};
+ if(pose?.id==='guard')return {clip:'Block_Attack',key:'guard',progress:.42};
  if(pose){
   const dodge=pose.id==='dodge'||pose.id==='reflex',focus=pose.id==='focus';
   const visualYaw=pose.visualYaw??actor.yaw;
@@ -56,6 +57,7 @@ export function enemyCharacterState(e,time){
  const physical=physicalState(e);if(physical)return physical;
  if(e.hp<=0)return {clip:'Death_A',key:'death',oneShot:true};
  if(e.stagger>0)return {clip:'Hit_A',key:'stagger',oneShot:true,staggerRemaining:e.stagger};
+ if(e.guardPose>0)return {clip:'Block_Attack',key:'guard',progress:.42};
  if(e.mode==='focus')return {clip:'Spellcast_Long',progress:clamp(1-e.timer/Math.max(.001,e.focusDuration)),lean:e.v?.collapsed?.12:0};
  if(e.mode==='dodge'){const yaw=e.dodgeVisualYaw??e.yaw;return {clip:dodgeClip(yaw,e.attackDir),progress:clamp(1-e.timer/.25),visualYaw:yaw};}
  if(e.mode==='windup'||e.mode==='recovery'){

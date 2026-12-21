@@ -32,6 +32,8 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
  }
  for(const e of combat.enemies){if(!e.v||e.hp<=0)continue;aura(e,strainLevel(e.v));if(e.mode==='focus'){ring(e.x,e.z,1,null,'#a8dbb9');ring(e.x,e.z,Math.max(.05,1-e.timer/e.focusDuration),'#a8dbb94a',null);}}
  if(!combat.v.dead)aura(player,strainLevel(combat.v),true);
+ if(combat.engaged?.hp>0)ring(combat.engaged.x,combat.engaged.z,.43,null,'#d8d2a980',.85);
+ if(combat.guard?.held){const d=facing(player.yaw),a=Math.atan2(d.z,d.x),pts=Array.from({length:21},(_,i)=>{const q=a-Math.PI/3+i*Math.PI/30;return [player.x+Math.cos(q)*.7,GROUND_Y+.01,player.z+Math.sin(q)*.7];});for(let i=1;i<pts.length;i++)line(pts[i-1],pts[i],'#b7ddd5',.85,.035);}
  for(const f of combat.discharges){if(f.cinematic)continue;const p=1-f.life/f.max,rad=f.radius*(f.level===5?1-.85*p:.2+.8*p),c=f.color,alpha=Math.max(0,1-p);ring(f.x,f.z,rad,f.level===5?null:c+'30',c,alpha);ring(f.x,f.z,Math.max(.1,rad-.3),null,c+'90',alpha);if(f.level!==5)for(let i=0;i<12;i++){const a=i*Math.PI/6;line([f.x,.85,f.z],[f.x+Math.cos(a)*rad,.25+(1-p)*1.1,f.z+Math.sin(a)*rad],c,alpha,.025);}}
  const cinematic=combat.dischargeCinema;
  if(cinematic&&!combat.reflex)for(const b of cinematic.bursts){const q=burstSample(b,cinematic.elapsed);if(!q.active)continue;const loc=b.origin||b.source||player,style=LEVELS[b.level-1],collapse=b.level===5,color=style.color,pre=q.phase==='contract'||q.phase==='suspend',r=collapse?style.radius*(1-q.contract)*.85+.22:pre?style.radius*(1-q.contract)*.72+.28:.28+style.radius*q.eruption,alpha=q.fade*(pre?.8:1);

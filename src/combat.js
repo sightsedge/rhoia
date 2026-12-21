@@ -1,3 +1,4 @@
+import {ENGAGEMENT,engagementTarget,directionTo,guardResult,mayCancelForGuard,enemyCanGuard} from './engagement.js';
 import {enemyCharacterState} from './character-state.js';
 import {applyImpulse,startDeath,stepPhysics,physicsBusy,applyContactImpulse} from './body-physics.js';
 import {drawPhysicsProxy} from './physics-proxy.js';
@@ -24,17 +25,20 @@ function spawnEncounter(){
 }
 export function resetCombat(encounter='baseline'){
  player.physics=null;player.rigPose=null;
- Object.assign(combat,{encounter:Object.hasOwn(ENCOUNTERS,encounter)?encounter:'baseline',v:newVitals(),cooldowns:Object.fromEntries(Object.keys(SKILLS).map(k=>[k,0])),action:null,enemies:[],effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,playerStagger:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,reflexTrail:null,hpReveal:0,attackSerial:0});resetProps(combat.encounter);spawnEncounter();
+ Object.assign(combat,{encounter:Object.hasOwn(ENCOUNTERS,encounter)?encounter:'baseline',v:newVitals(),cooldowns:Object.fromEntries(Object.keys(SKILLS).map(k=>[k,0])),action:null,enemies:[],effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,playerStagger:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,reflexTrail:null,hpReveal:0,attackSerial:0});Object.assign(combat,{engaged:null,guard:null,clock:0,guardReady:0,riposte:null,riposteUntil:0});resetProps(combat.encounter);spawnEncounter();
 }
 function message(s){combat.message=s;combat.messageTime=1.7;}
 function clear(x,z,tx,tz){const dx=tx-x,dz=tz-z,d=Math.hypot(dx,dz),n=Math.ceil(d/.2);for(let i=1;i<n;i++)if(!valid(x+dx*i/n,z+dz*i/n,.03))return false;return true;}
 export function nextAttackStage(){return nextStage(combat.combo,combat.comboTimer);}
-export function attackPreview(dir=null,stage=nextAttackStage()){return selectAttack(attackSpec(stage),player,combat.enemies,dir,clear);}
+export function attackPreview(dir=null,stage=nextAttackStage()){const target=engagementTarget(player,combat.enemies,dir,combat.engaged,clear);return target?{dir:dir||directionTo(player,target),target}:selectAttack(attackSpec(stage),player,combat.enemies,dir,clear);}
 export function setAttackAiming(value){combat.attackAiming=!!value;}
 function resetCombo(){combat.combo=0;combat.comboTimer=0;}
 function finishAttack(stage){combat.combo=stage===3?0:stage;combat.comboTimer=stage===3?0:COMBO_WINDOW;}
 export function aimDirection(id){return id==='attack'?attackPreview().dir:skillTarget(SKILLS[id],player,combat.enemies,clear);}
 export function available(id){return !combat.reflex&&!physicsBusy(player)&&combat.playerStagger<=0&&canStart(combat.v,SKILLS[id],combat.cooldowns[id]||0,combat.action!==null);}
+export function canGuard(){return !combat.v.dead&&!combat.reflex&&!physicsBusy(player)&&combat.playerStagger<=0&&mayCancelForGuard(combat.action);}
+export function beginGuard(){if(!canGuard()||combat.guard?.held)return false;const target=engagementTarget(player,combat.enemies,null,combat.engaged,clear,ENGAGEMENT.release);if(target){combat.engaged=target;setFacing(directionTo(player,target));}combat.action=null;const fresh=combat.clock>=combat.guardReady;combat.guard={held:true,start:combat.clock,until:Infinity,spent:!fresh};combat.guardReady=combat.clock+ENGAGEMENT.guardRearm;player.vx=player.vz=0;return true;}
+export function endGuard(cancel=false){if(!combat.guard)return;if(cancel){combat.guard=null;return;}combat.guard.held=false;combat.guard.until=Math.min(combat.clock+ENGAGEMENT.tapGrace,combat.guard.start+.22);}
 function setFacing(dir){player.yaw=Math.atan2(dir.x,dir.z);}
 function effect(id,x,z,dir,stage=0){combat.effects.push({id,x,z,dir,stage,life:.27,max:.27});}
 function damageText(target,kind,amount){if(amount>0)combat.texts.push({target,kind,value:String(amount),life:.75,color:kind==='strain'?'#e5c58a':'#e99a8b'});}
@@ -90,6 +94,7 @@ function processDischarge({levels,source}){
   for(const {a} of affected){
    if(a===player?combat.v.dead:a.hp<=0)continue;
    if(a===player){
+    combat.guard=null;combat.engaged=null;
     const wasFocus=combat.action?.id==='focus';
     combat.action=null;resetCombo();combat.playerStagger=Math.max(combat.playerStagger,s.stagger);
     if(wasFocus){combat.refocusInterrupt=.45;message('REFOCUS INTERRUPTED');}
@@ -128,7 +133,14 @@ function impact(a){
  const victims=a.id==='attack'?attackVictims(s,origin,a.dir,combat.enemies,clear):combat.enemies.filter(e=>e.hp>0&&shapeHit(s,origin.x,origin.z,a.dir,e.x,e.z,.30)&&clear(origin.x,origin.z,e.x,e.z));
  for(const e of victims){
   if(e.mode==='dodge'||e.hp<=0)continue;
-  damageEnemy(e,damagePacket(s,a.power||1),s.stagger||.13,s.color,a.id);
+  if(a.id==='attack'&&combat.grace<=0&&e!==combat.riposte&&enemyCanGuard(e,player)){
+   e.guardCD=2.4;e.guardPose=.32;e.attackCD=Math.min(e.attackCD,.38);e.vx=e.vz=0;combat.texts.push({target:e,value:'GUARDED',life:.55,color:'#d8d4ba'});count++;continue;
+  }
+  const counter=a.id==='beat'&&e.mode==='windup';
+  const riposte=e===combat.riposte&&combat.clock<=combat.riposteUntil&&a.id==='attack';
+  const packet=damagePacket(s,a.power||1);if(riposte){packet.hp=Math.round(packet.hp*1.25);packet.strain=Math.round(packet.strain*1.25);combat.riposte=null;}
+  damageEnemy(e,packet,counter?1.35:s.stagger||.13,s.color,a.id);
+  if(counter&&e.hp>0){combat.riposte=e;combat.riposteUntil=combat.clock+1.25;combat.texts.push({target:e,value:'COUNTER',life:.65,color:'#b7e3d3'});}
   count++;
  }
  a.connected=count>0;
@@ -137,20 +149,31 @@ function impact(a){
 export function cast(id,dir,input={x:0,y:0}){
  if(!available(id))return false;
  const stage=id==='attack'?nextAttackStage():0,s=id==='attack'?attackSpec(stage):SKILLS[id],v=combat.v;
- if(id==='attack')dir=attackPreview(dir,stage).dir;
+ const auto=id==='attack'&&!dir,preview=id==='attack'?attackPreview(dir,stage):null;
+ if(preview){dir=preview.dir;combat.engaged=preview.target||null;}
+ if(id!=='attack'&&id!=='beat')combat.engaged=null;
+ combat.guard=null;
  if(!dir)dir=id==='dodge'?(screenDirection(input.x,input.y)||facing(player.yaw)):id==='focus'?facing(player.yaw):aimDirection(id);
  const length=Math.hypot(dir.x,dir.z);if(!length)return false;dir={x:dir.x/length,z:dir.z/length};
  const visualYaw=player.yaw;
  if(id!=='focus')setFacing(dir);
  if(id!=='attack'&&id!=='dodge')resetCombo();
  const focusTime=v.collapsed?2:1,level=strainLevel(v),power=s.strain?arnagaPower(level):1,recovery=s.strain?[1,1.05,1.12,1.25][level-1]:1;
- combat.action={id,dir,visualYaw,t:0,power,duration:id==='focus'?focusTime:s.windup+(s.duration-s.windup)*recovery,windup:id==='focus'?focusTime:s.windup,hit:false,origin:{x:player.x,z:player.z},combo:stage,collapsed:v.collapsed};
+ combat.action={id,dir,visualYaw,t:0,power,duration:id==='focus'?focusTime:s.windup+(s.duration-s.windup)*recovery,windup:id==='focus'?focusTime:s.windup,hit:false,origin:{x:player.x,z:player.z},combo:stage,collapsed:v.collapsed,target:auto?preview?.target:null,stepLeft:auto&&preview?.target?ENGAGEMENT.step:0};
  combat.cooldowns[id]=s.cd;
  if(s.strain)discharge(addStrain(v,s.strain));
  if(id==='attack'){const n=Math.hypot(player.vx,player.vz),cap=3.6*.4*(v.collapsed?.65:1);if(n>cap){player.vx*=cap/n;player.vz*=cap/n;}}else if(id!=='focus'){player.vx=0;player.vz=0;}
  if(id==='dodge')effect(id,player.x,player.z,dir);
  if(v.collapsed&&s.strain)message('ARNAGA COLLAPSE');
  return true;
+}
+function defendPlayer(packet,e){
+ const result=guardResult(combat.guard,player,e,strainLevel(combat.v),packet,combat.clock);if(!result)return false;
+ combat.guard.spent=true;combat.riposte=null;
+ if(result.kind==='deflect'){
+  e.mode='guard';e.timer=0;e.committedAttack=null;e.lungeRemaining=0;e.vx=e.vz=0;e.stagger=Math.max(e.stagger,.62);e.attackCD=Math.max(e.attackCD,.8);combat.riposte=e;combat.riposteUntil=combat.clock+1.25;combat.engaged=e;combat.hitstop=.055;combat.texts.push({target:player,value:'DEFLECT',life:.65,color:'#c3eee0'});combat.swordImpact={stage:1,count:1};return true;
+ }
+ combat.texts.push({target:player,value:'GUARD',life:.55,color:'#d9c9a2'});hitPlayer(result.packet,e);return true;
 }
 function hitPlayer(packet,e){
  if(invulnerable()||combat.v.dead)return;
@@ -172,6 +195,7 @@ function safeReflexRoutes(e){
 }
 function beginReflex(e,damage){
  if(physicsBusy(player))return false;
+ combat.guard=null;combat.engaged=null;
  const routes=safeReflexRoutes(e);if(!routes.length)return false;
  const route=routes[Math.floor(Math.random()*routes.length)];
  combat.reflex={attacker:e,route,damage,lead:REFLEX.lead,remaining:REFLEX.window};
@@ -251,7 +275,7 @@ export function enemyStrikeOrigin(e){
 function updateEnemies(dt,slowOnly=false){
  const level=strainLevel(combat.v),selected=selectAttackers(combat.enemies,player,level,clear,combat.action);
  for(const e of combat.enemies){
-  if(e.hp<=0||e===combat.reflex?.attacker||(slowOnly&&e.mode!=='guard'))continue;e.walkBlend=Math.max(0,e.walkBlend-dt*7);e.flash=Math.max(0,e.flash-dt);e.attackCD=Math.max(0,e.attackCD-dt);
+  if(e.hp<=0||e===combat.reflex?.attacker||(slowOnly&&e.mode!=='guard'))continue;e.guardCD=Math.max(0,(e.guardCD||0)-dt);e.guardPose=Math.max(0,(e.guardPose||0)-dt);e.walkBlend=Math.max(0,e.walkBlend-dt*7);e.flash=Math.max(0,e.flash-dt);e.attackCD=Math.max(0,e.attackCD-dt);
   if(e.v&&!slowOnly){e.focusCD=Math.max(0,e.focusCD-dt);for(const id of Object.keys(e.skillCD))e.skillCD[id]=Math.max(0,e.skillCD[id]-dt);if(e.v.collapsed)e.collapseTime+=dt;if(e.mode!=='focus')tickVitals(e.v,dt);if(!['windup','recovery','dodge'].includes(e.mode)){e.comboTimer=Math.max(0,e.comboTimer-dt);if(!e.comboTimer)e.combo=0;}}
   if(physicsBusy(e)||e.stagger>0){e.stagger=Math.max(0,e.stagger-dt);e.vx=e.vz=0;e.openTime=0;continue;}
   const profile=enemyType(e),desired=preferredDistance(level,e);
@@ -297,13 +321,14 @@ function updateEnemies(dt,slowOnly=false){
     if(e.v)combat.effects.push({id:attack.id,spec:shape,x:origin.x,z:origin.z,dir:e.attackDir,stage:attack.stage,life:.27,max:.27});
     strikeProps(world.dynamic,shape,origin,e.attackDir||{x:ux,z:uz},propContains,clear,attack.id||'attack');
     const landed=enemyHits(shape,origin,e.attackDir||{x:ux,z:uz},player)&&clear(origin.x,origin.z,player.x,player.z);
-    if(reflexEligible(strainLevel(combat.v),e.special,landed,invulnerable())&&beginReflex(e,attack.damage))return;
+    const guarded=landed&&!invulnerable()&&guardResult(combat.guard,player,e,level,damagePacket(attack),combat.clock);
+    if(!guarded&&reflexEligible(strainLevel(combat.v),e.special,landed,invulnerable())&&beginReflex(e,attack.damage))return;
     e.mode='recovery';e.timer=attack.recovery||profile.recovery;e.attackCD=e.v?.22:level===5?profile.collapseCD:profile.cooldown;
-    if(landed)hitPlayer(damagePacket(attack),e);
+    if(landed&&!defendPlayer(damagePacket(attack),e))hitPlayer(damagePacket(attack),e);
    }
    continue;
   }
-  if(e.mode==='recovery'){stopEnemy(e,dt);e.timer-=dt;if(e.timer<=0){if(e.v){const a=e.committedAttack;if(a?.id==='attack'){e.combo=a.stage===3?0:a.stage;e.comboTimer=a.stage===3?0:COMBO_WINDOW;}else{e.combo=0;e.comboTimer=0;}e.mode='guard';e.committedAttack=null;e.timer=0;}else{e.mode='retreat';e.timer=profile.retreatTime;}}continue;}
+  if(e.mode==='recovery'){stopEnemy(e,dt);e.timer-=dt;if(e.timer<=0){if(e.v){const a=e.committedAttack;if(a?.id==='attack'){e.combo=a.stage===3?0:a.stage;e.comboTimer=a.stage===3?0:COMBO_WINDOW;}else{e.combo=0;e.comboTimer=0;}e.mode='guard';e.committedAttack=null;e.timer=0;}else if(e.type==='skirmisher'){e.mode='retreat';e.timer=profile.retreatTime;}else{e.mode='guard';e.timer=0;}}continue;}
   if(e.mode==='retreat'){e.timer-=dt;if(d>=desired-.18||e.timer<=0){stopEnemy(e,dt);e.mode='guard';e.wait=0;}else enemyMove(e,-ux,-uz,dt,profile.retreat);continue;}
   if(e.mode==='commit'){
    e.timer-=dt;
@@ -329,8 +354,8 @@ function updateEnemies(dt,slowOnly=false){
    else if(rearPosition(e,player)&&level<4)stopEnemy(e,dt);
    else {const flank=flankDirection(e,player);if(!enemyMove(e,flank.x,flank.z,dt,profile.orbit))e.side*=-1;}
   }else if(d>desired+.35)enemyMove(e,dx,dz,dt,profile.approach);
-  else if(d<desired-.35)enemyMove(e,-ux,-uz,dt,e.type==='vanguard'?profile.retreat:level>=3&&level<5?2.2:1.55);
-  else if(e.type==='vanguard')stopEnemy(e,dt);
+  else if(d<desired-.45)enemyMove(e,-ux,-uz,dt,.65);
+  else if(e.type==='vanguard'||e===combat.engaged||d<1.9)stopEnemy(e,dt);
   else {e.orbitTime+=dt;if(!enemyMove(e,-uz*e.side,ux*e.side,dt,profile.orbit)){e.side*=-1;e.orbitTime=0;}if(e.orbitTime>3.1+e.id*.4){e.side*=-1;e.orbitTime=0;}}
  }
 }
@@ -356,12 +381,16 @@ function tickProps(dt){
  const actors=[player,...combat.enemies].filter(a=>a===player?!combat.v.dead||a.physics:a.hp>0||a.physics).map(a=>({actor:a,role:a===player?'almar':a.type||'swordsman',radius:a===player?.33:enemyType(a).radius,alive:a===player?!combat.v.dead:a.hp>0,valid}));
  stepProps(world.dynamic,dt,world,actors,(entry,jx,jz)=>{
   const a=entry.actor;if(a===player&&combat.reflex)return;if(!applyContactImpulse(a,entry.role,jx,jz))return;
-  if(a===player){if(combat.action?.id==='focus')combat.refocusInterrupt=.45;combat.action=null;resetCombo();combat.playerStagger=Math.max(combat.playerStagger,.25);}
+  if(a===player){combat.guard=null;combat.engaged=null;if(combat.action?.id==='focus')combat.refocusInterrupt=.45;combat.action=null;resetCombo();combat.playerStagger=Math.max(combat.playerStagger,.25);}
   else{a.mode='guard';a.timer=0;a.lungeRemaining=0;a.committedAttack=null;a.stagger=Math.max(a.stagger,.25);a.attackCD=Math.max(a.attackCD,.35);a.combo=0;a.comboTimer=0;}
  });
 }
 export function updateCombat(dt,input){
  if(combat.hitstop>0&&!combat.v.dead&&!combat.reflex){combat.hitstop=Math.max(0,combat.hitstop-dt);return;}
+ combat.clock+=dt;
+ if(combat.guard&&!combat.guard.held&&combat.clock>combat.guard.until)combat.guard=null;
+ if(combat.riposte&&(combat.clock>combat.riposteUntil||combat.riposte.hp<=0))combat.riposte=null;
+ if(combat.engaged&&(combat.engaged.hp<=0||combat.engaged.physics?.points||Math.hypot(player.x-combat.engaged.x,player.z-combat.engaged.z)>ENGAGEMENT.release||!clear(player.x,player.z,combat.engaged.x,combat.engaged.z)))combat.engaged=null;
  tickBodies(dt);
  if(combat.v.dead){tickProps(dt);tickPresentation(dt);return;}
  if(combat.reflex){tickPresentation(dt);updateEnemies(dt,true);tickProps(dt);return;}
@@ -370,19 +399,22 @@ export function updateCombat(dt,input){
  combat.voiceDelay=Math.max(0,combat.voiceDelay-dt);combat.flash=Math.max(0,combat.flash-dt);combat.refocusInterrupt=Math.max(0,combat.refocusInterrupt-dt);
  tickPresentation(dt);
  const a=combat.action;
- if(physicsBusy(player)||combat.playerStagger>0){combat.playerStagger=Math.max(0,combat.playerStagger-dt);player.vx=player.vz=0;}
+ if(physicsBusy(player)||combat.playerStagger>0){combat.guard=null;combat.engaged=null;combat.playerStagger=Math.max(0,combat.playerStagger-dt);player.vx=player.vz=0;}
  else if(a){
   a.t+=dt;
   if(a.id==='dodge'||a.id==='reflex'){setFacing(a.dir);player.distance+=sweptMove(player,a.dir,(a.id==='reflex'?a.distance:SKILLS.dodge.range)*Math.min(dt,Math.max(0,a.duration-(a.t-dt)))/a.duration,valid);}
   else if(a.id==='focus'){const m=a.collapsed?.35:.5;updatePlayer(dt,{x:input.x*m,y:input.y*m});}
   else if(a.id==='attack'){
    const scale=attackFootwork(a.t,attackSpec(a.combo))*(combat.v.collapsed?.65:1);
+   if(a.target&&a.target.hp>0&&!a.target.physics?.points&&!a.hit&&a.t<=a.windup*.65&&a.stepLeft>0&&Math.hypot(input.x,input.y)<.25){
+    const d=Math.hypot(player.x-a.target.x,player.z-a.target.z);if(d<=ENGAGEMENT.release&&clear(player.x,player.z,a.target.x,a.target.z)){a.dir=directionTo(player,a.target);setFacing(a.dir);const amount=Math.min(a.stepLeft,Math.max(0,d-ENGAGEMENT.stop),dt*3.1);const moved=sweptMove(player,a.dir,amount,(x,z,r)=>valid(x,z,r)&&!propBlocked(world.dynamic,x,z,r)&&combat.enemies.every(e=>e.hp<=0||Math.hypot(e.x-x,e.z-z)>=r+enemyType(e).radius));a.stepLeft-=moved;player.distance+=moved;player.phase+=moved*8;}
+   }
    updatePlayer(dt,input,{speedScale:scale,lockYaw:Math.atan2(a.dir.x,a.dir.z)});
    if(!a.hit)a.origin={x:player.x,z:player.z};
   }else setFacing(a.dir);
   if(!a.hit&&a.t+1e-8>=a.windup){a.hit=true;impact(a);}
   if(combat.action===a&&a.t+1e-8>=a.duration){if(a.id==='attack')finishAttack(a.combo);combat.action=null;}
- }else {const m=combat.v.collapsed?.65:1;updatePlayer(dt,{x:input.x*m,y:input.y*m});}
+ }else {const m=(combat.v.collapsed?.65:1)*(combat.guard?.held?.32:1);const target=combat.engaged;updatePlayer(dt,{x:input.x*m,y:input.y*m},target?{lockYaw:Math.atan2(target.x-player.x,target.z-player.z)}:{});}
  if(combat.action?.id!=='focus')tickVitals(combat.v,dt);
  if(combat.grace>0)combat.grace=Math.max(0,combat.grace-dt);else updateEnemies(dt);
  tickProps(dt);
@@ -418,5 +450,5 @@ export function drawEnemies(r,time){
   const raised=['guard','windup','commit'].includes(e.mode);r.draw(obj('cube',e.x+Math.cos(e.yaw)*.36+Math.sin(e.yaw)*.19,.82+(raised?.14:0),e.z-Math.sin(e.yaw)*.36+Math.cos(e.yaw)*.19,.09,.7,.12,'#b6ada1',e.yaw+(wind?-.9*wind:follow?1.05*follow:0),raised?.9+wind*.6:follow?1.35:.35));
  }
 }
-export function playerPose(){const a=combat.action;if(!a)return null;return {progress:Math.min(1,a.t/a.duration),t:a.t,windup:a.windup,duration:a.duration,id:a.id==='reflex'?'dodge':a.id,combo:a.combo,dir:a.dir,visualYaw:a.visualYaw,key:a};}
+export function playerPose(){const a=combat.action;if(!a){if(combat.guard?.held||combat.guard&&combat.clock<=combat.guard.until)return {id:'guard',key:'guard',progress:.42};return null;}return {progress:Math.min(1,a.t/a.duration),t:a.t,windup:a.windup,duration:a.duration,id:a.id==='reflex'?'dodge':a.id,combo:a.combo,dir:a.dir,visualYaw:a.visualYaw,key:a};}
 resetCombat();
