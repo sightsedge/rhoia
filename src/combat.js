@@ -1,7 +1,7 @@
 import {ENGAGEMENT,engagementTarget,directionTo,RECOVERY,locked,lockRecovery,tickRecovery,swordContact,canParry,riposteSpec,facingEachOther,directionalTarget,reachableTarget,targetAlive,isPropTarget} from './engagement.js';
 import {BODY_MASS} from './anatomy.js';
 import {enemyCharacterState} from './character-state.js';
-import {applyImpulse,startDeath,stepPhysics,physicsBusy,applyContactImpulse} from './body-physics.js';
+import {applyImpulse,startDeath,stepPhysics,physicsBusy,applyContactImpulse,armQuickRecovery} from './body-physics.js';
 import {drawPhysicsProxy} from './physics-proxy.js';
 import { player, updatePlayer } from './player.js';
 import {attackFootwork,startDischargeCinema} from './fluidity.js';
@@ -10,14 +10,15 @@ import {blastProps,strikeProps,stepProps,propBlocked} from './prop-physics.js';
 import { SKILLS } from './skills.js';
 import { COMBO_WINDOW,attackSpec,nextStage,selectAttack,attackVictims } from './swordsmanship.js';
 import { screenDirection,facing,shapeHit,sweptMove,newVitals,addStrain,takeDamage,damagePacket,receiveDamage,recover,tickVitals,canStart,skillTarget,strainLevel,arnagaPower,strainCost,channelRefocus } from './combat-math.js';
-import { REFLEX,enemyAttack,directHP,reflexEligible,clockStep,enemyMotionStep,trackAngle,attackPhases } from './instinct-math.js';
+import { REFLEX,enemyAttack,directHP,reflexEligible,clockStep,enemyMotionStep,trackAngle,attackPhases,REFLEX_DIRECTIONS } from './instinct-math.js';
 import { LEVELS } from './strain-config.js';
 import { preferredDistance,selectAttackers,opening,flankDirection,rearPosition,separation,attackLane,roomToStrike,tacticalPositions,movementClearance,SPACE } from './enemy-tactics.js';
 import { enemyType,nextEnemySpecial,ENCOUNTERS } from './enemy-types.js';
 import { M } from './geometry.js';
 import {practitionerAttack,committedPractitionerAttack,wantsRefocus,focusDuration,playerThreat,escapeRoute,reactiveEvasion} from './practitioner.js';
 import {attackContains} from './swordsmanship.js';
-export const combat={encounter:'baseline',v:newVitals(100),cooldowns:{},action:null,enemies:[],effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,playerStagger:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,reflexTrail:null,hpReveal:0,attackSerial:0};
+import {newRecovery,recoveryCorner,advanceRecoveryClock} from './recovery-math.js';
+export const combat={encounter:'baseline',v:newVitals(100),cooldowns:{},action:null,enemies:[],effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,playerStagger:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,recovery:null,reflexTrail:null,hpReveal:0,attackSerial:0};
 const spawns=[[-6,-4],[6,4],[-5,5],[5,-5]];
 function spawnEncounter(){
  const types=ENCOUNTERS[combat.encounter].types;
@@ -26,7 +27,7 @@ function spawnEncounter(){
 }
 export function resetCombat(encounter='baseline'){
  player.physics=null;player.rigPose=null;player.attackLock=0;player.recoil=null;player.pendingDischarge=null;
- Object.assign(combat,{encounter:Object.hasOwn(ENCOUNTERS,encounter)?encounter:'baseline',v:newVitals(100),cooldowns:Object.fromEntries(Object.keys(SKILLS).map(k=>[k,0])),action:null,enemies:[],effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,playerStagger:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,reflexTrail:null,hpReveal:0,attackSerial:0});Object.assign(combat,{engaged:null,selectedTarget:null,clock:0,riposte:null,riposteUntil:0,buffer:null,contacts:[],tacticalAt:0,tacticalCenter:null});resetProps(combat.encounter);spawnEncounter();
+ Object.assign(combat,{encounter:Object.hasOwn(ENCOUNTERS,encounter)?encounter:'baseline',v:newVitals(100),cooldowns:Object.fromEntries(Object.keys(SKILLS).map(k=>[k,0])),action:null,enemies:[],effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,playerStagger:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,recovery:null,reflexTrail:null,hpReveal:0,attackSerial:0});Object.assign(combat,{engaged:null,selectedTarget:null,clock:0,riposte:null,riposteUntil:0,buffer:null,contacts:[],tacticalAt:0,tacticalCenter:null});resetProps(combat.encounter);spawnEncounter();
 }
 function message(s){combat.message=s;combat.messageTime=1.7;}
 function clear(x,z,tx,tz){const dx=tx-x,dz=tz-z,d=Math.hypot(dx,dz),n=Math.ceil(d/.2);for(let i=1;i<n;i++)if(!valid(x+dx*i/n,z+dz*i/n,.03))return false;return true;}
@@ -42,8 +43,8 @@ export function setAttackAiming(value){combat.attackAiming=!!value;}
 function resetCombo(){combat.combo=0;combat.comboTimer=0;}
 function finishAttack(stage){combat.combo=stage===3?0:stage;combat.comboTimer=stage===3?0:COMBO_WINDOW;}
 export function aimDirection(id){return id==='attack'?attackPreview().dir:skillTarget(SKILLS[id],player,combat.enemies,clear);}
-export function available(id){return !combat.reflex&&!locked(player)&&combat.playerStagger<=0&&canStart(combat.v,SKILLS[id],combat.cooldowns[id]||0,combat.action!==null);}
-export function canBuffer(id){if(id==='focus')return false;const a=combat.action;return !!a&&a.hit&&a.duration-a.t<=ENGAGEMENT.buffer&&!combat.v.dead&&!combat.reflex&&!locked(player)&&combat.playerStagger<=0&&!(combat.cooldowns[id]>ENGAGEMENT.buffer)&&(!combat.v.collapsed||!SKILLS[id]?.strain);}
+export function available(id){return !combat.reflex&&!combat.recovery&&!locked(player)&&combat.playerStagger<=0&&(id!=='focus'||strainLevel(combat.v)>1)&&canStart(combat.v,SKILLS[id],combat.cooldowns[id]||0,combat.action!==null);}
+export function canBuffer(id){if(id==='focus')return false;const a=combat.action;return !!a&&a.hit&&a.duration-a.t<=ENGAGEMENT.buffer&&!combat.v.dead&&!combat.reflex&&!combat.recovery&&!locked(player)&&combat.playerStagger<=0&&!(combat.cooldowns[id]>ENGAGEMENT.buffer)&&(!combat.v.collapsed||!SKILLS[id]?.strain);}
 export function requestCast(id,dir,input){if(id==='attack'&&dir){selectTarget(highlightTarget(dir));dir=null;}if(cast(id,dir,input))return true;if(!canBuffer(id))return false;combat.buffer={id,dir,input:{...input},expires:combat.clock+ENGAGEMENT.buffer+.06};return true;}
 export function clearCombatBuffer(){combat.buffer=null;}
 function setFacing(dir){player.yaw=Math.atan2(dir.x,dir.z);}
@@ -102,7 +103,7 @@ function processDischarge({levels,source}){
    .filter(t=>t.d<=s.radius+.3&&clear(x,z,t.a.x,t.a.z));
   for(const {a,dx,dz,d} of affected){
    const dir=d>1e-5?{x:dx/d,z:dz/d}:facing(a.yaw||0);
-   a.recoil=null;applyImpulse(a,a===player?'almar':a.type||'swordsman',level,dir,d,s.radius,a===player?combat.v.dead:a.hp<=0);lockRecovery(a,RECOVERY[level]);
+   a.recoil=null;const body=applyImpulse(a,a===player?'almar':a.type||'swordsman',level,dir,d,s.radius,a===player?combat.v.dead:a.hp<=0);if(a===player&&body?.mode==='ragdoll'&&!body.recoveryBurst)body.recoveryBurst=combat.dischargeCinema.bursts.at(-1);lockRecovery(a,RECOVERY[level]);
   }
   // Pure impulse: no HP/Strain changes, damage numbers, or damage callbacks.
   // Even a wall-blocked target feels the shock and loses its committed action.
@@ -210,16 +211,20 @@ function hitPlayer(packet,e){
  if(v.dead){combat.action=null;const dx=player.x-e.x,dz=player.z-e.z,n=Math.hypot(dx,dz)||1;startDeath(player,'almar',{x:dx/n,z:dz/n});message('ALMAR HAS FALLEN');}
 }
 function invulnerable(){const a=combat.action;return !!a&&((a.id==='dodge'&&a.t<.25)||a.id==='reflex');}
-function safeReflexRoutes(e){
+export function reflexSpace(x,z,r=.33){
+ if(!valid(x,z,r)||propBlocked(world.dynamic,x,z,r))return false;
+ return combat.enemies.every(e=>e.hp<=0||Math.hypot(e.x-x,e.z-z)>=r+enemyType(e).radius);
+}
+export function safeReflexRoutes(e){
  const attack=enemyAttack(e),shape={...attack,shape:attack.shape||'cone'},origin=enemyStrikeOrigin(e),result=[];
- for(const [name,sx,sy] of [['left',-1,0],['right',1,0],['down',0,1]]){
-  const dir=screenDirection(sx,sy),p={x:player.x,z:player.z},distance=sweptMove(p,dir,REFLEX.distance,valid);
+ for(const [name,sx,sy] of REFLEX_DIRECTIONS){
+  const dir=screenDirection(sx,sy),p={x:player.x,z:player.z},distance=sweptMove(p,dir,REFLEX.distance,reflexSpace);
   if(distance>=REFLEX.distance-.001&&!enemyHits(shape,origin,e.attackDir||facing(e.yaw),p))result.push({name,dir,distance});
  }
  return result;
 }
 function beginReflex(e,damage){
- if(locked(player))return false;
+ if(locked(player)||combat.recovery)return false;
  const routes=safeReflexRoutes(e);if(!routes.length)return false;
  combat.buffer=null;releaseTarget();
  const route=routes[Math.floor(Math.random()*routes.length)];
@@ -251,6 +256,31 @@ export function resolveReflex(direction){
  flushPending();return succeeded;
 }
 export function tickReflex(realDt){const q=combat.reflex;if(q&&clockStep(q,realDt))resolveReflex(null);}
+// Called from the real-time frame clock, not the fixed-step combat simulation.
+// This keeps headless physics deterministic and allows explicit cinematic tests.
+export function tickRecoveryQTE(realDt){
+ const body=player.physics;let q=combat.recovery;
+ if(q&&(combat.v.dead||body!==q.body||body?.mode!=='ragdoll')){
+  combat.recovery=null;return;
+ }
+ if(!q&&!combat.v.dead&&!combat.reflex&&body?.mode==='ragdoll'&&body.forceRecovery&&!body.recoveryOffered){
+  body.recoveryOffered=true;q=combat.recovery=newRecovery(body,combat.dischargeCinema);
+ }
+ if(!q)return;
+ const result=advanceRecoveryClock(q,realDt,combat.dischargeCinema);
+ if(q.phase!=='waiting'&&q.cinema)q.cinema.recoveryHandoff=true;
+ if(result===false)resolveRecovery(false);
+}
+export function resolveRecovery(success){
+ const q=combat.recovery;
+ if(!q||q.phase!=='input')return false;
+ q.result=!!success&&armQuickRecovery(q.body);q.phase='result';q.feedback=0;
+ return q.result;
+}
+export function traceRecoveryCorner(index){
+ const q=combat.recovery;if(!q)return null;
+ const result=recoveryCorner(q,index);if(result!==null)resolveRecovery(result);return result;
+}
 function enemyValid(e,x,z,r=enemyType(e).radius){
  // Allow escape from already compressed spacing, never deepen overlap.
  const clearance=(o,min)=>{const next=Math.hypot(o.x-x,o.z-z),now=Math.hypot(o.x-e.x,o.z-e.z);return next>=min||next>now+1e-7;};
@@ -428,7 +458,7 @@ function physicsValid(a,x,z){
 }
 function tickBodies(dt){
  for(const a of [player,...combat.enemies]){
-  const previous=a.physics;if(previous){a.recoil=null;stepPhysics(a,dt,world,physicsValid);}else if(a.recoil){const r=a.recoil,t=Math.min(dt,r.remaining),amount=r.distance*t/Math.max(.001,r.remaining);sweptMove(a,r.dir,amount,(x,z)=>physicsValid(a,x,z),a===player?.33:enemyType(a).radius);r.remaining-=t;r.distance-=amount;if(r.remaining<=1e-8)a.recoil=null;}tickRecovery(a,dt,previous);
+  const previous=a.physics;if(previous){a.recoil=null;const q=a===player?combat.recovery:null;if(!q||!['waiting','preview'].includes(q.phase))stepPhysics(a,dt,world,physicsValid);}else if(a.recoil){const r=a.recoil,t=Math.min(dt,r.remaining),amount=r.distance*t/Math.max(.001,r.remaining);sweptMove(a,r.dir,amount,(x,z)=>physicsValid(a,x,z),a===player?.33:enemyType(a).radius);r.remaining-=t;r.distance-=amount;if(r.remaining<=1e-8)a.recoil=null;}if(a===player&&previous?.quickLanded){a.attackLock=0;combat.playerStagger=0;combat.recovery=null;}else tickRecovery(a,dt,previous);
  }
 }
 function tickProps(dt){
@@ -456,7 +486,7 @@ export function updateCombat(dt,input){
  if(physicsBusy(player)||combat.playerStagger>0||locked(player)&&a?.id!=='reflex'){if(a){combat.action=null;resetCombo();}combat.buffer=null;if(locked(player))releaseTarget();combat.playerStagger=Math.max(0,combat.playerStagger-dt);player.vx=player.vz=0;}
  else if(a){
   a.t+=dt;
-  if(a.id==='dodge'||a.id==='reflex'){setFacing(a.dir);player.distance+=sweptMove(player,a.dir,(a.id==='reflex'?a.distance:SKILLS.dodge.range)*Math.min(dt,Math.max(0,a.duration-(a.t-dt)))/a.duration,valid);}
+  if(a.id==='dodge'||a.id==='reflex'){setFacing(a.dir);player.distance+=sweptMove(player,a.dir,(a.id==='reflex'?a.distance:SKILLS.dodge.range)*Math.min(dt,Math.max(0,a.duration-(a.t-dt)))/a.duration,a.id==='reflex'?reflexSpace:valid);}
   else if(a.id==='focus'){const m=combat.v.collapsed?.35:.5;updatePlayer(dt,{x:input.x*m,y:input.y*m});if(channelRefocus(combat.v,a,dt)){combat.action=null;message('REFOCUSED');}}
   else if(a.id==='attack'){
    const scale=attackFootwork(a.t,a.spec||attackSpec(a.combo))*(combat.v.collapsed?.65:1);

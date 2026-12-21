@@ -8,7 +8,7 @@ export function updateReflexUI(allowed){
  if(q!==active||!enabled){clearGesture();active=q;}
  cover.hidden=!enabled;if(!enabled)return;
  const ready=q.lead<=0;prompt.hidden=!ready;
- if(ready){arrow.textContent={left:'←',right:'→',down:'↓'}[q.route.name];label.textContent='SWIPE '+q.route.name.toUpperCase();timer.style.width=(100*q.remaining/REFLEX.window)+'%';}
+ if(ready){arrow.textContent={left:'←',right:'→',down:'↓',up:'↑','up-left':'↖','up-right':'↗','down-left':'↙','down-right':'↘'}[q.route.name];label.textContent='SWIPE '+q.route.name.toUpperCase();timer.style.width=(100*q.remaining/REFLEX.window)+'%';}
 }
 cover.addEventListener('pointerdown',e=>{
  if(!enabled||combat.reflex?.lead>0||gesture||(e.pointerType==='mouse'&&e.button!==0))return;

@@ -1,5 +1,5 @@
 import {ANATOMY,JOINTS,AIM_CHILD,mapAnatomy,BODY_HEIGHT} from './anatomy.js';
-import {sub,add,mul,len,norm,dot,cross} from './body-physics.js';
+import {sub,add,mul,len,norm,dot,cross,visualRagdollPoints} from './body-physics.js';
 const quat=(q)=>[q.x,q.y,q.z,q.w],v3=v=>[v.x,v.y,v.z];
 const qmul=(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
 const inv=q=>[-q[0],-q[1],-q[2],q[3]];
@@ -61,7 +61,7 @@ function setWorld(B,node,p,q){
 export function renderRagdoll(B,item,s){
  const rig=item.anatomy;if(!rig||!rig.reference)return false;
  if(item.physicsSource!==s){item.physicsSource=s;item.ragReference=rig.reference;}
- const reference=item.ragReference,points=Object.fromEntries(JOINTS.map(k=>[k,s.points[k].p]));
+ const reference=item.ragReference,points=visualRagdollPoints(s);
  for(const k of rig.order){
   const parentKey=Object.keys(AIM_CHILD).find(a=>AIM_CHILD[a]===k);
   let delta=AIM_CHILD[k]?frameRotation(reference.points,points,k):parentKey?frameRotation(reference.points,points,parentKey):[0,0,0,1];

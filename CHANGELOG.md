@@ -1,5 +1,10 @@
 # RHOIA changelog
 
+## 0.0.10e — Equilibrium
+- Refocus is one uninterrupted hold per level, preserving within-level Strain; unavailable at I. Player passive recovery reduced by one third.
+- Eight-direction Reflex with full swept checks against walls, props and living actors.
+- Force-induced ragdoll Recovery uses a real-time four-corner tracing QTE, seamlessly handed off from enemy Discharge contraction/burst. Correct trace gives a blue result and procedural airborne reorientation; wrong trace or timeout gives red and normal recovery. Physical displacement and collision resolution are unchanged; successful landing skips the stand-up and attack lock.
+
 ## 0.0.10d — Composure
 - Distinct standby spacing for non-attacking enemies; larger role-aware personal space.
 - Destructible targets, BA drag range and selection line, joystick fallback at actual attack commitment.

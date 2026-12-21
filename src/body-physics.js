@@ -44,11 +44,12 @@ export function applyImpulse(actor,role,level,dir,distance,radius,dead=false){
  const vx=dir.x*v.speed,vz=dir.z*v.speed;
  if(old?.points&&old.mode!=='recover'){
   for(const k of JOINTS){const j=old.points[k],ratio=k==='chest'||k==='head'||k==='headTip'?1.15:1;const motion=add(sub(j.p,j.prev),[vx*FIXED_STEP*ratio,v.up*FIXED_STEP,vz*FIXED_STEP*ratio]),horizontal=Math.hypot(motion[0],motion[2]),cap=8.5*FIXED_STEP;if(horizontal>cap){motion[0]*=cap/horizontal;motion[2]*=cap/horizontal;}motion[1]=Math.min(motion[1],1.2*FIXED_STEP);j.prev=sub(j.p,motion);}
-  old.mode='ragdoll';old.dead=dead||old.dead;old.quiet=0;old.age=0;return old;
+  old.mode='ragdoll';old.dead=dead||old.dead;old.quiet=0;old.age=0;if(old.quickRecovery)old.recoveryAt=0;if(role==='almar'&&!old.dead)old.forceRecovery=true;return old;
  }
  const momentum=[vx+(old?.mode==='impulse'?old.vx:actor.vx||0),v.up,vz+(old?.mode==='impulse'?old.vz:actor.vz||0)];
  const magnitude=Math.hypot(momentum[0],momentum[2]);if(magnitude>8.5){momentum[0]*=8.5/magnitude;momentum[2]*=8.5/magnitude;}
  actor.physics=v.ragdoll||dead||old?.mode==='recover'?makeRagdoll(actor,role,momentum,dead):{mode:'impulse',role,level,vx:momentum[0],vz:momentum[2],age:0,drag:f.drag,minimum:f.stagger,accumulator:0};
+ if(actor.physics.mode==='ragdoll'&&role==='almar'&&!dead)actor.physics.forceRecovery=true;
  actor.vx=actor.vz=0;return actor.physics;
 }
 // Contact impulses use physical momentum directly, not a fictional strain
@@ -147,7 +148,7 @@ export function stepPhysics(actor,dt,world,valid){
    if(s.quiet>.24||(s.age>3.5&&s.points.pelvis.p[1]<BODY_HEIGHT[s.role]*.35)){
     for(const k of JOINTS)s.points[k].prev=s.points[k].p.slice();
     if(s.dead)s.mode='corpse';
-    else{const stand=standPosition(actor,s,valid);if(stand){actor.x=stand[0];actor.z=stand[1];s.mode='recover';s.age=0;s.duration=.85;s.progress=0;s.accumulator=0;}}
+    else{const stand=standPosition(actor,s,valid);if(stand){actor.x=stand[0];actor.z=stand[1];if(s.quickRecovery){s.quickLanded=true;actor.physics=null;actor.vx=actor.vz=0;}else{s.mode='recover';s.age=0;s.duration=.85;s.progress=0;s.accumulator=0;}}}
     break;
    }
   }
@@ -159,4 +160,28 @@ export function physicalState(actor){
  if(s.mode==='impulse')return {clip:'Hit_A',key:s,progress:clamp(s.age/Math.max(.32,s.minimum),0,1),physical:s};
  if(s.mode==='recover')return {clip:'Lie_StandUp',key:s,progress:s.progress,physical:s,recover:true};
  return {physical:s,ragdoll:true,clip:'Lie_Down',key:s};
+}
+
+// Success changes presentation and the terminal recovery state, not the physical
+// joint positions, velocities, collision solver or collision-resolved destination.
+export function armQuickRecovery(s){
+ if(!s||s.mode!=='ragdoll'||s.dead)return false;
+ s.quickRecovery=true;s.recoveryAt=s.age;return true;
+}
+export function visualRagdollPoints(s){
+ const actual=Object.fromEntries(JOINTS.map(k=>[k,s.points[k].p]));
+ if(!s.quickRecovery||s.dead)return actual;
+ const t=clamp((s.age-s.recoveryAt)/.32,0,1),blend=t*t*(3-2*t),p=actual.pelvis,h=BODY_HEIGHT[s.role];
+ // A short twist/tuck unfolds into an upright pose, anchored to the live pelvis.
+ // This is a render-only procedural pose, never fed back to the solver.
+ const twist=Math.sin(Math.PI*t)*.85,yaw=s.yaw+twist;
+ const pose=anatomicalPose({x:p[0],z:p[2],yaw},s.role);
+ const lift=Math.max(0,p[1]-pose.pelvis[1])+.11*Math.sin(Math.PI*t);
+ const tuck=Math.sin(Math.PI*t)*.12*h;
+ return Object.fromEntries(JOINTS.map(k=>{
+  const goal=pose[k].slice();goal[1]+=lift;
+  if(k.startsWith('knee')||k.startsWith('ankle')||k.startsWith('toe')){goal[1]+=tuck*(k.startsWith('knee')?1:.65);goal[0]+=Math.sin(yaw)*tuck;goal[2]+=Math.cos(yaw)*tuck;}
+  if(k.startsWith('hand')||k.startsWith('elbow'))goal[1]+=tuck;
+  return [k,actual[k].map((v,i)=>i===1?Math.max(s.points[k].r,v+(goal[i]-v)*blend):v+(goal[i]-v)*blend)];
+ }));
 }

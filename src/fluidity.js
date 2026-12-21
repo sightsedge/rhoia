@@ -42,7 +42,7 @@ export function cinemaSample(event){
  const burst=event.bursts.findLast(b=>b.start<=event.elapsed)||event.bursts[0],local=burstSample(burst,event.elapsed);
  return {speed:s.speed+(1-s.speed)*release,zoom:s.zoom+(1-s.zoom)*release,shake:local.phase==='erupt'?s.shake*local.fade:0,progress:p,energy:strength,phase:local.phase};
 }
-export function simulationScale(event,reflex,reflexSlow=.15){return reflex?reflexSlow:cinemaSample(event).speed;}
+export function simulationScale(event,reflex,reflexSlow=.15){return reflex?reflexSlow:event?.recoveryHandoff?1:cinemaSample(event).speed;}
 
 // Normal combat never changes framing based on target, aim, proximity or Strain.
 export function normalCameraTarget(player){return {x:player.x,z:player.z,zoom:1};}

@@ -15,7 +15,8 @@ export function motionStep(p,input,dt,maxSpeed=3.6,accel=6.8,brake=12,turnRate=1
  const target=Math.min(maxSpeed*mag*turnFactor(delta),hard?1.25:maxSpeed),next=approach(speed,target,(target<speed?brake:accel)*dt);
  return {vx:Math.sin(yaw)*next,vz:Math.cos(yaw)*next,yaw};
 }
-export function swipeDirection(dx,dy,min=35){if(Math.hypot(dx,dy)<min)return null;return Math.abs(dx)>Math.abs(dy)?(dx<0?'left':'right'):(dy>0?'down':'up');}
+export const REFLEX_DIRECTIONS=[['right',1,0],['down-right',1,1],['down',0,1],['down-left',-1,1],['left',-1,0],['up-left',-1,-1],['up',0,-1],['up-right',1,-1]];
+export function swipeDirection(dx,dy,min=35){if(Math.hypot(dx,dy)<min)return null;const i=(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8;return REFLEX_DIRECTIONS[i][0];}
 export function directHP(v,damage){if(v.dead||damage<=0)return;v.hp=Math.max(0,v.hp-damage);v.dead=v.hp===0;v.quiet=0;}
 export function reflexEligible(level,special,landed,invulnerable){return special&&landed&&!invulnerable&&(level===1||level===2);}
 export function clockStep(q,dt){if(q.lead>0){const used=Math.min(q.lead,dt);q.lead=Math.max(0,q.lead-used);dt-=used;}if(q.lead<=0)q.remaining=Math.max(0,q.remaining-dt);return q.remaining<=0;}

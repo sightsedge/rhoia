@@ -32,7 +32,7 @@ export function takeDamage(v,n){if(v.dead||n<=0)return [];if(v.collapsed){v.hp=M
 
 export function recover(v){if(v.dead)return;const level=strainLevel(v);v.collapsed=false;v.strain=Math.max(0,level-2)*strainRound(v);v.quiet=0;}
 
-export function tickVitals(v,dt){if(v.dead||v.collapsed)return;const before=v.quiet;v.quiet+=dt;const active=Math.max(0,v.quiet-2)-Math.max(0,before-2);v.strain=Math.max((strainLevel(v)-1)*strainRound(v),v.strain-strainRound(v)*.2*active);}
+export function tickVitals(v,dt){if(v.dead||v.collapsed)return;const before=v.quiet;v.quiet+=dt;const active=Math.max(0,v.quiet-2)-Math.max(0,before-2);v.strain=Math.max((strainLevel(v)-1)*strainRound(v),v.strain-strainRound(v)*.2*(strainRound(v)===100?2/3:1)*active);}
 
 export function arnagaPower(level){return [1,1.15,1.35,1.6][Math.min(4,Math.max(1,level))-1];}
 
@@ -44,17 +44,15 @@ export function skillTarget(s,p,enemies,clear){let best=null,dist=Infinity;for(c
 export function damagePacket(spec,power=1){return {hp:spec.damage,strain:Math.round((spec.strainDamage??spec.damage)*power)};}
 export function receiveDamage(v,packet){const kind=v&&!v.collapsed?'strain':'hp',amount=v?Math.min(kind==='strain'?strainCapacity(v)-v.strain:v.hp,packet[kind]):packet.hp;return {kind,amount,levels:v?takeDamage(v,amount):[]};}
 
-// A held channel drains one round per second. Collapse needs two uninterrupted
-// seconds before recovery to the beginning of IV, then ordinary draining resumes.
+// Player Refocus changes only the level, preserving within-round strain.
+ // Nothing is paid out before a complete uninterrupted hold. NPC recover() is unchanged.
 export function channelRefocus(v,action,dt){
- if(v.dead)return true;
+ if(v.dead||strainLevel(v)===1)return true;
  v.quiet=0;
- if(v.collapsed){
-  const before=action.collapseHeld||0;action.collapseHeld=Math.min(2,before+dt);
-  if(action.collapseHeld<2-1e-8)return false;
-  recover(v);action.collapsed=false;dt=Math.max(0,dt-(2-before));
- }
- v.strain=Math.max(0,v.strain-strainRound(v)*dt);
- if(v.strain<1e-8)v.strain=0;
- return v.strain===0;
+ const duration=v.collapsed?2:1;
+ action.held=(action.held||0)+Math.max(0,dt);
+ if(action.held+1e-8<duration)return false;
+ if(v.collapsed){v.collapsed=false;v.strain=3*strainRound(v);}
+ else v.strain=Math.max(0,v.strain-strainRound(v));
+ return true;
 }
