@@ -52,7 +52,7 @@ $('#reset').addEventListener('click',reset);
 $('#pause').addEventListener('click',()=>{if(!ready||portrait.matches)return;paused=!paused;$('#pauseCover').hidden=!paused;keys.clear();release();last=0;syncControls();});
 $('#resume').addEventListener('click',()=>$('#pause').click());
 $('#full').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();}catch(e){$('#notice').textContent='Use your browser’s fullscreen or rotate your device.';}});
-function render(){renderer.begin(cam);drawWorld(renderer,elapsed,empty,false);drawEnemies(renderer,elapsed);drawAlmar(renderer,elapsed,playerPose(),{level:strainLevel(combat.v),flash:combat.flash,dead:combat.v.dead,stagger:combat.playerStagger});renderer.end?.();drawOverlay(cam,!!renderer.software,elapsed);}
+function render(){renderer.begin(cam);drawWorld(renderer,elapsed,empty,false);drawEnemies(renderer,elapsed);drawAlmar(renderer,elapsed,playerPose(),{level:strainLevel(combat.v),flash:combat.flash,dead:combat.v.dead,stagger:combat.playerStagger});renderer.end?.();if(ready&&renderer.characterStatus)setRenderer('BABYLON '+BABYLON_VERSION+' · '+renderer.characterStatus(player));drawOverlay(cam,!!renderer.software,elapsed,a=>renderer.characterHeight?.(a));}
 function frame(ms){const raw=last?(ms-last)/1000:0,dt=Math.min(.05,raw);last=ms;
  if(!suspended()){
   const wasReflex=!!combat.reflex,cinema=combat.dischargeCinema,simDt=dt*simulationScale(cinema,wasReflex,REFLEX.slow);elapsed+=simDt;updateCombat(simDt,readInput());
@@ -64,11 +64,11 @@ function frame(ms){const raw=last?(ms-last)/1000:0,dt=Math.min(.05,raw);last=ms;
  updateHUD();if(!portrait.matches)render();frames++;dtSum+=raw;if(ms-fpsTime>700){$('#fps').textContent=Math.round(frames/Math.max(.001,dtSum))+' FPS';fpsTime=ms;frames=0;dtSum=0;}requestAnimationFrame(frame);
 }
 function freshCanvas(){const old=$('#scene'),fresh=old.cloneNode();old.replaceWith(fresh);return fresh;}
-function setRenderer(name){$('#rendererName').textContent=name;$('#fps').title=name;}
+function setRenderer(name){if($('#rendererName').textContent!==name){$('#rendererName').textContent=name;$('#fps').title=name;}}
 async function boot(){
  $('#notice').textContent='Loading Babylon.js…';
  try{
-  try{const B=await loadBabylon();renderer=new BabylonRenderer($('#scene'),B);if(!portrait.matches)render();$('#notice').textContent='Loading rigged characters…';const loaded=await renderer.loadCharacters();setRenderer('BABYLON '+BABYLON_VERSION+' · '+(loaded?loaded+'/3 RIGS':'PRIMITIVE FALLBACK'));}
+  try{const B=await loadBabylon();renderer=new BabylonRenderer($('#scene'),B);if(!portrait.matches)render();$('#notice').textContent='Loading rigged characters…';const loaded=await renderer.loadCharacters();setRenderer('BABYLON '+BABYLON_VERSION+' · '+(loaded?loaded+'/4 RIGS':'PRIMITIVE FALLBACK'));}
   catch(error){console.warn('Babylon startup failed',error);renderer?.dispose?.();try{renderer=new Renderer(freshCanvas());setRenderer('LEGACY WEBGL');}catch(error){renderer=new SoftwareRenderer(freshCanvas());setRenderer('LEGACY CANVAS');}}
   $('#notice').textContent='';ready=true;reset();requestAnimationFrame(frame);
  }catch(error){$('#notice').textContent='Unable to start 3D: '+error.message;$('#notice').classList.add('error');}

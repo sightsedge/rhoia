@@ -1,5 +1,11 @@
 # RHOIA changelog
 
+## 0.0.9 — Character Foundation
+- Original approved Almar prototype geometry, 174 cm, 25 joints, 20,954 triangles and 23 simulation-sampled skeletal clips. Custom GLB with independent skinned scarf and sword; original mesh unchanged.
+- Reuse three existing CC0 enemy placeholders; scale Swordsman/Vanguard/Skirmisher/Practitioner to 180/200/165/182 cm. Preserve gameplay colliders and combat timings. Anchor floating indicators to rendered character height.
+- Physical stride sampling, short locomotion blends, exact impact progress, dedicated stationary Collapse pose, ground-compensated vertical root tracks with no horizontal root motion. Fallback to knight or existing procedural renderer on load failure; pause HUD indicates custom Almar status.
+- No rigid-body physics, ragdoll or dynamic props yet. On-device rendering and animation feel require playtest.
+
 ## 0.0.6 — Swordsmanship
 - Attack joins the hold/drag/release/cancel aiming system. Tap auto-selects a nearby visible enemy. I/II use a .45m-radius directional corridor, 1.85m reach with .30m target radius; only the selected enemy can take damage, rechecked against the fixed attack corridor and line of sight at impact. No retarget or damage to new entrants. III hits all enemies in a 120-degree cone at impact.
 - Windup .40/.40/.45s; impact follow-through .10/.10/.15s; recovery .20/.20/.30s. Damage 18/22/28, zero Strain, no additional cooldown. Graduated hitstop and provisional synthesized impact sounds, independent pause-menu SFX toggle.

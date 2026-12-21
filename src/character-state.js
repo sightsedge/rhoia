@@ -4,11 +4,11 @@ import {enemyType} from './enemy-types.js';
 import {enemyAttack} from './instinct-math.js';
 const clamp=n=>Math.max(0,Math.min(1,n));
 export const CHARACTER_ROLES={
- almar:{model:'Knight',height:1.62,helmet:false,cape:true,tint:[.98,.91,.83]},
- swordsman:{model:'Knight',height:1.48,helmet:true,cape:false,tint:[.90,.73,.68]},
- vanguard:{model:'Barbarian',height:1.95,helmet:true,cape:true,tint:[.87,.85,.77]},
- skirmisher:{model:'Rogue_Hooded',height:1.40,helmet:true,cape:true,tint:[.80,.91,.82]},
- practitioner:{model:'Knight',height:1.75,helmet:false,cape:true,tint:[.68,.87,1.0]}
+ almar:{model:'Almar',fallback:'Knight',height:1.74,helmet:false,cape:true,tint:[1,1,1]},
+ swordsman:{model:'Knight',height:1.80,helmet:true,cape:false,tint:[.90,.73,.68]},
+ vanguard:{model:'Barbarian',height:2.00,helmet:true,cape:true,tint:[.87,.85,.77]},
+ skirmisher:{model:'Rogue_Hooded',height:1.65,helmet:true,cape:true,tint:[.80,.91,.82]},
+ practitioner:{model:'Knight',height:1.82,helmet:false,cape:true,tint:[.68,.87,1.0]}
 };
 export function actionClip(id,stage=1,heavy=false,special=false){
  if(id==='focus')return 'Spellcast_Long';
@@ -31,11 +31,14 @@ export function strikeProgress(clip,t,windup,duration){
  return t<=windup?c*clamp(t/Math.max(.001,windup)):c+(1-c)*clamp((t-windup)/Math.max(.001,duration-windup));
 }
 function locomotion(actor,phase,speed,time,collapsed){
- if(speed<.08)return {clip:'Idle',loop:true,progress:(time/1.0666667)%1,lean:collapsed?.13:0};
+ if(speed<.08)return {clip:'Idle',loop:true,idle:true,progress:(time/1.0666667)%1,lean:collapsed?.13:0,collapsed};
  const forward=(actor.vx*Math.sin(actor.yaw)+actor.vz*Math.cos(actor.yaw))/Math.max(.001,speed);
  const lateral=(actor.vx*Math.cos(actor.yaw)-actor.vz*Math.sin(actor.yaw))/Math.max(.001,speed);
  const clip=forward<-.45?'Walking_Backwards':Math.abs(lateral)>.65?(lateral>0?'Running_Strafe_Right':'Running_Strafe_Left'):speed>2.1?'Running_A':'Walking_A';
- return {clip,loop:true,progress:((phase/(Math.PI*2))%1+1)%1,lean:collapsed?.13:0};
+ // Gameplay stride phase advances eight radians per metre. Sample one cycle per
+ // physical stride rather than one cycle per arbitrary phase revolution.
+ const stride=clip==='Running_A'?1.65:clip.startsWith('Running_Strafe')?1.35:clip==='Walking_Backwards'?.90:1.10;
+ return {clip,loop:true,progress:((phase/(8*stride))%1+1)%1,lean:collapsed?.13:0,collapsed};
 }
 export function playerCharacterState(actor,pose,condition,time){
  if(condition.dead)return {clip:'Death_A',key:'death',oneShot:true};

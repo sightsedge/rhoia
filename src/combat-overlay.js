@@ -66,11 +66,11 @@ function drawPractitionerDiamond(e,x,y){
  if(state.focus!==null){ctx.strokeStyle='#a8dbb9';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,cy,r+5,-Math.PI/2,-Math.PI/2+Math.PI*2*state.focus);ctx.stroke();}
  return r*2+12;
 }
-function drawActorText(){
+function drawActorText(characterHeight=()=>undefined){
  const actors=[player,...combat.enemies];
  const size=Math.max(11,Math.min(15,h*.036)),lineHeight=size+3;
  for(const actor of actors){
-  const isPlayer=actor===player,alive=isPlayer?!combat.v.dead:actor.hp>0,head=isPlayer?1.62:enemyType(actor).head;
+  const isPlayer=actor===player,alive=isPlayer?!combat.v.dead:actor.hp>0,head=characterHeight(actor)??(isPlayer?1.62:enemyType(actor).head);
   const anchor=project(actor.x,head,actor.z);if(!onScreen(anchor))continue;
   const [x,y]=anchor,diamond=!isPlayer&&alive&&!!actor.v,bar=(!isPlayer&&alive&&!diamond);let gap=bar?(actor.type==='swordsman'?17:29):7;
   if(diamond)gap=drawPractitionerDiamond(actor,x,y);
@@ -94,7 +94,7 @@ function drawActorText(){
   }
  }
 }
-export function drawOverlay(cam,software=false,elapsed=0){
+export function drawOverlay(cam,software=false,elapsed=0,characterHeight=()=>undefined){
  const dpr=Math.min(window.devicePixelRatio||1,1.5),nw=canvas.clientWidth,nh=canvas.clientHeight;
  if(w!==nw||h!==nh||canvas.width!==Math.round(nw*dpr)){w=nw;h=nh;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
@@ -146,5 +146,5 @@ export function drawOverlay(cam,software=false,elapsed=0){
  for(const f of combat.effects){ctx.globalAlpha=Math.max(0,f.life/f.max);const s=f.spec||(f.id==='attack'?attackSpec(f.stage):SKILLS[f.id]);shape(s,f.x,f.z,f.dir,s.color+'60',s.color);ctx.globalAlpha=1;}
  if(combat.action?.id==='focus'){const a=combat.action;ring(player.x,player.z,1.0,null,'#a8dbb9');ring(player.x,player.z,1.0*Math.min(1,a.t/a.duration),'#a8dbb94a',null);}
  const trail=combat.reflexTrail;if(trail){const alpha=Math.max(0,trail.life/trail.max),end=project(combat.action?.id==='reflex'?player.x:trail.x+trail.dir.x*trail.distance,.6,combat.action?.id==='reflex'?player.z:trail.z+trail.dir.z*trail.distance);if(end){for(let i=0;i<4;i++){const p=project(trail.x,.35+i*.18,trail.z);if(!p)continue;ctx.globalAlpha=alpha*(.35+i*.12);ctx.strokeStyle='#b9eee0';ctx.lineWidth=2+i*.5;ctx.beginPath();ctx.moveTo(...p);ctx.lineTo(...end);ctx.stroke();}ctx.globalAlpha=1;}}
- drawActorText();
+ drawActorText(characterHeight);
 }

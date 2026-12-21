@@ -1,7 +1,7 @@
 # RHOIA
 Mobile-first action RPG prototype by Sight's Edge.
 
-Current development build: **0.0.6** (Swordsmanship).
+Current development build: **0.0.9** (Character Foundation).
 
 ## Run locally
 Serve the repository root over HTTP, e.g. `python -m http.server 8000`, then open http://localhost:8000. Do not open index.html as a local file: ES modules require HTTP on most browsers.
@@ -35,3 +35,6 @@ Landscape only: portrait and backgrounding pause gameplay; landscape resumes unl
 Run `npm test` with Node.js 18+ for movement/collision and camera/control regression tests. No npm dependencies needed.
 
 Main is the stable release; development changes are reviewed on a separate branch. See CHANGELOG.md.
+
+## Character foundation
+Original Almar GLB, 174 cm, 25 joints and 23 provisional animation clips. Three packaged KayKit rigs supply distinct enemy placeholders and an Almar fallback. Rendering samples simulation state rather than applying horizontal root motion. The pause menu reports the active rig. Ragdolls, dynamic props and actual device performance remain outside this build. Rebuild the custom asset with Python 3, NumPy and SciPy: run `python tools/almar/build_almar.py`, then `python tools/almar/extend_almar.py tools/almar/Almar_v0.1.glb assets/characters/Almar.glb`.

@@ -49,6 +49,8 @@ export class BabylonRenderer {
   }
   async loadCharacters(){return this.characters.load();}
   drawCharacter(actor,role,state,time){return this.characters.draw(actor,role,state,time);}
+  characterHeight(actor){return this.characters.headHeight(actor);}
+  characterStatus(actor){return this.characters.status(actor);}
   begin(cam){
     const w=Math.max(1,this.canvas.clientWidth),h=Math.max(1,this.canvas.clientHeight);
     if(w!==this.width||h!==this.height){this.width=w;this.height=h;this.engine.resize();}

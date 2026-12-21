@@ -20,7 +20,7 @@ function timeout(promise,ms){
  });
 }
 export class RiggedCharacters{
- constructor(B,scene){this.B=B;this.scene=scene;this.assets=new Map();this.instances=new Map();this.serial=0;this.errors=[];}
+ constructor(B,scene){this.B=B;this.scene=scene;this.assets=new Map();this.instances=new Map();this.serial=0;this.errors=[];this.failedModels=new Set();this.failedActors=new WeakSet();}
  async load(){
   const B=this.B;
   try{
@@ -41,7 +41,8 @@ export class RiggedCharacters{
  }
  begin(){for(const i of this.instances.values())i.seen=false;}
  create(actor,role){
-  const style=CHARACTER_ROLES[role],asset=style&&this.assets.get(style.model);if(!asset)return null;
+  const style=CHARACTER_ROLES[role];if(!style||this.failedActors.has(actor))return null;
+  const model=[style.model,style.fallback].find(m=>m&&this.assets.has(m)&&!this.failedModels.has(role+':'+m)),asset=this.assets.get(model);if(!asset)return null;
   const B=this.B,prefix='rig:'+role+':'+(++this.serial)+'|';let entry,root;
   try{
    // Use actual mesh clones, not GPU instances, so each actor owns its skeleton.
@@ -61,28 +62,34 @@ export class RiggedCharacters{
     if(mesh.material)materials.add(mesh.material);
    }
    for(const mat of materials){if(mat.albedoColor)mat.albedoColor=new B.Color3(...style.tint);else if(mat.diffuseColor)mat.diffuseColor=new B.Color3(...style.tint);}
-   const item={role,asset,root,entry,groups,materials,scale,clip:null,key:null,since:0,lastTime:0,seen:true};
+   const item={role,model,asset,root,entry,groups,materials,scale,clip:null,key:null,since:0,lastTime:0,seen:true,blend:null};
    this.instances.set(actor,item);return item;
-  }catch(error){entry?.dispose?.();root?.dispose?.();this.errors.push(role+': '+error.message);console.warn('Rig clone unavailable',error);return null;}
+  }catch(error){entry?.dispose?.();root?.dispose?.();this.errors.push(role+': '+error.message);this.failedModels.add(role+':'+model);console.warn('Rig clone unavailable',error);if(style.fallback&&model!==style.fallback)return this.create(actor,role);this.failedActors.add(actor);return null;}
  }
  draw(actor,role,state,time){
   const item=this.instances.get(actor)||this.create(actor,role);if(!item)return false;
   item.seen=true;
   const {root,asset,scale}=item;
   root.position.set(actor.x,-asset.spec.minY*scale,actor.z);
-  root.rotation.set(state.lean||0,actor.yaw||0,0);
-  const clip=item.groups.has(state.clip)?state.clip:'Idle',group=item.groups.get(clip),key=state.key||clip;
+  const customCollapse=state.idle&&state.collapsed&&item.groups.has('Collapse_Idle');
+  root.rotation.set(customCollapse?0:state.lean||0,actor.yaw||0,0);
+  const requested=customCollapse?'Collapse_Idle':state.clip,clip=item.groups.has(requested)?requested:'Idle',group=item.groups.get(clip),key=state.key||clip;
   if(item.clip!==clip||item.key!==key||time<item.lastTime){
+   // Blend return to locomotion, but never smear a committed strike's contact.
+   item.blend=item.clip&&state.loop&&time>=item.lastTime?group.targetedAnimations.map(({target,animation})=>{const property=animation.targetProperty;const value=target[property];return (property==='rotationQuaternion'||property==='position')&&value?.clone?{target,property,value:value.clone()}:null;}).filter(Boolean):null;
    if(item.clip)item.groups.get(item.clip)?.stop();
    group.start(false,1,group.from,group.to);group.pause();
    item.clip=clip;item.key=key;item.since=time;
   }
   item.lastTime=time;
   const seconds=Math.max(.001,(group.to-group.from)/(group.targetedAnimations[0]?.animation.framePerSecond||60));
-  const progress=state.oneShot?Math.min(1,Math.max(0,(time-item.since)/seconds)):Math.min(1,Math.max(0,state.progress??0));
+  const progress=state.idle?((time/seconds)%1+1)%1:state.oneShot?Math.min(1,Math.max(0,(time-item.since)/seconds)):Math.min(1,Math.max(0,state.progress??0));
   group.goToFrame(group.from+(group.to-group.from)*progress);
+  if(item.blend){const t=Math.min(1,Math.max(0,(time-item.since)/.14)),f=t*t*(3-2*t);for(const b of item.blend){const value=b.target[b.property];if(value?.copyFrom)value.copyFrom(b.property==='rotationQuaternion'?this.B.Quaternion.Slerp(b.value,value,f):this.B.Vector3.Lerp(b.value,value,f));}if(t>=1)item.blend=null;}
   return true;
  }
+ headHeight(actor){const item=this.instances.get(actor);return item?CHARACTER_ROLES[item.role].height:undefined;}
+ status(actor){const item=this.instances.get(actor);return this.assets.size+'/4 RIGS · '+(item?.model==='Almar'?'ALMAR CUSTOM':item?'ALMAR FALLBACK':'PRIMITIVE ALMAR');}
  end(){for(const [actor,item] of this.instances)if(!item.seen){this.disposeInstance(item);this.instances.delete(actor);}}
  disposeInstance(item){
   // The cloned entry owns its animation groups, skeletons and meshes. The
