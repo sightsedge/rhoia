@@ -1,3 +1,4 @@
+import {martialQuaternion} from './martial-motion.js';
 import {manifestationMeshHidden} from './manifestation.js';
 import {CHARACTER_ROLES} from './character-state.js';
 import {headProportion,assetClip,gaitProfile,stepGait,selectGait,blendSpan} from './character-motion.js';
@@ -91,6 +92,10 @@ export class RiggedCharacters{
  draw(actor,role,state,time){
   const item=this.instances.get(actor)||this.create(actor,role);if(!item)return false;
   item.seen=true;
+  // Restore the underlying gait sample before sampling or capturing a blend.
+  // The procedural override never compounds across frames.
+  if(item.martialBase){for(const {node,value} of item.martialBase)node.rotationQuaternion?.copyFrom(value);item.martialBase=null;}
+  if(state.martial&&(item.model!=='Almar'||!item.anatomy))state={...state.martialFallback,lean:0};
   const {root,asset,scale}=item,reset=time<item.lastTime;
   root.setEnabled(true);
   if(reset){item.physicsSource=null;item.ragReference=null;item.recoveryPose=null;item.wasRagdoll=false;}
@@ -151,6 +156,14 @@ export class RiggedCharacters{
    if(t>=1)item.blend=null;
   }
   if(item.recoveryPose&&state.recover)blendLocalPose(this.B,item.recoveryPose,Math.min(1,(state.progress||0)/.72));
+  if(state.martial&&item.anatomy){
+   item.martialBase=[];
+   for(const [joint,angles] of Object.entries(state.martial.rotations)){
+    const node=item.anatomy.joints[joint],q=node?.rotationQuaternion;if(!q?.clone)continue;
+    const value=q.clone();item.martialBase.push({node,value});
+    q.copyFrom(this.B.Quaternion.Slerp(value,new this.B.Quaternion(...martialQuaternion(angles)),state.martial.weight));
+   }
+  }
   if(item.headRest)item.headNode.scaling.scaleInPlace(item.headScale);
   if(!state.recover){
    // Ground safety net is visual only, never changes gameplay position.

@@ -1,5 +1,6 @@
 // Presentation only. Combat positions, actions, windups and collisions remain
 // authoritative; imported clips are sampled by simulation progress, never root motion.
+import {martialPose} from './martial-motion.js';
 import {enemyType} from './enemy-types.js';
 import {enemyAttack} from './instinct-math.js';
 import {selectGait,dodgeClip,strikeEase} from './character-motion.js';
@@ -48,6 +49,7 @@ export function playerCharacterState(actor,pose,condition,time){
   const visualYaw=pose.visualYaw??actor.yaw;
   const clip=pose.id==='attack'?(pose.riposte||pose.combo===1?'1H_Melee_Attack_Stab':pose.combo===2?'1H_Melee_Attack_Slice_Horizontal':'Spellcast_Long'):dodge?dodgeClip(visualYaw,pose.dir):actionClip(pose.id,pose.combo);
   const progress=focus||dodge?clamp(pose.progress):strikeProgress(clip,pose.t,pose.windup,pose.duration);
+  if(pose.id==='attack')return {...locomotion(actor,actor.phase,Math.hypot(actor.vx||0,actor.vz||0),time,false),martial:martialPose(pose.combo,pose.t,pose.windup,pose.duration,pose.key?.spec?.impactTime),martialFallback:{clip,progress,key:pose.key||clip,windup:pose.windup,t:pose.t}};
   return {clip,progress,key:pose.key||clip,visualYaw:dodge?visualYaw:undefined,windup:focus||dodge?undefined:pose.windup,t:pose.t,lean:condition.level===5?.12:0};
  }
  return locomotion(actor,actor.phase,Math.hypot(actor.vx,actor.vz),time,condition.level===5);

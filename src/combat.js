@@ -8,7 +8,7 @@ import {attackFootwork,startDischargeCinema} from './fluidity.js';
 import { valid, obj, world,resetProps } from './world.js';
 import {blastProps,strikeProps,stepProps,propBlocked,kickProp,damageProp} from './prop-physics.js';
 import { SKILLS } from './skills.js';
-import {ALMAR_BA_RADIUS,almarAttackSpec,newSpearheads,advanceSpearhead} from './manifestation.js';
+import {ALMAR_BA_RADIUS,almarAttackSpec,newSpearheads,advanceSpearhead,manifestationVisuals} from './manifestation.js';
 import {PROPS} from './prop-definitions.js';
 import { COMBO_WINDOW,nextStage,selectAttack,attackVictims } from './swordsmanship.js';
 import { screenDirection,facing,shapeHit,sweptMove,newVitals,addStrain,takeDamage,damagePacket,receiveDamage,recover,tickVitals,canStart,skillTarget,strainLevel,arnagaPower,strainCost,channelRefocus } from './combat-math.js';
@@ -20,7 +20,7 @@ import { M } from './geometry.js';
 import {practitionerAttack,committedPractitionerAttack,wantsRefocus,focusDuration,playerThreat,escapeRoute,reactiveEvasion} from './practitioner.js';
 import {attackContains} from './swordsmanship.js';
 import {newRecovery,recoveryCorner,advanceRecoveryClock} from './recovery-math.js';
-export const combat={encounter:'baseline',v:newVitals(100),cooldowns:{},action:null,enemies:[],projectiles:[],effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,playerStagger:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,recovery:null,reflexTrail:null,hpReveal:0,attackSerial:0};
+export const combat={encounter:'baseline',v:newVitals(100),cooldowns:{},action:null,enemies:[],projectiles:[],manifestationFade:null,effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,playerStagger:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,recovery:null,reflexTrail:null,hpReveal:0,attackSerial:0};
 const spawns=[[-6,-4],[6,4],[-5,5],[5,-5]];
 function spawnEncounter(){
  const types=ENCOUNTERS[combat.encounter].types;
@@ -29,7 +29,7 @@ function spawnEncounter(){
 }
 export function resetCombat(encounter='baseline'){
  player.baRadius=ALMAR_BA_RADIUS;player.physics=null;player.rigPose=null;player.attackLock=0;player.recoil=null;player.pendingDischarge=null;
- Object.assign(combat,{encounter:Object.hasOwn(ENCOUNTERS,encounter)?encounter:'baseline',v:newVitals(100),cooldowns:Object.fromEntries(Object.keys(SKILLS).map(k=>[k,0])),action:null,enemies:[],projectiles:[],effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,playerStagger:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,recovery:null,reflexTrail:null,hpReveal:0,attackSerial:0});Object.assign(combat,{engaged:null,selectedTarget:null,clock:0,riposte:null,riposteUntil:0,buffer:null,contacts:[],tacticalAt:0,tacticalCenter:null});resetProps(combat.encounter);spawnEncounter();
+ Object.assign(combat,{encounter:Object.hasOwn(ENCOUNTERS,encounter)?encounter:'baseline',v:newVitals(100),cooldowns:Object.fromEntries(Object.keys(SKILLS).map(k=>[k,0])),action:null,enemies:[],projectiles:[],manifestationFade:null,effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,playerStagger:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,recovery:null,reflexTrail:null,hpReveal:0,attackSerial:0});Object.assign(combat,{engaged:null,selectedTarget:null,clock:0,riposte:null,riposteUntil:0,buffer:null,contacts:[],tacticalAt:0,tacticalCenter:null});resetProps(combat.encounter);spawnEncounter();
 }
 function message(s){combat.message=s;combat.messageTime=1.7;}
 function clear(x,z,tx,tz){const dx=tx-x,dz=tz-z,d=Math.hypot(dx,dz),n=Math.ceil(d/.2);for(let i=1;i<n;i++)if(!valid(x+dx*i/n,z+dz*i/n,.03))return false;return true;}
@@ -509,7 +509,17 @@ function tickProps(dt){
   else{a.mode='guard';a.timer=0;a.lungeRemaining=0;a.committedAttack=null;a.stagger=Math.max(a.stagger,.25);a.attackCD=Math.max(a.attackCD,.35);a.combo=0;a.comboTimer=0;}
  });
 }
+// Keep interruption dissolution presentation-only; the existing simulation
+// retains its exact commitment, collision and expenditure order.
 export function updateCombat(dt,input){
+ const before=combat.action,forming=before?.id==='attack'&&!before.hit;
+ const snapshot=forming?{...before,origin:{...before.origin}}:null;
+ const oldPlayer=forming?{x:player.x,z:player.z,rigPose:player.rigPose}:null;
+ if(combat.manifestationFade){combat.manifestationFade.life-=dt;if(combat.manifestationFade.life<=0)combat.manifestationFade=null;}
+ updateCombatStep(dt,input);
+ if(forming&&combat.action!==before&&!before.hit){const poses=manifestationVisuals(oldPlayer,snapshot);if(poses.length)combat.manifestationFade={poses,life:.20,max:.20};}
+}
+function updateCombatStep(dt,input){
  if(combat.hitstop>0&&!combat.v.dead&&!combat.reflex){combat.hitstop=Math.max(0,combat.hitstop-dt);return;}
  combat.clock+=dt;
  syncTarget();

@@ -1,5 +1,11 @@
 # RHOIA changelog
 
+## 0.0.11a.1 — Martial Expression
+- Separate weapon proportions from hit reach: spear 2.2m, glaive 2.0m, thinner shafts and refined blades.
+- Weapons visibly form throughout windup, brighten at commitment and dissolve after execution or interrupted windup.
+- Dedicated Almar upper-body keyframes layered over existing locomotion; primitive fallback articulates the right arm, Knight fallback retains imported attack clips.
+- Impale windup previews share launch presentation with live projectiles; collision paths, travel range, timing, costs and damage unchanged.
+
 ## 0.0.11a — Manifestation
 - Character-specific Pierce, Reave and Impale with 3/5/8 actual Arnaga costs; 4.5m target radius; empty-handed Almar.
 - Single-target thrust, 120-degree sweep and three swept collision-tested spearheads; one damage hit per target per volley. Melee parry/clash retained, projectiles cannot enter sword clashes.

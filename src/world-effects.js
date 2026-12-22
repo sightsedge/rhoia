@@ -2,7 +2,7 @@
 // used by the Babylon depth-tested batch and the legacy 2D fallback.
 import {cinemaSample,burstSample} from './fluidity.js';
 import {enemyAttack} from './instinct-math.js';
-import {almarAttackSpec as attackSpec,manifestationPose} from './manifestation.js';
+import {almarAttackSpec as attackSpec,manifestationVisuals,projectilePresentation,WEAPON_DIMENSIONS} from './manifestation.js';
 import {SKILLS} from './skills.js';
 import {baRadius,targetAlive,isPropTarget} from './engagement.js';
 import {PROPS} from './prop-definitions.js';
@@ -57,24 +57,40 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
  }
  for(const e of combat.enemies)if(e.mode==='dodge'&&e.attackDir)line([e.x-e.attackDir.x*.65,.65,e.z-e.attackDir.z*.65],[e.x,.65,e.z],'#b9eee0',.6,.05);
  if(aiming&&aiming.id!=='attack'){const a=aiming,preview=a.id==='attack'?attackPreview(a.dragged?a.dir:null,a.stage):null,s=preview?attackSpec(a.stage):SKILLS[a.id],input=readInput(),d=preview?.dir||a.dir||(a.id==='dodge'?screenDirection(input.x,input.y):aimDirection(a.id))||facing(player.yaw),c=a.cancel?'#fa8174':preview?'#f2d4a0':'#a8e1e8';if(s&&Number.isFinite(s.range)){ring(player.x,player.z,s.range,null,c+'80',1,true);shape(s,player.x,player.z,d,c+'30',c);}}
- // Depth-tested translucent weapon geometry, also emitted by the legacy sink.
- function weapon(base,d,length,kind,alpha=1){
-  const [x,y,z]=base,px=d.z,pz=-d.x,c='#efc77c',edge='#fff0c1';
-  const point=(forward,side=0,up=0)=>[x+d.x*forward+px*side,y+up,z+d.z*forward+pz*side];
-  if(kind!=='projectile')line(point(-.55),point(length-.32),c,alpha,.045);
-  const a=kind==='projectile'?-.35:length-.50,b=kind==='projectile'?.35:length;
-  if(kind==='glaive'){
-   polygon([point(a-.18,-.045),point(a,.13),point(b-.12,.20),point(b,.02)],c+'b8',edge,alpha);
-   polygon([point(a-.18,-.045),point(b,.02),point(b-.18,-.09)],c+'b8',edge,alpha);
-  }else{
-   polygon([point(a,0),point(a+(b-a)*.35,.105),point(b,0),point(a+(b-a)*.35,-.105)],c+'b8',edge,alpha);
-   polygon([point(a,0),point(a+(b-a)*.35,0,.065),point(b,0),point(a+(b-a)*.35,0,-.065)],c+'a0',edge,alpha);
+ // Physical proportions, brightening formation, and a restrained motion trail.
+ function weapon(p,fade=1){
+  const [x,y,z]=p.base,d=p.dir,px=d.z,pz=-d.x,w=WEAPON_DIMENSIONS[p.kind],k=p.scale,alpha=p.alpha*fade,c='#efc77c',edge='#fff0c1';
+  if(alpha<=.001)return;
+  const point=(forward,side=0,up=0)=>[x+(d.x*forward+px*side)*k,y+up*k,z+(d.z*forward+pz*side)*k];
+  const a=w.front-w.blade,b=w.front;
+  if(w.shaft){
+   line(point(-w.rear),point(a+.06),c,alpha,w.shaft*k);
+   line(point(-w.rear),point(-w.rear+.10),edge,alpha,.038*k);
+   line(point(a-.06),point(a+.02),edge,alpha,.042*k);
   }
-  line(point(a),point(b),edge,alpha,.018);
+  if(p.kind==='glaive'){
+   polygon([point(a-.07,-.025),point(a+.06,w.width*.72),point(b-.07,w.width),point(b,0),point(a+.05,-.045)],c+'c8',edge,alpha);
+   line(point(a),point(b),edge,alpha,.013*k);
+  }else{
+   const mid=a+(b-a)*.30;
+   polygon([point(a,0),point(mid,w.width),point(b,0),point(mid,-w.width)],c+'c8',edge,alpha);
+   polygon([point(a,0),point(mid,0,w.width*.55),point(b,0),point(mid,0,-w.width*.55)],c+'a0',edge,alpha);
+   line(point(a),point(b),edge,alpha,.012*k);
+  }
+  if(p.ready>0)line(point(a),point(b),'#fff4d5',alpha*p.ready,.038*k);
+  if(p.trail>0)line(point(b-.55),point(b),c,alpha*p.trail,.045*k);
+  // Deterministic converging/dispersing flecks: no per-frame random flicker.
+  const f=p.formation||0;
+  if(f>0)for(let i=0;i<5;i++){
+   const h=i/4,along=lerp(-w.rear,w.front,h),q=(i%2?1:-1)*(.08+.18*f);
+   line(point(along,q,.06*f),point(along+.045,q*.72,.025*f),edge,alpha*f*.8,.016);
+  }
  }
- const manifested=manifestationPose(player,combat.action);
- if(manifested)weapon(manifested.base,manifested.dir,manifested.reach,manifested.kind,manifested.alpha);
- for(const p of combat.projectiles||[]){weapon([p.x,1.06,p.z],p.dir,.7,'projectile');line([p.x-p.dir.x*.45,1.06,p.z-p.dir.z*.45],[p.x,1.06,p.z],'#efc77c',.4,.035);}
+ const lerp=(a,b,f)=>a+(b-a)*f;
+ for(const p of manifestationVisuals(player,combat.action))weapon(p);
+ const fade=combat.manifestationFade;
+ if(fade)for(const p of fade.poses)weapon({...p,formation:Math.max(p.formation,1-fade.life/fade.max)},fade.life/fade.max);
+ for(const p of combat.projectiles||[])weapon(projectilePresentation(p));
  const strike=combat.action;if(strike?.id==='attack'&&strike.riposte&&!strike.hit&&!(player.attackLock>0)){ring(player.x,player.z,.45,null,'#f5dba0',.8);}
  for(const f of combat.effects){const s=f.spec||(f.id==='attack'?attackSpec(f.stage):SKILLS[f.id]);shape(s,f.x,f.z,f.dir,s.color+'60',s.color,Math.max(0,f.life/f.max));}
  if(combat.action?.id==='focus'){const a=combat.action;ring(player.x,player.z,1,null,'#a8dbb9');ring(player.x,player.z,Math.max(.005,Math.min(1,(a.held||0)/a.duration)),'#a8dbb94a',null);}
