@@ -1,0 +1,104 @@
+// All spatial effects are expressed in world metres. The same geometry is
+// used by the Babylon depth-tested batch and the legacy 2D fallback.
+import {cinemaSample,burstSample} from './fluidity.js';
+import {enemyAttack} from './instinct-math.js';
+import {almarAttackSpec as attackSpec,manifestationVisuals,projectilePresentation,WEAPON_DIMENSIONS} from './manifestation.js';
+import {SKILLS} from './skills.js';
+import {baRadius,targetAlive,isPropTarget} from './engagement.js';
+import {PROPS} from './prop-definitions.js';
+import {LEVELS} from './strain-config.js';
+import {facing,screenDirection,strainLevel,levelProgress} from './combat-math.js';
+export const GROUND_Y=.122;
+export function ringPoints(x,z,r,y=GROUND_Y){return Array.from({length:40},(_,i)=>{const a=i*Math.PI/20;return [x+Math.cos(a)*r,y,z+Math.sin(a)*r];});}
+export function shapePoints(s,x,z,d,y=GROUND_Y+.003){
+ if(!s||!d||![x,z,d.x,d.z,y].every(Number.isFinite))return [];
+ if(s.shape==='corridor'){
+  const l=Math.max(.001,s.range),a=Math.min(s.radius,l*.999),px=d.z*a,pz=-d.x*a,pts=[[x+px,y,z+pz],[x+d.x*Math.sqrt(l*l-a*a)+px,y,z+d.z*Math.sqrt(l*l-a*a)+pz]];
+  const angle=Math.atan2(d.z,d.x),edge=Math.asin(a/l);
+  for(let i=0;i<=12;i++){const q=angle-edge+2*edge*i/12;pts.push([x+l*Math.cos(q),y,z+l*Math.sin(q)]);}
+  pts.push([x-px,y,z-pz]);return pts;
+ }
+ if(s.shape==='line'){const a=s.width/2,l=s.range,px=d.z*a,pz=-d.x*a;return [[x+px,y,z+pz],[x+d.x*l+px,y,z+d.z*l+pz],[x+d.x*l-px,y,z+d.z*l-pz],[x-px,y,z-pz]];}
+ if(s.shape==='cone'){const a=Math.atan2(d.z,d.x),pts=[[x,y,z]];for(let i=0;i<=28;i++){const q=a-s.angle/2+s.angle*i/28;pts.push([x+Math.cos(q)*s.range,y,z+Math.sin(q)*s.range]);}return pts;}
+ return ringPoints(x,z,1.15,y);
+}
+export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,attackPreview,aimDirection,enemyStrikeOrigin}){
+ const polygon=(points,fill,stroke,alpha=1,dash=false)=>sink.polygon(points,fill,stroke,alpha,dash);
+ const ring=(x,z,r,fill,stroke,alpha=1,dash=false)=>polygon(ringPoints(x,z,r),fill,stroke,alpha,dash);
+ const shape=(s,x,z,d,fill,stroke,alpha=1)=>polygon(shapePoints(s,x,z,d),fill,stroke,alpha);
+ const line=(a,b,color,alpha=1,width=.025)=>sink.line(a,b,color,alpha,width);
+ const spark=(x,y,z,a,color,alpha,span=.12,width=.025)=>line([x,y,z],[x+Math.cos(a)*span,y+span*.85,z+Math.sin(a)*span],color,alpha,width);
+ for(const e of combat.enemies){if(e.hp<=0)continue;if(e.mode==='windup'&&!(e.attackLock>0)&&!e.physics){const a=enemyAttack(e);const s={...a,shape:a.shape||'cone'},d=e.attackDir||facing(e.yaw),fill=e.special?'#e9b66535':'#dc695b36',stroke=e.special?'#f0c581':'#ec8b78',o=enemyStrikeOrigin(e);shape(s,o.x,o.z,d,fill,stroke);shape({...s,range:Math.max(s.shape==='corridor'?s.radius+.01:.05,a.range*Math.max(.05,1-e.timer/a.windup))},o.x,o.z,d,e.special?'#f2c27465':'#e36d5750',null);}}
+ function aura(actor,level,playerAura=false){if(level<=1||level>=5)return;const style=LEVELS[level-1];ring(actor.x,actor.z,.64+level*.12,style.color+'15',style.color+'80');const count=level*5;
+  for(let i=0;i<count;i++){const a=i*Math.PI*2/count+elapsed*(.5+level*.19),r=.52+.14*level+(playerAura?.09*Math.sin(elapsed*(2+level)+i):0),y=.25+(i%4)*.32+(playerAura?.13*Math.sin(elapsed*4+i):0);spark(actor.x+Math.cos(a)*r,y,actor.z+Math.sin(a)*r,a,style.color,playerAura?.38+level*.10:.55,.10+level*.012,level===4?.035:.024);}
+ }
+ for(const e of combat.enemies){if(!e.v||e.hp<=0)continue;aura(e,strainLevel(e.v));if(e.mode==='focus'){ring(e.x,e.z,1,null,'#a8dbb9');ring(e.x,e.z,Math.max(.05,1-e.timer/e.focusDuration),'#a8dbb94a',null);}}
+ if(!combat.v.dead)aura(player,strainLevel(combat.v),true);
+ const draggingBA=aiming?.id==='attack'&&aiming.dragged;
+ const target=draggingBA?attackPreview(aiming.dir).target:combat.selectedTarget;
+ if(draggingBA){
+  const radius=baRadius(player),d=aiming.dir||facing(player.yaw),c=aiming.cancel?'#fa8174':'#e5c784';
+  ring(player.x,player.z,radius,null,c,.52,true);
+  const end=target||{x:player.x+d.x*radius,z:player.z+d.z*radius};
+  line([player.x,GROUND_Y+.02,player.z],[end.x,GROUND_Y+.02,end.z],c,.48,.025);
+ }
+ if(targetAlive(target)&&Math.hypot(target.x-player.x,target.z-player.z)<=baRadius(player)){
+  const prop=isPropTarget(target),r=prop?PROPS[target.type].radius+.12:.55,y=prop?PROPS[target.type].height+.16:(target.type==='vanguard'?2.15:1.95)+.14;
+  ring(target.x,target.z,r,null,'#f5dba0');ring(target.x,target.z,r+.09,null,'#e5c78480',.8);line([target.x-.12,y+.12,target.z],[target.x,y,target.z],'#ffe5a0',1,.04);line([target.x+.12,y+.12,target.z],[target.x,y,target.z],'#ffe5a0',1,.04);
+ }
+ for(const f of combat.contacts||[]){const p=1-f.life/f.max,alpha=1-p;for(let i=0;i<9;i++){const a=i*Math.PI*2/9,r=.12+.48*p;line([f.x,f.y,f.z],[f.x+Math.cos(a)*r,f.y+.16+Math.sin(a*2)*.22,f.z+Math.sin(a)*r],'#ffe5a0',alpha,.025);}}
+ for(const e of combat.enemies)if(e.hp>0&&e.mode==='parry')ring(e.x,e.z,.44,null,'#e6d4a0',.85);
+
+ for(const f of combat.discharges){if(f.cinematic)continue;const p=1-f.life/f.max,rad=f.radius*(f.level===5?1-.85*p:.2+.8*p),c=f.color,alpha=Math.max(0,1-p);ring(f.x,f.z,rad,f.level===5?null:c+'30',c,alpha);ring(f.x,f.z,Math.max(.1,rad-.3),null,c+'90',alpha);if(f.level!==5)for(let i=0;i<12;i++){const a=i*Math.PI/6;line([f.x,.85,f.z],[f.x+Math.cos(a)*rad,.25+(1-p)*1.1,f.z+Math.sin(a)*rad],c,alpha,.025);}}
+ const cinematic=combat.dischargeCinema;
+ if(cinematic&&!combat.reflex)for(const b of cinematic.bursts){const q=burstSample(b,cinematic.elapsed);if(!q.active)continue;const loc=b.origin||b.source||player,style=LEVELS[b.level-1],collapse=b.level===5,color=style.color,pre=q.phase==='contract'||q.phase==='suspend',r=collapse?style.radius*(1-q.contract)*.85+.22:pre?style.radius*(1-q.contract)*.72+.28:.28+style.radius*q.eruption,alpha=q.fade*(pre?.8:1);
+  ring(loc.x,loc.z,r,pre||collapse?null:color+'38',color,alpha);ring(loc.x,loc.z,Math.max(.06,r*.72),null,color+'a0',alpha);
+  const count=12+b.level*6;for(let i=0;i<count;i++){const a=i*Math.PI*2/count+q.p*.65,dist=pre?r*(.85+(i%3)*.10):r*(.8+(i%4)*.1),y=.25+(i%5)*.24;spark(loc.x+Math.cos(a)*dist,y,loc.z+Math.sin(a)*dist,pre?a+Math.PI:a,color,alpha,pre?.12:.28*q.fade+.02,pre?.025:.043);}
+ }
+ for(const e of combat.enemies)if(e.mode==='dodge'&&e.attackDir)line([e.x-e.attackDir.x*.65,.65,e.z-e.attackDir.z*.65],[e.x,.65,e.z],'#b9eee0',.6,.05);
+ if(aiming&&aiming.id!=='attack'){const a=aiming,preview=a.id==='attack'?attackPreview(a.dragged?a.dir:null,a.stage):null,s=preview?attackSpec(a.stage):SKILLS[a.id],input=readInput(),d=preview?.dir||a.dir||(a.id==='dodge'?screenDirection(input.x,input.y):aimDirection(a.id))||facing(player.yaw),c=a.cancel?'#fa8174':preview?'#f2d4a0':'#a8e1e8';if(s&&Number.isFinite(s.range)){ring(player.x,player.z,s.range,null,c+'80',1,true);shape(s,player.x,player.z,d,c+'30',c);}}
+ // Physical proportions, brightening formation, and a restrained motion trail.
+ function weapon(p,fade=1){
+  const [x,y,z]=p.base,d=p.dir,px=d.z,pz=-d.x,w=WEAPON_DIMENSIONS[p.kind],k=p.scale,alpha=p.alpha*fade,c='#efc77c',edge='#fff0c1';
+  if(alpha<=.001)return;
+  const pitch=p.pitch||0,cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const point=(forward,side=0,up=0)=>[x+(d.x*(forward*cp-up*sp)+px*side)*k,y+(forward*sp+up*cp)*k,z+(d.z*(forward*cp-up*sp)+pz*side)*k];
+  const a=w.front-w.blade,b=w.front;
+  if(w.shaft){
+   line(point(-w.rear),point(a+.06),c,alpha,w.shaft*k);
+   line(point(-w.rear),point(-w.rear+.10),edge,alpha,.038*k);
+   line(point(a-.06),point(a+.02),edge,alpha,.042*k);
+  }
+  if(p.kind==='projectile'){
+   // Short double-edged dagger with a defined crossguard and hilt.
+   line(point(a,-.074),point(a,.074),edge,alpha,.023*k);
+   line(point(-w.rear,-.024),point(-w.rear,.024),edge,alpha,.026*k);
+  }
+  if(p.kind==='glaive'){
+   polygon([point(a-.07,-.025),point(a+.06,w.width*.72),point(b-.07,w.width),point(b,0),point(a+.05,-.045)],c+'c8',edge,alpha);
+   line(point(a),point(b),edge,alpha,.013*k);
+  }else{
+   const mid=a+(b-a)*.30;
+   polygon([point(a,0),point(mid,w.width),point(b,0),point(mid,-w.width)],c+'c8',edge,alpha);
+   polygon([point(a,0),point(mid,0,w.width*.55),point(b,0),point(mid,0,-w.width*.55)],c+'a0',edge,alpha);
+   line(point(a),point(b),edge,alpha,.012*k);
+  }
+  if(p.ready>0)line(point(a),point(b),'#fff4d5',alpha*p.ready,.038*k);
+  if(p.trail>0)line(point(b-.55),point(b),c,alpha*p.trail,.045*k);
+  // Deterministic converging/dispersing flecks: no per-frame random flicker.
+  const f=p.formation||0;
+  if(f>0)for(let i=0;i<5;i++){
+   const h=i/4,along=lerp(-w.rear,w.front,h),q=(i%2?1:-1)*(.08+.18*f);
+   line(point(along,q,.06*f),point(along+.045,q*.72,.025*f),edge,alpha*f*.8,.016);
+  }
+ }
+ const lerp=(a,b,f)=>a+(b-a)*f;
+ for(const p of manifestationVisuals(player,combat.action))weapon(p);
+ const fade=combat.manifestationFade;
+ if(fade){const alpha=Math.min(1,fade.life/.65);for(const p of fade.poses)weapon({...p,formation:Math.max(p.formation,1-alpha)},alpha);}
+ for(const p of combat.projectiles||[])weapon(projectilePresentation(p));
+ const strike=combat.action;if(strike?.id==='attack'&&strike.riposte&&!strike.hit&&!(player.attackLock>0)){ring(player.x,player.z,.45,null,'#f5dba0',.8);}
+ for(const f of combat.effects){const s=f.spec||(f.id==='attack'?attackSpec(f.stage):SKILLS[f.id]);shape(s,f.x,f.z,f.dir,s.color+'60',s.color,Math.max(0,f.life/f.max));}
+ if(combat.action?.id==='focus'){const a=combat.action;ring(player.x,player.z,1,null,'#a8dbb9');ring(player.x,player.z,Math.max(.005,Math.min(1,(a.held||0)/a.duration)),'#a8dbb94a',null);}
+ const trail=combat.reflexTrail;if(trail){const alpha=Math.max(0,trail.life/trail.max),end=[combat.action?.id==='reflex'?player.x:trail.x+trail.dir.x*trail.distance,.6,combat.action?.id==='reflex'?player.z:trail.z+trail.dir.z*trail.distance];for(let i=0;i<4;i++)line([trail.x,.35+i*.18,trail.z],end,'#b9eee0',alpha*(.35+i*.12),.03+i*.008);}
+}

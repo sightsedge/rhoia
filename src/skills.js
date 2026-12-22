@@ -1,0 +1,17 @@
+// Provisional values. Skill behavior and tuning are intentionally separate from UI.
+const rad=d=>d*Math.PI/180;
+const swordBase={label:'Attack',range:1.85,strain:0,cd:0,color:'#f4e5c3'};
+export const ATTACKS=[
+ {...swordBase,stage:1,shape:'corridor',radius:.45,windup:.60,impactTime:.12,recovery:.28,duration:1.00,damage:18,strainDamage:6,hitstop:.045},
+ {...swordBase,stage:2,shape:'corridor',radius:.45,windup:.62,impactTime:.13,recovery:.30,duration:1.05,damage:22,strainDamage:8,hitstop:.065},
+ {...swordBase,stage:3,shape:'cone',angle:rad(120),windup:.76,impactTime:.17,recovery:.42,duration:1.35,damage:28,strainDamage:12,hitstop:.09}
+];
+export const SKILLS={
+ attack:ATTACKS[0],
+ beat:{label:'Inside Beat',shape:'cone',range:2.05,angle:rad(85),strain:0,cd:4,windup:.16,duration:.48,damage:8,strainDamage:10,stagger:1.1,color:'#b7d9dc'},
+ edge:{label:'Solid Edge',shape:'line',range:4.1,width:1.12,lunge:1.1,strain:10,cd:5,windup:.40,duration:.85,damage:24,strainDamage:24,stagger:.28,color:'#efbd6d'},
+ arc:{label:'Fracture Arc',shape:'cone',range:4.2,angle:rad(150),strain:20,cd:8,windup:.65,duration:1.20,damage:30,strainDamage:36,stagger:.4,color:'#ffc77b'},
+ dodge:{label:'Dodge',shape:'line',range:2.5,width:.7,strain:0,cd:2.5,windup:0,duration:.25,damage:0,color:'#b2d4d1'},
+ focus:{label:'Refocus',shape:'self',range:0,strain:0,cd:0,windup:1,duration:1,damage:0,color:'#a8dbb9'}
+};
+export const AIMABLE=['attack','beat','edge','arc','dodge'];

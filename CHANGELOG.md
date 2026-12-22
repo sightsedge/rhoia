@@ -1,0 +1,121 @@
+# RHOIA changelog
+
+## 0.0.11a.4 — Stability
+- Reset skeletal transforms before every clip sample; blend from the outgoing displayed pose toward clean incoming samples. Avoid same-clip animation restarts and stale Almar skinned bounds.
+- Ground living Almar skill/stagger poses while preserving authored hop and physics-owned states.
+- Ordinary paid parries advance BA stage with existing stagger, hitstop and counterattack intact; mutual clashes still cancel and reset for no cost.
+
+## 0.0.11a.3 — Commitment
+- Full-body ready stance, lower-body articulation, locked joystick locomotion during BA while retaining input.
+- Pierce steps forward 0.60m; Reave continuous 120-degree sweep without midpoint hitstop; Impale gathers both hands, launches three level daggers and leaps back 0.80m. Movement collision-checked, no invulnerability, impact origin fixed before displacement.
+- Unified 3.2m BA target and hit range. Existing costs, damage, timings, clash and Discharge behavior retained.
+
+## 0.0.11a.2 — Martial Form
+- Left-handed Pierce (85-degree torso twist) and right-to-left 120-degree Reave; shared body/weapon phase sampler, return to ready.
+- Cosmetic interrupted weapon fall, collision sampling and slow dissolution. Ordinary locomotion 25% slower for all actors. Camera pitch 50°, distance 80% of original.
+- Preserve attack timing, damage, resource payment, projectile behavior, dodge and ragdoll mechanics.
+
+## 0.0.11a.1 — Martial Expression
+- Separate weapon proportions from hit reach: spear 2.2m, glaive 2.0m, thinner shafts and refined blades.
+- Weapons visibly form throughout windup, brighten at commitment and dissolve after execution or interrupted windup.
+- Dedicated Almar upper-body keyframes layered over existing locomotion; primitive fallback articulates the right arm, Knight fallback retains imported attack clips.
+- Impale windup previews share launch presentation with live projectiles; collision paths, travel range, timing, costs and damage unchanged.
+
+## 0.0.11a — Manifestation
+- Character-specific Pierce, Reave and Impale with 3/5/8 actual Arnaga costs; 4.5m target radius; empty-handed Almar.
+- Single-target thrust, 120-degree sweep and three swept collision-tested spearheads; one damage hit per target per volley. Melee parry/clash retained, projectiles cannot enter sword clashes.
+- Temporary golden weapon geometry, stage labels and collapse attack lock. Existing enemy attacks and active skill mechanics retained.
+
+## 0.0.10e.2 — Recovery Pacing
+- Real-time Recovery phases: 1s ease-in, 1.2s animated demonstration, 2s input; resolve on completion, mistake, release or timeout. Delayed chained bursts retain the same cinematic and complete before demonstration.
+- Unresolved post-launch flight at 5% simulation speed, smooth camera handoff and release; physical solver and landing position unchanged.
+- Preserve joystick pointer capture, anchor and live direction during Recovery and Reflex; dedicated right-half Reflex swipe area allows simultaneous input. Combat locks suppress movement until recovery or dodge completes.
+
+## 0.0.10e.1 — Recovery Refinement
+- Single enlarged Recovery diamond with animated 0.8-second demonstration and fade; two-second input window unchanged.
+- 14% corner radius with padded hit surface, continuous tracing and optional haptic feedback per accepted corner. Wrong order and premature release still fail.
+- Maintain cinematic speed through the extended demonstration, preserve force, landing and Recovery outcome rules.
+
+## 0.0.10e — Equilibrium
+- Refocus is one uninterrupted hold per level, preserving within-level Strain; unavailable at I. Player passive recovery reduced by one third.
+- Eight-direction Reflex with full swept checks against walls, props and living actors.
+- Force-induced ragdoll Recovery uses a real-time four-corner tracing QTE, seamlessly handed off from enemy Discharge contraction/burst. Correct trace gives a blue result and procedural airborne reorientation; wrong trace or timeout gives red and normal recovery. Physical displacement and collision resolution are unchanged; successful landing skips the stand-up and attack lock.
+
+## 0.0.10d — Composure
+- Distinct standby spacing for non-attacking enemies; larger role-aware personal space.
+- Destructible targets, BA drag range and selection line, joystick fallback at actual attack commitment.
+- Positive HP or Strain damage interrupts both sides, including Vanguard windups; mutual clashes remain damage-free.
+- Almar has 100 Arnaga units per round / 400 total. His own costs and passive recovery scale 4×; enemy damage, practitioner capacity and practitioner costs do not change.
+- Enlarged, animated hold-to-Refocus diamond. Continuous recovery at 100/s, two-second uninterrupted Collapse recovery, release or hit cancels. Displayed damage is floored.
+
+## 0.0.10c — Spatial Awareness
+- Unified character-specific BA acquisition, retention and facing radius (Almar: 3.15m); committed strike direction survives target loss.
+- Normal camera follows Almar at constant zoom; manual pan, Reflex and Discharge cinematics retained.
+- Reserved tactical positions, predicted ally motion, obstacle-aware steering and attack opportunity handoff.
+- Existing combat timing, Arnaga costs and Discharge physics retained.
+
+## 0.0.9 — Character Foundation
+- Original approved Almar prototype geometry, 174 cm, 25 joints, 20,954 triangles and 23 simulation-sampled skeletal clips. Custom GLB with independent skinned scarf and sword; original mesh unchanged.
+- Reuse three existing CC0 enemy placeholders; scale Swordsman/Vanguard/Skirmisher/Practitioner to 180/200/165/182 cm. Preserve gameplay colliders and combat timings. Anchor floating indicators to rendered character height.
+- Physical stride sampling, short locomotion blends, exact impact progress, dedicated stationary Collapse pose, ground-compensated vertical root tracks with no horizontal root motion. Fallback to knight or existing procedural renderer on load failure; pause HUD indicates custom Almar status.
+- No rigid-body physics, ragdoll or dynamic props yet. On-device rendering and animation feel require playtest.
+
+## 0.0.6 — Swordsmanship
+- Attack joins the hold/drag/release/cancel aiming system. Tap auto-selects a nearby visible enemy. I/II use a .45m-radius directional corridor, 1.85m reach with .30m target radius; only the selected enemy can take damage, rechecked against the fixed attack corridor and line of sight at impact. No retarget or damage to new entrants. III hits all enemies in a 120-degree cone at impact.
+- Windup .40/.40/.45s; impact follow-through .10/.10/.15s; recovery .20/.20/.30s. Damage 18/22/28, zero Strain, no additional cooldown. Graduated hitstop and provisional synthesized impact sounds, independent pause-menu SFX toggle.
+- 1.2s continuation window starts after full recovery, held attack aim and manual dodge preserve remaining time, cancel does not consume stage, offensive skills/Refocus reset; successful Reflex preserves the last completed stage, failure resets. Roman stage shown on Attack; weighted swing and target highlights.
+- No changes to enemy tuning, movement or Reflex timing. Headless combat checks passed; audio, browser, multitouch and balance require playtest.
+
+## 0.0.5a — Combat Tuning
+- Shared momentum solver for enemy locomotion (3.4m/s cap, same acceleration/braking and sharp pivots), independent guarded facing, directional footwork and collision-aware steering. Enemies brake before winding up; ordinary commit range 1.35m, special commit range 1.9m.
+- Special strike: 2.4m cone from final attack origin, 120 degrees, .45s windup; .25s limited tracking (180 degrees/s), followed by .20s locked .6m collision-checked lunge. Telegraph previews the collision-clamped final origin. Normal strikes unchanged.
+- Arnaga Reflex distance 2.5m; safe-route checks, .9s window, 8 Strain, 18 HP failure damage and special cadence unchanged. No changes to Almar's movement parameters. Browser/mobile playtest still needed.
+
+## 0.0.5 — Weight & Instinct
+- Landscape-only orientation overlay; portrait and hidden document suspend simulation and QTE clock, release inputs and preserve manual pause state.
+- Run cap 3.6m/s, gradual acceleration/braking, reduced speed through turns, braking before >90° pivots. Dodge and lunges remain committed motions.
+- Normal enemy windup .40s; special .55s, every third attack starting with the second. Distinct amber telegraph. Actual contact at Strain I/II may trigger Arnaga Reflex. No prompt on miss, manual dodge, high Strain or absence of safe escape route.
+- .18s cinematic lead, 15% simulation speed, .9s real-time swipe window, 35% camera distance reduction. Correct swipe performs 2m collision-checked dodge for 8 Strain; wrong swipe or timeout deals 18 actual HP without adding Strain. Temporary HP display, energy trail, smooth camera recovery.
+- Normal Strain thresholds, skills and engagement rules preserved. Timings/cadence provisional. Actual device orientation, swipe ergonomics and FPS require playtesting.
+
+## 0.0.4 — Presentation & Readability
+- Removed title/build/debug from gameplay; pause menu contains title, version, renderer, FPS, resume, restart, fullscreen, voice toggle and controls. Minimal encounter counter and temporary victory status.
+- Larger uniformly spaced skill buttons with a larger primary attack. Diamond retained as Refocus and moved to clear top-left space.
+- Right-side empty-space drag pans the camera with bounded offsets and smooth return; movement and skill pointer controls retain priority. Subtle engagement/discharge zoom and restrained discharge shake share the same frame with the overlay.
+- Dialogue and damage text use live actor references and the same camera projection; stacked text above character heads follows movement and knockback, including after camera panning. Added occasional provisional enemy subtitle barks; synthesized speech remains Almar-only.
+- Added preliminary sword anticipation/follow-through, Refocus posture, dodge lean, and enemy stride/weapon/recoil visuals. No changes to damage, Strain thresholds, AI engagement rules, action timings or skill definitions.
+- Direct math and static integration checks; full browser and touchscreen validation remains required. Art and audio remain placeholders.
+
+## 0.0.3 — Power & Presence
+- Four equal internal Strain bands; diamond shows level and next-threshold progress, doubles as Refocus, displays channel and Collapse cracks.
+- Passive recovery cannot descend levels. Refocus drops exactly one level to 0%; Collapse returns to IV 0%, without healing HP. No Refocus cooldown; 1s/50% movement or 2s/35% in Collapse, interruptible.
+- Each upward threshold produces escalating radial damage, stagger, knockback, flash, aura, vibration and provisional dialogue. Multiple crossings emit each pulse; Collapse has a distinct non-damaging break effect.
+- Arnaga power scales with pre-cast level; recovery commitment increases. Collapse normal speed is 65%. No input disruption.
+- Fixed three-swordsman encounter replaces escalating waves. Enemies lock on, maintain spacing, circle, commit, telegraph directional attacks, recover and retreat. One attack slot normally, two in Collapse. Higher Strain increases spacing.
+- Tuning and voice lines are provisional. Device speech depends on browser support; subtitles always available. Full runtime, multitouch, AI and balance require playtesting. No skill redesign.
+
+## 0.0.2 — Combat prototype
+- Added six actions, directional skill aiming, tap auto-targeting, cancel zone, cooldown feedback, combo, dodge, and interruptible Refocus.
+- Added enemy waves, attack windup indicators, stagger, damage numbers, collision-checked lunges and preliminary sword animation.
+- Implemented Strain, Collapse and exposed HP, with provisional damage/recovery values. Normal Refocus: 1s at 50% movement; Collapse: 2s at 35% movement. No HP healing yet.
+- Preserved 0.0.1c camera and floating movement joystick. Skills and their tuning are defined separately.
+- Combat math tested directly; rendering, multitouch, AI and balance still require browser playtesting. Enemy pathfinding is simple obstacle steering; skill art and effects are placeholders.
+
+## 0.0.1c — Mobile controls & camera
+- Switched Babylon and legacy WebGL to a 58° elevated perspective camera (34° vertical field of view), with the same heading and target framing. Software Canvas fallback uses a matching elevated orthographic approximation.
+- Larger floating joystick anchors to each new touch in the lower-left 55% of the screen, retains its last anchor after release, and resets on resize/reset. Right side remains clear for future combat controls.
+- Removed WASD label from mobile HUD; keyboard support remains for developer testing.
+- Preserved player speed, acceleration, collision, beacon logic and engine version.
+- Added control and camera math regression checks. On-device visual and touch testing remains required.
+
+## 0.0.1b — Babylon migration (development)
+- Added Babylon.js 8.47.2 as the primary renderer, loaded from a version-pinned CDN.
+- Preserved original movement, collision, camera framing, input, arena geometry, beacons and HUD logic.
+- Separated geometry, world, player, input, rendering and bootstrap modules.
+- Kept original WebGL/Canvas rendering as an explicitly labeled startup fallback.
+- Added a renderer indicator and movement/collision regression tests.
+
+Known limitations: Babylon requires a reachable CDN and WebGL; fallback is not evidence that Babylon works. No offline install or combat yet. Babylon visuals and actual mobile performance require playtesting. The CDN is not vendored; a production build should bundle the dependency.
+
+## 0.0.1 — Movement prototype
+- Dependency-free 3D courtyard, Almar placeholder, joystick and keyboard movement, collision, three beacons, reset, pause and FPS.

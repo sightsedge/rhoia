@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {CHARACTER_ROLES,actionClip} from '../src/character-state.js';
+const manifest=JSON.parse(readFileSync(new URL('../assets/characters/manifest.json',import.meta.url),'utf8'));
+const bytes=readFileSync(new URL('../assets/characters/Almar.glb',import.meta.url));
+const j=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString());
+const binStart=28+bytes.readUInt32LE(12);
+test('original Almar GLB has valid header, geometry and skin',()=>{assert.equal(bytes.toString('ascii',0,4),'glTF');assert.equal(bytes.readUInt32LE(4),2);assert.equal(bytes.readUInt32LE(8),bytes.length);assert.equal(bytes.length,manifest.Almar.bytes);assert.equal(j.skins[0].joints.length,25);assert.equal(j.meshes.length,3);assert.equal(j.meshes.reduce((n,m)=>n+m.primitives.reduce((t,p)=>t+j.accessors[p.indices].count/3,0),0),20954);assert.ok(j.bufferViews.every(v=>v.byteOffset+v.byteLength<=j.buffers[0].byteLength));});
+test('all gameplay clips are present with complete joint rotations',()=>{const clips=new Set(j.animations.map(a=>a.name));assert.equal(clips.size,23);for(const c of manifest.Almar.clips)assert.ok(clips.has(c));for(const id of ['attack','beat','edge','arc','focus','dodge','reflex'])for(let stage=1;stage<=3;stage++)assert.ok(clips.has(actionClip(id,stage)));for(const a of j.animations){assert.equal(a.channels.filter(c=>c.target.path==='rotation').length,25);const c=a.channels.find(c=>c.target.path==='translation');assert.equal(c.target.node,0);const v=j.accessors[a.samplers[c.sampler].output];const start=binStart+j.bufferViews[v.bufferView].byteOffset;for(let i=0;i<v.count;i++){assert.equal(bytes.readFloatLE(start+i*12),0);assert.equal(bytes.readFloatLE(start+i*12+8),0);assert.ok(Number.isFinite(bytes.readFloatLE(start+i*12+4)));}}});
+test('all roles point to packaged rigs, with fallback for Almar',()=>{for(const r of Object.values(CHARACTER_ROLES))assert.ok(manifest[r.model]);assert.ok(manifest[CHARACTER_ROLES.almar.fallback]);});

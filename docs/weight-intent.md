@@ -1,0 +1,7 @@
+# Weight & Intent — 0.0.10b
+
+Attack gestures select a visible opponent in an eight-metre directional search. Tap retains the selected actor until death or an explicit switch. Physical engagement and short footwork remain bounded (2.65m acquire / 3.15m release). Dragging no longer emits a sword aim shape. Ordinary strike hit geometry remains spatial internally. Enemy navigation adds size-aware soft personal space and tests attack lanes; committed strikes do not use separation steering.
+
+Arnaga cost and skill cooldown are committed at impact, not windup. Power uses pre-expenditure Strain. Thresholds caused by the technique are queued on its action and emitted after recovery or interruption after impact. Incoming damage threshold crossings remain immediate and can interrupt an action; already-paid thresholds are retained. Reflex costs on successful evasion and queues its own burst until the evasion ends. Discharge retains post-physics attack locks. Misses still cost the full amount. All enemy telegraphs restored. Normal sword contact uses the existing 190ms mutual contact window and collision-clamped, mass-weighted recoil over .24s; no damage or extra Discharge lock. Blade-mesh collision is not implemented.
+
+Basic durations 1.00/1.05/1.35s, Beat .48, Edge .85, Arc 1.20, riposte .52. Enemy archetype windups and recoveries slowed separately. Dodge and Refocus unchanged. Values provisional, subject to mobile playtesting.
