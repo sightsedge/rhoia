@@ -513,12 +513,12 @@ function tickProps(dt){
 // Keep interruption dissolution presentation-only; the existing simulation
 // retains its exact commitment, collision and expenditure order.
 export function updateCombat(dt,input){
- const before=combat.action,forming=before?.id==='attack'&&!before.hit;
- const snapshot=forming?{...before,origin:{...before.origin}}:null;
- const oldPlayer=forming?{x:player.x,z:player.z,rigPose:player.rigPose,manifestationHand:player.manifestationHand}:null;
+ const before=combat.action,dropping=before?.id==='attack'&&(!before.hit||before.spec?.manifestation!=='projectile');
+ const snapshot=dropping?{...before,origin:{...before.origin}}:null;
+ const oldPlayer=dropping?{x:player.x,z:player.z,rigPose:player.rigPose,manifestationHand:player.manifestationHand}:null;
  if(combat.manifestationFade&&!advanceWeaponDrop(combat.manifestationFade,dt,(x,z,r)=>valid(x,z,r)&&!propBlocked(world.dynamic,x,z,r)))combat.manifestationFade=null;
  updateCombatStep(dt,input);
- if(forming&&combat.action!==before&&!before.manifestationCommitted){const poses=manifestationVisuals(oldPlayer,snapshot);if(poses.length)combat.manifestationFade=newWeaponDrop(poses,snapshot.dir);}
+ if(dropping&&combat.action!==before&&(!before.manifestationCommitted||before.spec?.manifestation!=='projectile'&&before.t<before.duration-1e-8)){const poses=manifestationVisuals(oldPlayer,snapshot);if(poses.length)combat.manifestationFade=newWeaponDrop(poses,snapshot.dir);}
 }
 function updateCombatStep(dt,input){
  if(combat.hitstop>0&&!combat.v.dead&&!combat.reflex){combat.hitstop=Math.max(0,combat.hitstop-dt);return;}

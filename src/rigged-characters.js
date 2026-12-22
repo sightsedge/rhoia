@@ -46,7 +46,7 @@ export class RiggedCharacters{
  begin(){for(const i of this.instances.values())i.seen=false;}
  create(actor,role){
   const style=CHARACTER_ROLES[role];if(!style||this.failedActors.has(actor))return null;
-  const model=[style.model,style.fallback].find(m=>m&&this.assets.has(m)&&!this.failedModels.has(role+':'+m)),asset=this.assets.get(model);if(!asset)return null;
+  const model=(role==='almar'?[style.model]:[style.model,style.fallback]).find(m=>m&&this.assets.has(m)&&!this.failedModels.has(role+':'+m)),asset=this.assets.get(model);if(!asset)return null;
   const B=this.B,prefix='rig:'+role+':'+(++this.serial)+'|';let entry,root;
   try{
    // Use actual mesh clones, not GPU instances, so each actor owns its skeleton.
@@ -84,7 +84,7 @@ export class RiggedCharacters{
    }
    const item={role,model,asset,root,entry,groups,materials,scale,headNode,headRest,headScale:headRest?proportion.headScale:1,poseTracks,
     clip:null,key:null,since:0,lastTime:0,seen:true,blend:null,blendTime:0,gait:null,logicalGait:'',staggerStart:0,staggerLast:0,visualYaw:null};
-   item.anatomy=bindAnatomicalRig(B,root,entry,role);if(!item.anatomy)this.errors.push(role+': incomplete anatomical mapping');addPhysicsTracks(item);
+   item.anatomy=bindAnatomicalRig(B,root,entry,role);if(!item.anatomy){this.errors.push(role+': incomplete anatomical mapping');if(role==='almar')throw Error('Custom Almar requires mapped joints for Martial Form');}addPhysicsTracks(item);
    root.position.y=-asset.spec.minY*scale;item.groundReference=footHeight(item);item.physicsOwned=false;
    this.instances.set(actor,item);return item;
   }catch(error){entry?.dispose?.();root?.dispose?.();this.errors.push(role+': '+error.message);this.failedModels.add(role+':'+model);console.warn('Rig clone unavailable',error);if(style.fallback&&model!==style.fallback)return this.create(actor,role);this.failedActors.add(actor);return null;}
@@ -96,7 +96,6 @@ export class RiggedCharacters{
   // The procedural override never compounds across frames.
   const outgoingMartial=item.martialBase?captureLocalPose(item):null;
   if(item.martialBase){for(const {node,value} of item.martialBase)node.rotationQuaternion?.copyFrom(value);item.martialBase=null;}
-  if(state.martial?.form&&(item.model!=='Almar'||!item.anatomy)){item.root.setEnabled(false);item.clip=null;item.key=null;return false;}
   if(state.martial&&(item.model!=='Almar'||!item.anatomy))state={...state.martialFallback,lean:0};
   const {root,asset,scale}=item,reset=time<item.lastTime;
   root.setEnabled(true);
