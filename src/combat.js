@@ -152,8 +152,10 @@ function clash(e){
  bladeContact(e,'CLASH');combat.action=null;combat.buffer=null;resetCombo();combat.playerStagger=Math.max(combat.playerStagger,.30);
  stopStrike(e);e.stagger=Math.max(e.stagger,.32);e.attackCD=.42;e.parryCD=Math.max(e.parryCD||0,.65);
 }
-function enemyParry(e){
- bladeContact(e,'PARRIED');combat.action=null;combat.buffer=null;resetCombo();combat.playerStagger=Math.max(combat.playerStagger,.22);
+function enemyParry(e,a){
+ // A paid, ordinarily parried strike still completes its combo stage.
+ // Mutual clashes and damage interruptions retain their existing resets.
+ bladeContact(e,'PARRIED');combat.action=null;combat.buffer=null;finishAttack(a.combo);combat.playerStagger=Math.max(combat.playerStagger,.22);
  e.mode='counter';e.timer=.16;e.committedAttack=null;e.vx=e.vz=0;e.lungeRemaining=0;e.parryCD=2.1;e.attackCD=0;
 }
 // Select a single first contact before mutating props or paying a canceled clash.
@@ -186,7 +188,7 @@ function impact(a){
  }
  if(melee&&combat.grace<=0&&!a.riposte){
   const parryTarget=contact.victims.find(e=>e.mode==='parry'&&facingEachOther(player,e,a.dir,facing(e.yaw)));
-  if(parryTarget){enemyParry(parryTarget);return;}
+  if(parryTarget){enemyParry(parryTarget,a);return;}
  }
  let count=0;
  const victims=contact?.victims||combat.enemies.filter(e=>e.hp>0&&shapeHit(s,origin.x,origin.z,a.dir,e.x,e.z,.30)&&clear(origin.x,origin.z,e.x,e.z));

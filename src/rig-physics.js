@@ -79,6 +79,9 @@ export function addPhysicsTracks(item){
 // Start from immutable local transforms before every recovery sample. Otherwise
 // unkeyed translations are blended toward their own previous blended value.
 export function resetLocalPose(item){for(const b of item.poseTracks)if(b.target[b.property]?.copyFrom)b.target[b.property].copyFrom(b.rest);}
+// All unkeyed properties, including pelvis translations, must be reset on
+// EVERY sample, not only on a clip switch. A transition snapshot is immutable.
+export function sampleLocalPose(item,group,frame){resetLocalPose(item);if(item.headRest)item.headNode.scaling.copyFrom(item.headRest);group.goToFrame(frame);}
 export function captureLocalPose(item){return item.poseTracks.filter(b=>b.property!=='scaling').map(b=>({...b,value:b.target[b.property].clone()}));}
 export function blendLocalPose(B,snapshot,progress){const p=Math.max(0,Math.min(1,progress)),f=p*p*(3-2*p);for(const b of snapshot){const value=b.target[b.property];if(value?.copyFrom)value.copyFrom(b.property==='rotationQuaternion'?B.Quaternion.Slerp(b.value,value,f):B.Vector3.Lerp(b.value,value,f));}}
 export function footHeight(item){const rig=item.anatomy;if(!rig)return null;const feet=['toeL','toeR'].map(k=>rig.joints[k].computeWorldMatrix(true).getTranslation().y);return feet.every(Number.isFinite)?Math.min(...feet):null;}

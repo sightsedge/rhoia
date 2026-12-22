@@ -1,5 +1,10 @@
 # RHOIA changelog
 
+## 0.0.11a.4 — Stability
+- Reset skeletal transforms before every clip sample; blend from the outgoing displayed pose toward clean incoming samples. Avoid same-clip animation restarts and stale Almar skinned bounds.
+- Ground living Almar skill/stagger poses while preserving authored hop and physics-owned states.
+- Ordinary paid parries advance BA stage with existing stagger, hitstop and counterattack intact; mutual clashes still cancel and reset for no cost.
+
 ## 0.0.11a.3 — Commitment
 - Full-body ready stance, lower-body articulation, locked joystick locomotion during BA while retaining input.
 - Pierce steps forward 0.60m; Reave continuous 120-degree sweep without midpoint hitstop; Impale gathers both hands, launches three level daggers and leaps back 0.80m. Movement collision-checked, no invulnerability, impact origin fixed before displacement.

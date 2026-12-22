@@ -2,7 +2,7 @@ import {martialQuaternion} from './martial-motion.js';
 import {manifestationMeshHidden} from './manifestation.js';
 import {CHARACTER_ROLES} from './character-state.js';
 import {headProportion,assetClip,gaitProfile,stepGait,selectGait,blendSpan} from './character-motion.js';
-import {bindAnatomicalRig,captureRigPose,renderRagdoll,addPhysicsTracks,resetLocalPose,captureLocalPose,blendLocalPose,footHeight,groundLift} from './rig-physics.js';
+import {bindAnatomicalRig,captureRigPose,renderRagdoll,addPhysicsTracks,resetLocalPose,captureLocalPose,blendLocalPose,footHeight,groundLift,sampleLocalPose} from './rig-physics.js';
 const LOADER_VERSION='8.47.2';
 const LOADER_URL='https://cdn.jsdelivr.net/npm/babylonjs-loaders@'+LOADER_VERSION+'/babylonjs.loaders.min.js';
 const assetBase=new URL('../assets/characters/',import.meta.url);
@@ -66,6 +66,9 @@ export class RiggedCharacters{
    else this.errors.push(role+': head joint unavailable for proportion correction');
    for(const mesh of root.getChildMeshes(false)){
     mesh.isPickable=false;
+    // Skinned bounds from the rest pose can become stale in procedural
+    // poses. Keep Almar's skin submitted; hidden weapon meshes stay disabled.
+    if(role==='almar'&&mesh.skeleton)mesh.alwaysSelectAsActiveMesh=true;
     const name=mesh.name;
     if(manifestationMeshHidden(role,model,name))mesh.setEnabled(false);
     if(name.includes('Knight_Helmet')||name.includes('Barbarian_Hat'))mesh.setEnabled(style.helmet);
@@ -92,10 +95,8 @@ export class RiggedCharacters{
  draw(actor,role,state,time){
   const item=this.instances.get(actor)||this.create(actor,role);if(!item)return false;
   item.seen=true;
-  // Restore the underlying gait sample before sampling or capturing a blend.
-  // The procedural override never compounds across frames.
-  const outgoingMartial=item.martialBase?captureLocalPose(item):null;
-  if(item.martialBase){for(const {node,value,property='rotationQuaternion'} of item.martialBase)node[property]?.copyFrom(value);item.martialBase=null;}
+  // The outgoing rendered pose is still intact here. Capture it only on a
+  // transition; the incoming pose is rebuilt from immutable rest tracks.
   if(state.martial&&(item.model!=='Almar'||!item.anatomy))state={...state.martialFallback,lean:0};
   const {root,asset,scale}=item,reset=time<item.lastTime;
   root.setEnabled(true);
@@ -136,40 +137,35 @@ export class RiggedCharacters{
   if(item.clip!==clip||item.key!==key||reset||newStagger){
    const span=state.recover?0:blendSpan(state);
    item.blendTime=span;
-   item.blend=item.clip&&span>0&&!reset?(outgoingMartial||captureLocalPose(item)):null;
-   if(item.clip)item.groups.get(item.clip)?.stop();
-   // Avoid pose residue on joints not keyed by the next clip.
-   const active=new Map();
-   for(const {target,animation} of group.targetedAnimations){let set=active.get(target);if(!set)active.set(target,set=new Set());set.add(animation.targetProperty);}
-   for(const b of item.poseTracks)if(!active.get(b.target)?.has(b.property))b.target[b.property].copyFrom(b.rest);
-   group.start(false,1,group.from,group.to);group.pause();
+   item.blend=item.clip&&span>0&&!reset?captureLocalPose(item):null;
+   // A new action key on the same paused clip changes the blend clock,
+   // not its playback lifetime. Avoid unnecessary stop/start churn.
+   if(item.clip!==clip||reset){if(item.clip)item.groups.get(item.clip)?.stop();group.start(false,1,group.from,group.to);group.pause();}
    item.clip=clip;item.key=key;item.since=time;
    item.staggerStart=state.staggerRemaining||0;
   }
   item.lastTime=time;item.staggerLast=state.staggerRemaining||0;
   const seconds=Math.max(.001,(group.to-group.from)/(group.targetedAnimations[0]?.animation.framePerSecond||60));
   const progress=gaitActive&&profile?item.gait.progress:state.idle?((time/seconds)%1+1)%1:state.staggerRemaining!==undefined?Math.min(1,Math.max(0,1-state.staggerRemaining/Math.max(.001,item.staggerStart))):state.oneShot?Math.min(1,Math.max(0,(time-item.since)/seconds)):Math.min(1,Math.max(0,state.progress??0));
-  // Restore before sampling so applying a static proportion never compounds.
-  if(item.headRest)item.headNode.scaling.copyFrom(item.headRest);
-  group.goToFrame(group.from+(group.to-group.from)*progress);
-  if(item.blend){const t=Math.min(1,Math.max(0,(time-item.since)/Math.max(.001,item.blendTime))),f=t*t*(3-2*t);
-   for(const b of item.blend){const value=b.target[b.property];if(value?.copyFrom)value.copyFrom(b.property==='rotationQuaternion'?this.B.Quaternion.Slerp(b.value,value,f):this.B.Vector3.Lerp(b.value,value,f));}
-   if(t>=1)item.blend=null;
-  }
+  // Never sample into a previously blended or articulated pose. In
+  // particular Almar's clips do not key the pelvis translation at all.
+  sampleLocalPose(item,group,group.from+(group.to-group.from)*progress);
+  if(item.blend){const t=Math.min(1,Math.max(0,(time-item.since)/Math.max(.001,item.blendTime)));blendLocalPose(this.B,item.blend,t);if(t>=1)item.blend=null;}
   if(item.recoveryPose&&state.recover)blendLocalPose(this.B,item.recoveryPose,Math.min(1,(state.progress||0)/.72));
   if(state.martial&&item.anatomy){
-   item.martialBase=[];
-   const pelvis=item.anatomy.joints.pelvis;if(pelvis?.position&&Number.isFinite(state.martial.pelvisDrop)){item.martialBase.push({node:pelvis,property:'position',value:pelvis.position.clone()});pelvis.position.y-=state.martial.pelvisDrop*state.martial.weight;}
+   const pelvis=item.anatomy.joints.pelvis;if(pelvis?.position&&Number.isFinite(state.martial.pelvisDrop))pelvis.position.y-=state.martial.pelvisDrop*state.martial.weight;
    for(const [joint,angles] of Object.entries(state.martial.rotations)){
     const node=item.anatomy.joints[joint],q=node?.rotationQuaternion;if(!q?.clone)continue;
-    const value=q.clone();item.martialBase.push({node,value});
-    q.copyFrom(this.B.Quaternion.Slerp(value,new this.B.Quaternion(...martialQuaternion(angles)),state.martial.weight));
+    q.copyFrom(this.B.Quaternion.Slerp(q,new this.B.Quaternion(...martialQuaternion(angles)),state.martial.weight));
    }
   }
   if(item.headRest)item.headNode.scaling.scaleInPlace(item.headScale);
   if(!state.recover){
-   // Ground safety net is visual only, never changes gameplay position.
-   const lift=state.loop?groundLift(item.groundReference,footHeight(item),CHARACTER_ROLES[role].height):0;if(lift>0)root.position.y+=lift;
+   // Ground all living Almar poses, not just looping gait. Death and
+   // ragdoll/recovery keep their own floor/physics reference. Add authored
+   // jump height AFTER grounding, never blend it into local bone offsets.
+   const grounded=state.loop||(role==='almar'&&!state.clip?.startsWith('Death'));
+   const lift=grounded?groundLift(item.groundReference,footHeight(item),CHARACTER_ROLES[role].height):0;if(lift>0)root.position.y+=lift;
    if(state.martial?.rootLift>0)root.position.y+=state.martial.rootLift;
    item.physicsSource=null;item.ragReference=null;item.wasRagdoll=false;captureRigPose(this.B,item,actor);
   }
