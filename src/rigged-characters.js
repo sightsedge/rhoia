@@ -150,7 +150,6 @@ export class RiggedCharacters{
   // Never sample into a previously blended or articulated pose. In
   // particular Almar's clips do not key the pelvis translation at all.
   sampleLocalPose(item,group,group.from+(group.to-group.from)*progress);
-  if(item.blend){const t=Math.min(1,Math.max(0,(time-item.since)/Math.max(.001,item.blendTime)));blendLocalPose(this.B,item.blend,t);if(t>=1)item.blend=null;}
   if(item.recoveryPose&&state.recover)blendLocalPose(this.B,item.recoveryPose,Math.min(1,(state.progress||0)/.72));
   if(state.martial&&item.anatomy){
    const pelvis=item.anatomy.joints.pelvis;if(pelvis?.position&&Number.isFinite(state.martial.pelvisDrop))pelvis.position.y-=state.martial.pelvisDrop*state.martial.weight;
@@ -159,6 +158,9 @@ export class RiggedCharacters{
     q.copyFrom(this.B.Quaternion.Slerp(q,new this.B.Quaternion(...martialQuaternion(angles)),state.martial.weight));
    }
   }
+  // Construct the complete incoming pose BEFORE blending. Blending first
+  // would apply a second martial crouch on top of the outgoing crouch.
+  if(item.blend){const t=Math.min(1,Math.max(0,(time-item.since)/Math.max(.001,item.blendTime)));blendLocalPose(this.B,item.blend,t);if(t>=1)item.blend=null;}
   if(item.headRest)item.headNode.scaling.scaleInPlace(item.headScale);
   if(!state.recover){
    // Ground all living Almar poses, not just looping gait. Death and
