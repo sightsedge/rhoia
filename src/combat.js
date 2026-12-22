@@ -2,7 +2,7 @@ import {ENGAGEMENT,engagementTarget,directionTo,RECOVERY,locked,lockRecovery,tic
 import {BODY_MASS} from './anatomy.js';
 import {enemyCharacterState} from './character-state.js';
 import {applyImpulse,startDeath,stepPhysics,physicsBusy,applyContactImpulse,armQuickRecovery} from './body-physics.js';
-import {drawPhysicsProxy} from './physics-proxy.js';
+import {drawPhysicsProxy,drawPinnedProxy} from './physics-proxy.js';
 import { player, updatePlayer } from './player.js';
 import {startDischargeCinema} from './fluidity.js';
 import {commitmentMotion} from './martial-motion.js';
@@ -405,7 +405,7 @@ function updateEnemies(dt,slowOnly=false){
  for(const e of combat.enemies){
   if(e.hp<=0||e===combat.reflex?.attacker||(slowOnly&&e.mode!=='guard'))continue;e.parryCD=Math.max(0,(e.parryCD||0)-dt);e.walkBlend=Math.max(0,e.walkBlend-dt*7);e.flash=Math.max(0,e.flash-dt);e.attackCD=Math.max(0,e.attackCD-dt);
   if(e.v&&!slowOnly){e.focusCD=Math.max(0,e.focusCD-dt);for(const id of Object.keys(e.skillCD))e.skillCD[id]=Math.max(0,e.skillCD[id]-dt);if(e.v.collapsed)e.collapseTime+=dt;if(e.mode!=='focus')tickVitals(e.v,dt);if(!['windup','recovery','dodge'].includes(e.mode)){e.comboTimer=Math.max(0,e.comboTimer-dt);if(!e.comboTimer)e.combo=0;}}
-  if(e.pin){e.vx=e.vz=0;e.walkBlend=0;e.openTime=0;continue;}
+  if(e.pin){e.vx=e.vz=0;e.walkBlend=0;e.openTime=0;e.stagger=Math.max(0,e.stagger-dt);continue;}
   if(locked(e)||e.stagger>0){if(['windup','recovery','parry','counter'].includes(e.mode))stopStrike(e);e.stagger=Math.max(0,e.stagger-dt);e.vx=e.vz=0;e.openTime=0;continue;}
   const profile=enemyType(e),desired=preferredDistance(level,e);
   const dx=player.x-e.x,dz=player.z-e.z,d=Math.hypot(dx,dz),ux=dx/Math.max(.001,d),uz=dz/Math.max(.001,d);
@@ -660,7 +660,7 @@ export function drawEnemies(r,time){
  for(const e of combat.enemies){
   if(r.drawCharacter?.(e,e.type||'swordsman',enemyCharacterState(e,time),time)){if(e.hp>0)r.draw(obj('disc',e.x,.045,e.z,e.type==='vanguard'?1.12:.79,.022,e.type==='vanguard'?.91:.67,'#2b2724'));continue;}
   if(e.physics?.points){drawPhysicsProxy(r,e,e.type||'swordsman');continue;}
-  if(e.hp<=0)continue;if(e.type&&e.type!=='swordsman'){drawArchetype(r,e);continue;}
+  if(e.hp<=0)continue;if(e.pin&&drawPinnedProxy(r,e,e.type||'swordsman'))continue;if(e.type&&e.type!=='swordsman'){drawArchetype(r,e);continue;}
   const c=e.flash>0?'#f3d4b6':e.mode==='windup'?'#bd6754':e.mode==='commit'?'#946053':e.mode==='retreat'?'#665953':'#774b42',body=e.stagger>0?'#a28d70':c;
   r.draw(obj('disc',e.x,.045,e.z,.79,.022,.67,'#2b2724'));
   const stride=Math.sin(e.walkPhase)*e.walkBlend,bob=Math.abs(stride)*.055,recoil=e.flash/.18*.12,wind=e.mode==='windup'?Math.max(0,Math.min(1,1-e.timer/enemyAttack(e).windup)):0,follow=e.mode==='recovery'?e.timer/.65:0;

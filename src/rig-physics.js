@@ -88,16 +88,28 @@ export function footHeight(item){const rig=item.anatomy;if(!rig)return null;cons
 export function groundLift(reference,current,height){return Number.isFinite(reference)&&Number.isFinite(current)?Math.min(height,Math.max(0,reference-current-.015)):0;}
 
 
-// Visual-only restrained crouch. Derive limb lengths from the sampled rig,
-// keep both feet on the floor, lower the torso and bend the knees forward.
-// It uses the same world-pose solver as the ragdoll renderer, not physics.
+// Visual-only one-knee restraint, derived from actual sampled joint lengths.
+// The right leg settles back while the left foot supports the torso. No
+// simulated actor translation or ragdoll is created by this presentation.
 export function restrainedPoints(reference,yaw,height,remaining,duration){
- const points=Object.fromEntries(Object.entries(reference).map(([k,p])=>[k,p.slice()])),f=Math.min(1,(duration-remaining)/.14),r=Math.max(0,Math.min(1,remaining/.18)),weight=Math.max(0,f*r),drop=height*.19*weight,forward=[Math.sin(yaw),0,Math.cos(yaw)],sway=.014*weight*Math.sin((duration-remaining)*13);
+ const points=Object.fromEntries(Object.entries(reference).map(([k,p])=>[k,p.slice()])),clamp=v=>Math.max(0,Math.min(1,v)),smooth=v=>{v=clamp(v);return v*v*(3-2*v);},weight=smooth((duration-remaining)/.14)*smooth(remaining/.18);
+ if(weight<1e-8)return points;
+ const forward=[Math.sin(yaw),0,Math.cos(yaw)],sway=.014*weight*Math.sin((duration-remaining)*13);
+ const leg=(side,drop)=>{
+  const hip=add(reference['hip'+side],add([0,-drop,0],mul(forward,sway))),a=reference['hip'+side],b=reference['knee'+side],c=reference['ankle'+side],l1=len(sub(b,a)),l2=len(sub(c,b));
+  let ankle=add(c,mul(forward,height*weight*(side==='L'?.08:-.23)));
+  // A rig with shorter legs must never be stretched to reach the nominal
+  // kneeling foot position. Clamp the horizontal shift if necessary.
+  if(len(sub(ankle,hip))>l1+l2-.001){const dy=ankle[1]-hip[1],max=Math.sqrt(Math.max(0,(l1+l2-.001)**2-dy*dy)),flat=[ankle[0]-hip[0],0,ankle[2]-hip[2]],n=len(flat);if(n>max&&n>.0001){const v=mul(flat,max/n);ankle=[hip[0]+v[0],ankle[1],hip[2]+v[2]];}}
+  const axis=norm(sub(ankle,hip)),d=Math.max(Math.abs(l1-l2)+.001,Math.min(l1+l2-.001,len(sub(ankle,hip)))),along=(l1*l1-l2*l2+d*d)/(2*d),bend=norm(sub(forward,mul(axis,dot(forward,axis))));
+  return {hip,ankle,knee:add(add(hip,mul(axis,along)),mul(bend,Math.sqrt(Math.max(0,l1*l1-along*along))))};
+ };
+ let drop=height*.225*weight,legs={L:leg('L',drop),R:leg('R',drop)};
+ // Ground clearance for the kneeling knee varies by imported rig.
+ const floor=Math.min(reference.toeL[1],reference.toeR[1]),minKnee=floor+height*.035;
+ for(let i=0;i<8&&Math.min(legs.L.knee[1],legs.R.knee[1])<minKnee&&drop>0;i++){drop*=.9;legs={L:leg('L',drop),R:leg('R',drop)};}
  for(const [k,p] of Object.entries(points))if(!/^(knee|ankle|toe)/.test(k)){p[1]-=drop;p[0]+=forward[0]*sway;p[2]+=forward[2]*sway;}
- for(const side of ['L','R']){
-  const hip=points['hip'+side],ankle=points['ankle'+side],a=reference['hip'+side],b=reference['knee'+side],c=reference['ankle'+side],l1=len(sub(b,a)),l2=len(sub(c,b)),axis=norm(sub(ankle,hip)),d=Math.max(Math.abs(l1-l2)+.001,Math.min(l1+l2-.001,len(sub(ankle,hip)))),along=(l1*l1-l2*l2+d*d)/(2*d),bend=norm(sub(forward,mul(axis,dot(forward,axis))));
-  points['knee'+side]=add(add(hip,mul(axis,along)),mul(bend,Math.sqrt(Math.max(0,l1*l1-along*along))));
- }
+ for(const side of ['L','R']){const l=legs[side];points['hip'+side]=l.hip;points['knee'+side]=l.knee;points['ankle'+side]=l.ankle;points['toe'+side]=add(reference['toe'+side],sub(l.ankle,reference['ankle'+side]));}
  return points;
 }
 export function renderRestrained(B,item,actor,pin){
