@@ -1,6 +1,6 @@
 import { AIMABLE, SKILLS } from './skills.js';
 import { screenDirection } from './combat-math.js';
-import { aimDirection, available, cast, nextAttackStage, setAttackAiming, canBuffer, requestCast, clearCombatBuffer, highlightTarget, selectTarget, stopRefocus } from './combat.js';
+import { aimDirection, available, cast, nextAttackStage, setAttackAiming, canBuffer, requestCast, clearCombatBuffer, highlightTarget, selectTarget, stayPreview, stopRefocus } from './combat.js';
 import { readInput } from './input.js';
 export let aiming=null;
 let enabled=false,focusPointer=null;
@@ -12,8 +12,9 @@ function update(e){
  const a=aiming;if(!a)return;const dx=e.clientX-a.x,dy=e.clientY-a.y,d=Math.hypot(dx,dy),cap=a.radius;
  if(d>7){a.dragged=true;a.dir=screenDirection(dx,dy)||a.dir;}else if(a.dragged){a.dir=screenDirection(dx,dy)||a.dir;}
  if(a.id==='attack'&&a.dragged)a.highlight=highlightTarget(a.dir);
+ if(a.id==='stay')a.highlight=stayPreview(a.dragged?a.dir:null).target;
  a.cancel=overCancel(e.clientX,e.clientY);
- const k=Math.max(cap,d);stick.style.setProperty('--dx',dx/k*cap+'px');stick.style.setProperty('--dy',dy/k*cap+'px');cancel.classList.toggle('over',a.cancel);tip.textContent=a.cancel?'Release to cancel':a.id==='attack'?(a.highlight?'Release to pursue or attack':'Release to attack'):'Release to cast · Drag to × to cancel';
+ const k=Math.max(cap,d);stick.style.setProperty('--dx',dx/k*cap+'px');stick.style.setProperty('--dy',dy/k*cap+'px');cancel.classList.toggle('over',a.cancel);tip.textContent=a.cancel?'Release to cancel':a.id==='attack'?(a.highlight?'Release to pursue or attack':'Release to attack'):a.id==='stay'?(a.highlight?'Release to throw':'No target in range'):'Release to cast · Drag to × to cancel';
 }
 export function cancelAim(){
  releaseFocus();const a=aiming;aiming=null;setAttackAiming(false);cancel.hidden=true;stick.hidden=true;tip.hidden=true;cancel.classList.remove('over');
@@ -30,7 +31,7 @@ for(const button of buttons){const id=button.dataset.skill;
   aiming={id,pointer:e.pointerId,button,x:e.clientX,y:e.clientY,radius,dir:id==='dodge'?(screenDirection(readInput().x,readInput().y)||null):aimDirection(id),dragged:false,cancel:false,stage:id==='attack'?nextAttackStage():0};
   if(id==='attack')setAttackAiming(true);
   stick.style.left=e.clientX+'px';stick.style.top=e.clientY+'px';stick.style.width=radius*2+'px';stick.style.setProperty('--dx','0px');stick.style.setProperty('--dy','0px');
-  stick.hidden=id==='attack';cancel.hidden=false;tip.hidden=false;tip.textContent=id==='attack'?'Drag to select target':'Release to cast · Drag to × to cancel';button.classList.add('aiming');button.setPointerCapture(e.pointerId);
+  stick.hidden=id==='attack'||id==='stay';cancel.hidden=false;tip.hidden=false;tip.textContent=id==='attack'?'Drag to select target':id==='stay'?'Lock enemy · Release to throw':'Release to cast · Drag to × to cancel';button.classList.add('aiming');button.setPointerCapture(e.pointerId);
  });
  button.addEventListener('pointermove',e=>{if(aiming?.pointer===e.pointerId){update(e);e.preventDefault();}});
  button.addEventListener('pointerup',e=>{if(id==='focus'){releaseFocus(e);return;}if(aiming?.pointer!==e.pointerId)return;update(e);const a=aiming,dir=a.dragged?a.dir:null;cancelAim();if(!a.cancel&&enabled){requestCast(a.id,dir,readInput());}});

@@ -4,6 +4,7 @@ import {cinemaSample,burstSample} from './fluidity.js';
 import {enemyAttack} from './instinct-math.js';
 import {almarAttackSpec as attackSpec,manifestationVisuals,projectilePresentation,WEAPON_DIMENSIONS} from './manifestation.js';
 import {SKILLS} from './skills.js';
+import {stayWindupVisual,javelinVisual,pinnedVisual} from './stay.js';
 import {baRadius,lockRadius,targetAlive,isPropTarget} from './engagement.js';
 import {PROPS} from './prop-definitions.js';
 import {LEVELS} from './strain-config.js';
@@ -22,7 +23,7 @@ export function shapePoints(s,x,z,d,y=GROUND_Y+.003){
  if(s.shape==='cone'){const a=Math.atan2(d.z,d.x),pts=[[x,y,z]];for(let i=0;i<=28;i++){const q=a-s.angle/2+s.angle*i/28;pts.push([x+Math.cos(q)*s.range,y,z+Math.sin(q)*s.range]);}return pts;}
  return ringPoints(x,z,1.15,y);
 }
-export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,attackPreview,aimDirection,enemyStrikeOrigin}){
+export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,attackPreview,stayPreview,aimDirection,enemyStrikeOrigin}){
  const polygon=(points,fill,stroke,alpha=1,dash=false)=>sink.polygon(points,fill,stroke,alpha,dash);
  const ring=(x,z,r,fill,stroke,alpha=1,dash=false)=>polygon(ringPoints(x,z,r),fill,stroke,alpha,dash);
  const shape=(s,x,z,d,fill,stroke,alpha=1)=>polygon(shapePoints(s,x,z,d),fill,stroke,alpha);
@@ -61,7 +62,11 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
   const count=12+b.level*6;for(let i=0;i<count;i++){const a=i*Math.PI*2/count+q.p*.65,dist=pre?r*(.85+(i%3)*.10):r*(.8+(i%4)*.1),y=.25+(i%5)*.24;spark(loc.x+Math.cos(a)*dist,y,loc.z+Math.sin(a)*dist,pre?a+Math.PI:a,color,alpha,pre?.12:.28*q.fade+.02,pre?.025:.043);}
  }
  for(const e of combat.enemies)if(e.mode==='dodge'&&e.attackDir)line([e.x-e.attackDir.x*.65,.65,e.z-e.attackDir.z*.65],[e.x,.65,e.z],'#b9eee0',.6,.05);
- if(aiming&&aiming.id!=='attack'){const a=aiming,preview=a.id==='attack'?attackPreview(a.dragged?a.dir:null,a.stage):null,s=preview?attackSpec(a.stage):SKILLS[a.id],input=readInput(),d=preview?.dir||a.dir||(a.id==='dodge'?screenDirection(input.x,input.y):aimDirection(a.id))||facing(player.yaw),c=a.cancel?'#fa8174':preview?'#f2d4a0':'#a8e1e8';if(s&&Number.isFinite(s.range)){ring(player.x,player.z,s.range,null,c+'80',1,true);shape(s,player.x,player.z,d,c+'30',c);}}
+ if(aiming?.id==='stay'){
+  const t=stayPreview?.(aiming.dragged?aiming.dir:null)?.target,c=aiming.cancel?'#fa8174':'#e5c784';ring(player.x,player.z,SKILLS.stay.range,null,c,.44,true);
+  if(t){const y=GROUND_Y+.025,r=.58;line([player.x,y,player.z],[t.x,y,t.z],c,.45,.025);for(const sx of [-1,1])for(const sz of [-1,1]){const x=t.x+sx*r,z=t.z+sz*r;line([x,y,z-sz*r*.45],[x,y,z],c,.95,.036);line([x,y,z],[x-sx*r*.45,y,z],c,.95,.036);}}
+ }
+ if(aiming&&aiming.id!=='attack'&&aiming.id!=='stay'){const a=aiming,preview=a.id==='attack'?attackPreview(a.dragged?a.dir:null,a.stage):null,s=preview?attackSpec(a.stage):SKILLS[a.id],input=readInput(),d=preview?.dir||a.dir||(a.id==='dodge'?screenDirection(input.x,input.y):aimDirection(a.id))||facing(player.yaw),c=a.cancel?'#fa8174':preview?'#f2d4a0':'#a8e1e8';if(s&&Number.isFinite(s.range)){ring(player.x,player.z,s.range,null,c+'80',1,true);shape(s,player.x,player.z,d,c+'30',c);}}
  // Physical proportions, brightening formation, and a restrained motion trail.
  function weapon(p,fade=1){
   const [x,y,z]=p.base,d=p.dir,px=d.z,pz=-d.x,w=WEAPON_DIMENSIONS[p.kind],k=p.scale,alpha=p.alpha*fade,c='#efc77c',edge='#fff0c1';
@@ -102,6 +107,9 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
  const fade=combat.manifestationFade;
  if(fade){const alpha=Math.min(1,fade.life/.65);for(const p of fade.poses)weapon({...p,formation:Math.max(p.formation,1-alpha)},alpha);}
  for(const p of combat.projectiles||[])weapon(projectilePresentation(p));
+ for(const p of stayWindupVisual(player,combat.action))weapon(p);
+ for(const p of combat.javelins||[])weapon(javelinVisual(p));
+ for(const e of combat.enemies){const p=pinnedVisual(e);if(p){weapon(p);ring(e.pin.x,e.pin.z,.62,null,'#efc77c',Math.min(1,e.pin.remaining/.22),true);}}
  const strike=combat.action;if(strike?.id==='attack'&&strike.riposte&&!strike.hit&&!(player.attackLock>0)){ring(player.x,player.z,.45,null,'#f5dba0',.8);}
  for(const f of combat.effects){const s=f.spec||(f.id==='attack'?attackSpec(f.stage):SKILLS[f.id]);shape(s,f.x,f.z,f.dir,s.color+'60',s.color,Math.max(0,f.life/f.max));}
  if(combat.action?.id==='focus'){const a=combat.action;ring(player.x,player.z,1,null,'#a8dbb9');ring(player.x,player.z,Math.max(.005,Math.min(1,(a.held||0)/a.duration)),'#a8dbb94a',null);}

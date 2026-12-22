@@ -8,10 +8,14 @@ export const ATTACKS=[
 ];
 export const SKILLS={
  attack:ATTACKS[0],
+ stay:{label:'Stay',targeting:'auto-lock',shape:'line',width:.20,range:6,strain:6.25,cd:4,windup:.50,duration:.92,damage:24,strainDamage:24,stagger:.18,pin:2,color:'#efc77c'},
+ // Inside Beat remains an NPC technique; not part of Almar's kit.
  beat:{label:'Inside Beat',shape:'cone',range:2.05,angle:rad(85),strain:0,cd:4,windup:.16,duration:.48,damage:8,strainDamage:10,stagger:1.1,color:'#b7d9dc'},
  edge:{label:'Solid Edge',shape:'line',range:4.1,width:1.12,lunge:1.1,strain:10,cd:5,windup:.40,duration:.85,damage:24,strainDamage:24,stagger:.28,color:'#efbd6d'},
  arc:{label:'Fracture Arc',shape:'cone',range:4.2,angle:rad(150),strain:20,cd:8,windup:.65,duration:1.20,damage:30,strainDamage:36,stagger:.4,color:'#ffc77b'},
  dodge:{label:'Dodge',shape:'line',range:2.5,width:.7,strain:0,cd:2.5,windup:0,duration:.25,damage:0,color:'#b2d4d1'},
  focus:{label:'Refocus',shape:'self',range:0,strain:0,cd:0,windup:1,duration:1,damage:0,color:'#a8dbb9'}
 };
-export const AIMABLE=['attack','beat','edge','arc','dodge'];
+export const AIMABLE=['attack','stay','edge','arc','dodge'];
+export const PLAYER_SKILLS=Object.fromEntries(Object.entries(SKILLS).filter(([id])=>id!=='beat'));
+export const targetingType=id=>id==='stay'?'auto-lock':id==='focus'?'self':'free-aim';

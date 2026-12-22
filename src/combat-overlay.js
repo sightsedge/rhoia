@@ -5,7 +5,7 @@ import { projectPoint,textAnchor } from './presentation-math.js';
 import { M } from './geometry.js';
 import { cameraFrame,perspectiveMatrix } from './control-math.js';
 import { player } from './player.js';
-import { combat,aimDirection,enemyStrikeOrigin,attackPreview } from './combat.js';
+import { combat,aimDirection,enemyStrikeOrigin,attackPreview,stayPreview } from './combat.js';
 import { aiming } from './skill-input.js';
 import { LEVELS } from './strain-config.js';
 import { readInput } from './input.js';
@@ -17,7 +17,7 @@ const overlaySink={
  polygon(points,fill,stroke,alpha=1,dash=false){const pp=points.map(p=>project(...p));if(pp.some(p=>!p))return;ctx.globalAlpha=alpha;ctx.beginPath();ctx.moveTo(...pp[0]);for(let i=1;i<pp.length;i++)ctx.lineTo(...pp[i]);ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.setLineDash(dash?[4,5]:[]);ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.stroke();ctx.setLineDash([]);}ctx.globalAlpha=1;},
  line(a,b,color,alpha=1,width=.025){const p=project(...a),q=project(...b);if(!p||!q)return;ctx.globalAlpha=alpha;ctx.strokeStyle=color;ctx.lineWidth=Math.max(1,width*h/12);ctx.beginPath();ctx.moveTo(...p);ctx.lineTo(...q);ctx.stroke();ctx.globalAlpha=1;}
 };
-export function drawWorldEffects(sink,elapsed){emitWorldEffects(sink,{combat,player,aiming,elapsed,readInput,attackPreview,aimDirection,enemyStrikeOrigin});}
+export function drawWorldEffects(sink,elapsed){emitWorldEffects(sink,{combat,player,aiming,elapsed,readInput,attackPreview,stayPreview,aimDirection,enemyStrikeOrigin});}
 function onScreen(p){return p&&p[0]>=0&&p[0]<=w&&p[1]>=0&&p[1]<=h;}
 function writeText(s,x,y,color,font,alpha=1){
  ctx.globalAlpha=alpha;ctx.textAlign='center';ctx.textBaseline='bottom';ctx.font=font;ctx.lineJoin='round';ctx.strokeStyle='#111915';ctx.lineWidth=3;ctx.strokeText(s,x,y);ctx.fillStyle=color;ctx.fillText(s,x,y);ctx.globalAlpha=1;

@@ -2,7 +2,7 @@ import {martialQuaternion} from './martial-motion.js';
 import {manifestationMeshHidden} from './manifestation.js';
 import {CHARACTER_ROLES} from './character-state.js';
 import {headProportion,assetClip,gaitProfile,stepGait,selectGait,blendSpan} from './character-motion.js';
-import {bindAnatomicalRig,captureRigPose,renderRagdoll,addPhysicsTracks,resetLocalPose,captureLocalPose,blendLocalPose,footHeight,groundLift,sampleLocalPose} from './rig-physics.js';
+import {bindAnatomicalRig,captureRigPose,renderRagdoll,addPhysicsTracks,resetLocalPose,captureLocalPose,blendLocalPose,footHeight,groundLift,sampleLocalPose,renderRestrained} from './rig-physics.js';
 const LOADER_VERSION='8.47.2';
 const LOADER_URL='https://cdn.jsdelivr.net/npm/babylonjs-loaders@'+LOADER_VERSION+'/babylonjs.loaders.min.js';
 const assetBase=new URL('../assets/characters/',import.meta.url);
@@ -158,6 +158,7 @@ export class RiggedCharacters{
     q.copyFrom(this.B.Quaternion.Slerp(q,new this.B.Quaternion(...martialQuaternion(angles)),state.martial.weight));
    }
   }
+  if(state.pinned)renderRestrained(this.B,item,actor,state.pinned);
   // Construct the complete incoming pose BEFORE blending. Blending first
   // would apply a second martial crouch on top of the outgoing crouch.
   if(item.blend){const t=Math.min(1,Math.max(0,(time-item.since)/Math.max(.001,item.blendTime)));blendLocalPose(this.B,item.blend,t);if(t>=1)item.blend=null;}

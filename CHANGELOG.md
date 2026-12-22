@@ -1,5 +1,10 @@
 # RHOIA changelog
 
+## 0.0.11b — Stay
+- Replace Almar's Inside Beat with Auto Lock Stay: 6m, 25 Arnaga, 24 base damage, 4s cooldown, 0.5s windup. Dedicated left-handed throw, shallow ballistic javelin, swept collision, 2s restrained in-place pin, no knockback.
+- Revalidate locked target and aim precisely at release; no cost on canceled windup. Projectile persists independently, can miss or be intercepted. Brief camera follow with higher-priority cinematics preserved.
+- NPC Inside Beat and existing BA/other skill behavior retained.
+
 ## 0.0.11a.5 — Engagement
 - Pierce's 0.6m lunge follows the torso extension and withdraws in recovery. No teleport or extra reach.
 - Faint press ring, two drag rings and target brackets; 6m lock range, 3.2m attack range, enemy-first directional selection and collision-aware pursuit preserving combo stage.

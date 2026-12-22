@@ -1,4 +1,4 @@
-import {martialPose} from './martial-motion.js';
+import {martialPose,stayPose} from './martial-motion.js';
 import {ALMAR_BA_RADIUS} from './manifestation.js';
 import {ALMAR_LOCK_RADIUS} from './engagement.js';
 import {playerCharacterState} from './character-state.js';
@@ -26,7 +26,7 @@ function drawAlmar(r,t,pose=null,condition={level:1,flash:0}){
  if(r.drawCharacter?.(player,'almar',playerCharacterState(player,pose,condition,t),t)){r.draw(obj('disc',player.x,.025,player.z,.91,.018,.67,'#242e28',player.yaw));return;}
  if(player.physics?.points){drawPhysicsProxy(r,player,'almar');return;}
  player.rigPose=null;player.manifestationHand=null;
- const martial=pose?.id==='attack'?martialPose(pose.combo,pose.t,pose.windup,pose.duration,pose.key?.spec?.impactTime,pose.key?.travelActual):null;
+ const martial=pose?.id==='stay'?stayPose(pose.t,pose.windup,pose.duration):pose?.id==='attack'?martialPose(pose.combo,pose.t,pose.windup,pose.duration,pose.key?.spec?.impactTime,pose.key?.travelActual):null;
  let pace=Math.min(1,Math.hypot(player.vx,player.vz)/PLAYER_MAX_SPEED),s=Math.sin(player.phase)*pace,bob=Math.abs(Math.sin(player.phase))*pace*.055;const collapsed=condition.level===5,unstable=condition.level===4?.055*Math.sin(t*18):condition.level===3?.025*Math.sin(t*12):0;const focus=pose?.id==='focus',dodge=pose?.id==='dodge',guard=pose?.id==='guard',attack=pose&&!focus&&!dodge&&!guard,breath=focus?Math.sin(pose.progress*Math.PI)*.035:0,lean=attack?.035*Math.sin(pose.progress*Math.PI):dodge?.28*Math.sin(pose.progress*Math.PI):0;let root=M.trs(player.x,bob+breath+(martial?.rootLift||0),player.z,1,1,1,player.yaw,collapsed?.22:unstable+lean,unstable);const d=(...args)=>r.draw(obj(...args),root);r.draw(obj('disc',player.x,.025,player.z,.91,.018,.67,'#242e28',player.yaw));
 // Boots and articulated legs.
 const limbLocal=(a,b,width,color)=>{const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];d('cyl',(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,width,Math.hypot(dx,dy,dz),width,color,Math.atan2(dx,dz),Math.atan2(Math.hypot(dx,dz),dy));};

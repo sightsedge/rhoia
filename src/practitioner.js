@@ -29,7 +29,8 @@ export function wantsRefocus(e,d,occluded=false){
 }
 export function focusDuration(e){return e.v.collapsed?2:1;}
 export function playerThreat(e,p,a){
- if(!a||a.hit||a.t<.10||!['attack','beat','edge','arc'].includes(a.id))return false;
+ if(!a||a.hit||a.t<.10||!['attack','beat','stay','edge','arc'].includes(a.id))return false;
+ if(a.id==='stay')return a.target===e;
  const s=a.spec||(a.id==='attack'?almarAttackSpec(a.combo):SKILLS[a.id]),o=a.origin||p;
  return a.id==='attack'?attackContains(s,o,a.dir,e):shapeHit(s,o.x,o.z,a.dir,e.x,e.z,enemyType(e).radius);
 }

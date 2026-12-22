@@ -56,7 +56,8 @@ export function manifestationMeshHidden(role,model,name){
 export const WEAPON_DIMENSIONS={
  spear:{rear:.45,front:1.75,shaft:.029,blade:.29,width:.065},
  glaive:{rear:.45,front:1.55,shaft:.029,blade:.33,width:.095},
- projectile:{rear:.18,front:.26,shaft:.024,blade:.32,width:.047}
+ projectile:{rear:.18,front:.26,shaft:.024,blade:.32,width:.047},
+ javelin:{rear:.77,front:1.43,shaft:.026,blade:.30,width:.050}
 };
 const clamp=t=>Math.max(0,Math.min(1,t));
 const lerp=(a,b,f)=>a+(b-a)*f;

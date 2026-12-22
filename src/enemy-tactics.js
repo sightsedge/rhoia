@@ -64,7 +64,7 @@ export function roomToStrike(e,enemies){
 export function tacticalPositions(enemies,p,level,selected,positionValid,lineClear){
  const living=enemies.filter(e=>e.hp>0),goals=new Map(),reserved=[];
  if(living.length<2)return goals;
- const fixed=e=>physicsBusy(e)||e.attackLock>0||e.stagger>0||['windup','recovery','parry','counter','dodge','focus','retreat'].includes(e.mode);
+ const fixed=e=>physicsBusy(e)||e.attackLock>0||e.stagger>0||['windup','recovery','parry','counter','dodge','focus','retreat','pinned'].includes(e.mode);
  for(const e of living.filter(fixed))reserved.push({e,pos:e});
  const moving=living.filter(e=>!fixed(e)).sort((a,b)=>Number(selected.has(b.id))-Number(selected.has(a.id))||Number(b.type==='vanguard')-Number(a.type==='vanguard')||gap(a,p)-gap(b,p)||a.id-b.id);
  for(const e of moving){

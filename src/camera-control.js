@@ -2,6 +2,7 @@ import {cameraFrame} from './control-math.js';
 import {panOffset,easeToward} from './presentation-math.js';
 import {aiming} from './skill-input.js';
 import {panBoundary,panStartAllowed,cinemaSample,normalCameraTarget} from './fluidity.js';
+import {stayCamera} from './stay.js';
 import {RECOVERY_QTE} from './recovery-math.js';
 const zone=document.querySelector('#panZone'),cluster=document.querySelector('#skillCluster');
 function clusterTop(){return cluster.getBoundingClientRect().top;}
@@ -29,6 +30,7 @@ export function updateCamera(dt,player,combat,elapsed){
  const normal=normalCameraTarget(player);base.x=easeToward(base.x,normal.x,dt,7);base.z=easeToward(base.z,normal.z,dt,7);
  offset.x=easeToward(offset.x,target.x,dt,drag?24:11);offset.z=easeToward(offset.z,target.z,dt,drag?24:11);
  let desired=normal.zoom,shake=0;
+ const stay=stayCamera(player,combat);if(stay){desired=stay.zoom;base.x=easeToward(base.x,stay.x,dt,12);base.z=easeToward(base.z,stay.z,dt,12);offset.x=easeToward(offset.x,0,dt,15);offset.z=easeToward(offset.z,0,dt,15);}
  const cinematic=combat.dischargeCinema,sample=cinemaSample(cinematic);
  if(cinematic&&!combat.reflex&&!cinematic.recoveryHandoff){
   desired*=sample.zoom;shake=sample.shake;
@@ -40,6 +42,6 @@ export function updateCamera(dt,player,combat,elapsed){
  const q=combat.recovery,tracking=q&&(!q.cinema||q.burstAt===null||q.cinema.elapsed+1e-8>=q.burstAt||cinematic!==q.cinema);
  if(tracking){const p=q.phase==='result'||q.phase==='landing'?Math.min(1,q.feedback/RECOVERY_QTE.release):0,f=p*p*(3-2*p);desired=RECOVERY_QTE.zoom+(1-RECOVERY_QTE.zoom)*f;shake=0;base.x=easeToward(base.x,player.x,dt,q.phase==='ease'?5:12);base.z=easeToward(base.z,player.z,dt,q.phase==='ease'?5:12);offset.x=easeToward(offset.x,0,dt,20);offset.z=easeToward(offset.z,0,dt,20);}
  zoom=easeToward(zoom,desired,dt,combat.reflex?18:tracking?(q.phase==='ease'?4.5:8):cinematic&&!cinematic.recoveryHandoff?20:7);
- const panBlend=combat.reflex?1:tracking?0:1-.8*sample.energy,shakeTime=cinematic&&!combat.reflex?cinematic.elapsed:elapsed;
+ const panBlend=combat.reflex?1:tracking||stay?0:1-.8*sample.energy,shakeTime=cinematic&&!combat.reflex?cinematic.elapsed:elapsed;
  return {x:base.x+offset.x*panBlend+Math.sin(shakeTime*65)*shake,z:base.z+offset.z*panBlend+Math.cos(shakeTime*57)*shake,zoom};
 }

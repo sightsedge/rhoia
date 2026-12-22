@@ -87,3 +87,25 @@ export function blendLocalPose(B,snapshot,progress){const p=Math.max(0,Math.min(
 export function footHeight(item){const rig=item.anatomy;if(!rig)return null;const feet=['toeL','toeR'].map(k=>rig.joints[k].computeWorldMatrix(true).getTranslation().y);return feet.every(Number.isFinite)?Math.min(...feet):null;}
 export function groundLift(reference,current,height){return Number.isFinite(reference)&&Number.isFinite(current)?Math.min(height,Math.max(0,reference-current-.015)):0;}
 
+
+// Visual-only restrained crouch. Derive limb lengths from the sampled rig,
+// keep both feet on the floor, lower the torso and bend the knees forward.
+// It uses the same world-pose solver as the ragdoll renderer, not physics.
+export function restrainedPoints(reference,yaw,height,remaining,duration){
+ const points=Object.fromEntries(Object.entries(reference).map(([k,p])=>[k,p.slice()])),f=Math.min(1,(duration-remaining)/.14),r=Math.max(0,Math.min(1,remaining/.18)),weight=Math.max(0,f*r),drop=height*.19*weight,forward=[Math.sin(yaw),0,Math.cos(yaw)],sway=.014*weight*Math.sin((duration-remaining)*13);
+ for(const [k,p] of Object.entries(points))if(!/^(knee|ankle|toe)/.test(k)){p[1]-=drop;p[0]+=forward[0]*sway;p[2]+=forward[2]*sway;}
+ for(const side of ['L','R']){
+  const hip=points['hip'+side],ankle=points['ankle'+side],a=reference['hip'+side],b=reference['knee'+side],c=reference['ankle'+side],l1=len(sub(b,a)),l2=len(sub(c,b)),axis=norm(sub(ankle,hip)),d=Math.max(Math.abs(l1-l2)+.001,Math.min(l1+l2-.001,len(sub(ankle,hip)))),along=(l1*l1-l2*l2+d*d)/(2*d),bend=norm(sub(forward,mul(axis,dot(forward,axis))));
+  points['knee'+side]=add(add(hip,mul(axis,along)),mul(bend,Math.sqrt(Math.max(0,l1*l1-along*along))));
+ }
+ return points;
+}
+export function renderRestrained(B,item,actor,pin){
+ const rig=item.anatomy;if(!rig)return false;
+ const initial={},rotations={};for(const k of rig.order){const t=worldTransform(B,rig.joints[k]);initial[k]=t.p;rotations[k]=t.q;}
+ // A virtual endpoint is required to rotate the head correctly.
+ initial.headTip=add(initial.head,mul(rotate(rotations.head,[0,1,0]),BODY_HEIGHT[rig.role]*.115));
+ const points=restrainedPoints(initial,actor.yaw||0,BODY_HEIGHT[rig.role],pin.remaining,pin.duration);
+ for(const k of rig.order){const parentKey=Object.keys(AIM_CHILD).find(a=>AIM_CHILD[a]===k),delta=AIM_CHILD[k]?frameRotation(initial,points,k):parentKey?frameRotation(initial,points,parentKey):[0,0,0,1];setWorld(B,rig.joints[k],points[k],unitQ(qmul(delta,rotations[k])));}
+ return true;
+}

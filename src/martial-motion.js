@@ -94,3 +94,14 @@ export function martialPose(stage,t,windup,duration,impactTime=.12,actualTravel)
  const rotations={spine:[stage===3?-5*(1-motion.recovery):0,form.yaw*.35,0],chest:[0,form.yaw*.65,0],...armForm('L',hands.L,form.yaw),...armForm('R',hands.R,form.yaw),...lower.rotations};
  return {weight:form.weight,rotations,form,hand:stage===3?'both':'L',hands,legs:lower.legs,pelvisDrop:lower.pelvisDrop,rootLift:lower.rootLift,motion};
 }
+
+// Dedicated left-handed overhead javelin throw, planted feet throughout.
+export function stayForm(t,windup,duration){
+ const hit=Math.max(.001,windup),end=Math.max(hit+.001,duration),u=clamp(t/hit),load=smooth(u/.65),release=smooth((u-.65)/.35),recover=smooth((t-hit)/Math.max(.001,end-hit)),ready=[-.12,-.36,.18];
+ const hand=vecMix(vecMix(vecMix(ready,[-.17,.23,-.27],load),[-.02,.16,.51],release),ready,recover);
+ return {yaw:mix(-38*load,62,release)*(1-recover),angle:0,hand,pitch:mix(.35,.03,release),recover,weight:smooth(t/Math.min(.075,hit*.3))*smooth((end-t)/Math.min(.12,(end-hit)*.5))};
+}
+export function stayPose(t,windup,duration){
+ const form=stayForm(t,windup,duration),motion=commitmentMotion(2,t,windup,duration),lower=lowerForm(2,t,windup,duration,form,motion,0),hands={L:form.hand,R:vecMix([.12,-.30,.13],[.12,.04,.32],(1-form.recover)*smooth(t/(windup*.6)))};
+ return {weight:form.weight,rotations:{spine:[-6*(1-form.recover),form.yaw*.35,0],chest:[0,form.yaw*.65,0],...armForm('L',hands.L,form.yaw),...armForm('R',hands.R,form.yaw),...lower.rotations},form,hands,hand:'L',legs:lower.legs,pelvisDrop:lower.pelvisDrop,rootLift:0,motion};
+}
