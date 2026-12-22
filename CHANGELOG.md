@@ -1,5 +1,10 @@
 # RHOIA changelog
 
+## 0.0.11c — Make Way
+- Replace player Solid Edge with Self-Cast Make Way: 55 Arnaga, 15 base damage, 4m radius, 7s cooldown; .7s windup, .6s coordinated sweep, .3s base recovery.
+- Three independent curved sabres, continuous angular sweep and cutting-energy trails, once-per-target damage, collision-aware mass-scaled push and light-enemy knockdown. No invulnerability or hitstop; canceled casts stop future hits.
+- Dedicated planted gesture and brief camera zoom-out; existing QTE/discharge priority and NPC Solid Edge preserved.
+
 ## 0.0.11b — Stay
 - Replace Almar's Inside Beat with Auto Lock Stay: 6m, 25 Arnaga, 24 base damage, 4s cooldown, 0.5s windup. Dedicated left-handed throw, shallow ballistic javelin, swept collision, 2s restrained in-place pin, no knockback.
 - Revalidate locked target and aim precisely at release; no cost on canceled windup. Projectile persists independently, can miss or be intercepted. Brief camera follow with higher-priority cinematics preserved.

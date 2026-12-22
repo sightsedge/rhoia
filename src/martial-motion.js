@@ -105,3 +105,11 @@ export function stayPose(t,windup,duration){
  const form=stayForm(t,windup,duration),motion=commitmentMotion(2,t,windup,duration),lower=lowerForm(2,t,windup,duration,form,motion,0),hands={L:form.hand,R:vecMix([.12,-.30,.13],[.12,.04,.32],(1-form.recover)*smooth(t/(windup*.6)))};
  return {weight:form.weight,rotations:{spine:[-6*(1-form.recover),form.yaw*.35,0],chest:[0,form.yaw*.65,0],...armForm('L',hands.L,form.yaw),...armForm('R',hands.R,form.yaw),...lower.rotations},form,hands,hand:'L',legs:lower.legs,pelvisDrop:lower.pelvisDrop,rootLift:0,motion};
 }
+
+// A planted, left-hand command; the sabres orbit independently of the torso.
+export function makeWayPose(t,windup,duration,sweep=.6){
+ const load=smooth(t/windup),q=smooth((t-windup)/sweep),recover=smooth((t-windup-sweep)/Math.max(.001,duration-windup-sweep));
+ const ready=[-.12,-.36,.18],raised=[-.22,.27,.25],gesture=vecMix(raised,[-.48,.06,.12],q),hand=vecMix(vecMix(ready,gesture,load),ready,recover),yaw=12*Math.sin(Math.PI*q)*(1-recover);
+ const form={yaw,angle:0,hand,recover,weight:smooth(t/.075)*smooth((duration-t)/.12)},motion=commitmentMotion(2,t,windup,duration),lower=lowerForm(2,t,windup,duration,form,motion,0),hands={L:hand,R:vecMix([.12,-.36,.18],[.25,-.16,.22],load*(1-recover))};
+ return {weight:form.weight,rotations:{spine:[-4*load*(1-recover),yaw*.35,0],chest:[0,yaw*.65,0],...armForm('L',hands.L,yaw),...armForm('R',hands.R,yaw),...lower.rotations},form,hands,hand:'L',legs:lower.legs,pelvisDrop:lower.pelvisDrop,rootLift:0,motion};
+}

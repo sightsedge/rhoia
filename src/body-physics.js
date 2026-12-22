@@ -52,6 +52,14 @@ export function applyImpulse(actor,role,level,dir,distance,radius,dead=false){
  if(actor.physics.mode==='ragdoll'&&role==='almar'&&!dead)actor.physics.forceRecovery=true;
  actor.vx=actor.vz=0;return actor.physics;
 }
+// Make Way uses bounded mass-scaled ordinary impulse, not a discharge.
+// A light target falls after the push, with zero new horizontal momentum.
+export function applySweepImpulse(actor,role,dir,maxDistance=2){
+ if(actor.physics?.points||actor.hp<=0)return false;
+ const mass=BODY_MASS[role],distance=maxDistance*Math.min(1,58/mass),drag=4.8,velocity=distance*(1-Math.exp(-drag*FIXED_STEP))/FIXED_STEP;
+ actor.physics={mode:'impulse',role,level:2,vx:dir.x*velocity,vz:dir.z*velocity,age:0,drag,minimum:.25,accumulator:0,sweep:true,remaining:distance,knockdown:mass<=60};
+ actor.vx=actor.vz=0;return true;
+}
 // Contact impulses use physical momentum directly, not a fictional strain
 // threshold. They never alter HP or strain.
 export function applyContactImpulse(actor,role,jx,jz){
@@ -129,11 +137,16 @@ function standPosition(actor,s,valid){
 }
 function stepImpulse(actor,s,dt,valid){
  s.age+=dt;
- const x=actor.x+s.vx*dt,z=actor.z+s.vz*dt;
+ const speed=Math.hypot(s.vx,s.vz),amount=s.sweep?Math.min(s.remaining,speed*dt):speed*dt,scale=speed>0?amount/speed:0;
+ const x=actor.x+s.vx*scale,z=actor.z+s.vz*scale;
  if(valid(actor,x,z)){actor.x=x;actor.z=z;}
  else{if(valid(actor,x,actor.z))actor.x=x;else s.vx=0;if(valid(actor,actor.x,z))actor.z=z;else s.vz=0;}
  const friction=Math.exp(-s.drag*dt);s.vx*=friction;s.vz*=friction;
- if(s.age>=s.minimum&&Math.hypot(s.vx,s.vz)<.27)actor.physics=null;
+ if(s.sweep)s.remaining=Math.max(0,s.remaining-amount);
+ if(s.age>=s.minimum&&(Math.hypot(s.vx,s.vz)<.27||s.sweep&&s.remaining<=1e-8)){
+  if(s.sweep&&s.knockdown&&actor.hp>0){actor.physics=makeRagdoll(actor,s.role,[0,.06,0]);const p=actor.physics.points;for(const k of ['chest','head','headTip'])p[k].prev=sub(p[k].p,[Math.sin(actor.yaw||0)*.035,0,Math.cos(actor.yaw||0)*.035]);}
+  else actor.physics=null;
+ }
 }
 export function stepPhysics(actor,dt,world,valid){
  const s=actor.physics;if(!s||s.mode==='corpse')return false;

@@ -6,8 +6,8 @@ import {attackSpec,attackContains,nextStage} from './swordsmanship.js';
 export function practitionerAttack(e,p,action=null,clear=()=>true){
  const level=strainLevel(e.v),d=Math.hypot(p.x-e.x,p.z-e.z),visible=clear(e.x,e.z,p.x,p.z);
  const stage=nextStage(e.combo||0,e.comboTimer||0),basic=attackSpec(stage),candidates=[];
- const exposed=action?.id==='focus'||(action?.hit&&['attack','beat','edge','arc'].includes(action.id));
- const winding=action&&!action.hit&&['attack','beat','edge','arc'].includes(action.id)&&action.t>=.10;
+ const exposed=action?.id==='focus'||(action?.hit&&['attack','beat','stay','makeWay','edge','arc'].includes(action.id));
+ const winding=action&&!action.hit&&['attack','beat','stay','makeWay','edge','arc'].includes(action.id)&&action.t>=.10;
  const add=(id,s,score)=>{if((e.skillCD?.[id]||0)>0||e.v.collapsed&&s.strain||!visible||d>s.range+.18)return;
  const risk=Math.max(0,e.v.strain+s.strain-82)*.32;
  candidates.push({...s,id,reach:s.range+.10,score:score-risk});};
@@ -29,7 +29,7 @@ export function wantsRefocus(e,d,occluded=false){
 }
 export function focusDuration(e){return e.v.collapsed?2:1;}
 export function playerThreat(e,p,a){
- if(!a||a.hit||a.t<.10||!['attack','beat','stay','edge','arc'].includes(a.id))return false;
+ if(!a||a.hit||a.t<.10||!['attack','beat','stay','makeWay','edge','arc'].includes(a.id))return false;
  if(a.id==='stay')return a.target===e;
  const s=a.spec||(a.id==='attack'?almarAttackSpec(a.combo):SKILLS[a.id]),o=a.origin||p;
  return a.id==='attack'?attackContains(s,o,a.dir,e):shapeHit(s,o.x,o.z,a.dir,e.x,e.z,enemyType(e).radius);

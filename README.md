@@ -1,7 +1,7 @@
 # RHOIA
 Mobile-first action RPG prototype by Sight's Edge.
 
-Current development build: **0.0.11b** (Stay).
+Current development build: **0.0.11c** (Make Way).
 
 ## Run locally
 Serve the repository root over HTTP, e.g. `python -m http.server 8000`, then open http://localhost:8000. Do not open index.html as a local file: ES modules require HTTP on most browsers.
@@ -54,3 +54,5 @@ Stability: immutable rest-pose sampling per rendered frame, clean transition sna
 Engagement: 3.2m BA range / 6m explicit lock radius, enemy-first directional targeting, press/drag indicators, momentum pursuit, synchronized Pierce lunge and withdrawal, clash-first Reflex fallback. Chase cancels on manual movement, other actions, interruption, loss of eligibility or stall/timeout. Pierce returns to the original position only when unobstructed; damage range stays measured from its pre-lunge origin.
 
 Skill I: Stay (Auto Lock). 6m enemy lock, 25 Arnaga, 24 base damage, 4s cooldown, 0.5s windup, non-homing javelin and 2s in-place pin. Inside Beat remains NPC-only. Skill II and III retain current temporary moves.
+
+Skill II: Make Way (Self-Cast), 55 Arnaga, 15 base damage, 4m radial sweep, 7s cooldown, .7s preparation/.6s sweep/.3s base recovery. Three curved sabres, one damage event per victim, mass-dependent impulse and light-enemy knockdown. NPC Solid Edge remains unchanged.

@@ -1,7 +1,7 @@
 import {ENGAGEMENT,engagementTarget,directionTo,RECOVERY,locked,lockRecovery,tickRecovery,swordContact,canParry,riposteSpec,facingEachOther,directionalTarget,reachableTarget,lockableTarget,ALMAR_LOCK_RADIUS,targetAlive,isPropTarget} from './engagement.js';
 import {BODY_MASS} from './anatomy.js';
 import {enemyCharacterState} from './character-state.js';
-import {applyImpulse,startDeath,stepPhysics,physicsBusy,applyContactImpulse,armQuickRecovery} from './body-physics.js';
+import {applyImpulse,startDeath,stepPhysics,physicsBusy,applyContactImpulse,armQuickRecovery,applySweepImpulse} from './body-physics.js';
 import {drawPhysicsProxy,drawPinnedProxy} from './physics-proxy.js';
 import { player, updatePlayer } from './player.js';
 import {startDischargeCinema} from './fluidity.js';
@@ -9,6 +9,7 @@ import {commitmentMotion} from './martial-motion.js';
 import { valid, obj, world,resetProps } from './world.js';
 import {blastProps,strikeProps,stepProps,propBlocked,kickProp,damageProp} from './prop-physics.js';
 import { SKILLS,PLAYER_SKILLS } from './skills.js';
+import {sweepPhase,sweepContact,makeWayVisuals} from './make-way.js';
 import {stayTarget,stayEligible,newJavelin,advanceJavelin,makePin,stayWindupVisual,STAY_IMPACT_CAMERA} from './stay.js';
 import {ALMAR_BA_RADIUS,almarAttackSpec,newSpearheads,advanceSpearhead,manifestationVisuals,newWeaponDrop,advanceWeaponDrop} from './manifestation.js';
 import {PROPS} from './prop-definitions.js';
@@ -184,6 +185,11 @@ function impact(a){
   combat.cooldowns.stay=s.cd;deferDischarge(player,addStrain(v,strainCost(v,s.strain)),a);a.manifestationCommitted=true;
   const shot=newJavelin(a.origin,a.target,a.dir,s,a.power);if(advanceStay(shot,0))combat.javelins.push(shot);return;
  }
+ if(a.id==='makeWay'){
+  if(v.collapsed){combat.action=null;return;}
+  a.power=arnagaPower(strainLevel(v));combat.cooldowns.makeWay=s.cd;deferDischarge(player,addStrain(v,strainCost(v,s.strain)),a);a.manifestationCommitted=true;a.sweepHit=new Set();a.sweepPhase=0;
+  return;
+ }
  const origin=a.origin,melee=a.id==='attack'&&s.manifestation!=='projectile',contact=melee?meleeContact(s,origin,a.dir):null;
  // Simultaneous weapon contact cancels both windups, even if the player
  // crossed the impact boundary first in this simulation step.
@@ -225,6 +231,7 @@ export function cast(id,dir,input={x:0,y:0},lockedTarget=null){
  if(!available(id))return false;
  const stay=id==='stay'?(lockedTarget?{target:stayEligible(player,lockedTarget,SKILLS.stay.range,clear)?lockedTarget:null,dir:directionTo(player,lockedTarget)}:stayPreview(dir)):null;if(stay&&!stay.target)return false;
  if(stay)dir=stay.dir;
+ if(id==='makeWay')dir=facing(player.yaw);
  if(id!=='attack')stopPursuit();
  const stage=id==='attack'?nextAttackStage():0,base=id==='attack'?almarAttackSpec(stage):SKILLS[id],v=combat.v;
  const auto=id==='attack'&&!dir,preview=id==='attack'?(auto?attackPreview(null,stage):selectAttack(base,player,combat.enemies,dir,clear)):null;
@@ -516,6 +523,24 @@ function advanceStay(p,dt){
   combat.texts.push({target:e,value:'PINNED',life:.9,color:s.color});combat.hitstop=Math.max(combat.hitstop,.045);
  });
 }
+function tickMakeWay(a){
+ const current=sweepPhase(a.t,a.windup,a.spec.sweep),previous=a.sweepPhase,s=a.spec,o=a.origin;
+ if(previous>=1)return;
+ a.sweepPhase=current;
+ const candidates=[...combat.enemies.map(target=>({target,prop:false,r:enemyType(target).radius})),...world.dynamic.props.filter(p=>!p.broken).map(target=>({target,prop:true,r:PROPS[target.type].radius}))];
+ for(const {target:e,prop,r} of candidates){
+  if(combat.action!==a||combat.v.dead||combat.reflex)break;
+  if(a.sweepHit.has(e)||!prop&&(e.hp<=0||e.mode==='dodge')||!sweepContact(a,e,r,previous,current)||!clear(o.x,o.z,e.x,e.z))continue;
+  a.sweepHit.add(e);const dir=directionTo(o,e),d=Math.hypot(e.x-o.x,e.z-o.z);
+  if(prop){kickProp(e,dir.x*48,dir.z*48,.22);damageProp(world.dynamic,e,15);continue;}
+  const existing=e.physics;damageEnemy(e,damagePacket(s,a.power),s.stagger,s.color,'makeWay',true);
+  // A threshold discharge owns the resulting physics, and can interrupt this cast.
+  if(e.hp<=0||e.physics!==existing||combat.action!==a)continue;
+  e.pin=null;e.recoil=null;stopStrike(e);
+  if(applySweepImpulse(e,e.type||'swordsman',d>.001?dir:a.dir,s.knockback))lockRecovery(e,.30);
+  a.connected=true;
+ }
+}
 function tickManifestations(dt){
  if(!combat.projectiles.length)return;
  const candidates=()=>[
@@ -540,7 +565,7 @@ function tickPresentation(dt){
 }
 function physicsValid(a,x,z){
  const r=a===player?.33:enemyType(a).radius;
- if(!valid(x,z,r)||(a.physics?.mode!=='impulse'&&propBlocked(world.dynamic,x,z,r)))return false;
+ if(!valid(x,z,r)||((a.physics?.mode!=='impulse'||a.physics?.sweep)&&propBlocked(world.dynamic,x,z,r)))return false;
  return [player,...combat.enemies].every(o=>o===a||(o===player?combat.v.dead:o.hp<=0)||Math.hypot(o.x-x,o.z-z)>=r+(o===player?.33:enemyType(o).radius));
 }
 function tickBodies(dt){
@@ -559,12 +584,12 @@ function tickProps(dt){
 // Keep interruption dissolution presentation-only; the existing simulation
 // retains its exact commitment, collision and expenditure order.
 export function updateCombat(dt,input){
- const before=combat.action,dropping=before?.id==='stay'&&!before.manifestationCommitted||before?.id==='attack'&&(!before.hit||before.spec?.manifestation!=='projectile');
+ const before=combat.action,dropping=before?.id==='makeWay'&&before.t<before.duration-1e-8||before?.id==='stay'&&!before.manifestationCommitted||before?.id==='attack'&&(!before.hit||before.spec?.manifestation!=='projectile');
  const snapshot=dropping?{...before,origin:{...before.origin}}:null;
  const oldPlayer=dropping?{x:player.x,z:player.z,rigPose:player.rigPose,manifestationHand:player.manifestationHand}:null;
  if(combat.manifestationFade&&!advanceWeaponDrop(combat.manifestationFade,dt,(x,z,r)=>valid(x,z,r)&&!propBlocked(world.dynamic,x,z,r)))combat.manifestationFade=null;
  updateCombatStep(dt,input);
- if(dropping&&combat.action!==before&&(!before.manifestationCommitted||before.id==='attack'&&before.spec?.manifestation!=='projectile'&&before.t<before.duration-1e-8)){const poses=before.id==='stay'?stayWindupVisual(oldPlayer,snapshot):manifestationVisuals(oldPlayer,snapshot);if(poses.length)combat.manifestationFade=newWeaponDrop(poses,snapshot.dir);}
+ if(dropping&&combat.action!==before&&(!before.manifestationCommitted||['attack','makeWay'].includes(before.id)&&before.spec?.manifestation!=='projectile'&&before.t<before.duration-1e-8)){const poses=before.id==='makeWay'?makeWayVisuals(snapshot):before.id==='stay'?stayWindupVisual(oldPlayer,snapshot):manifestationVisuals(oldPlayer,snapshot);if(poses.length)combat.manifestationFade=newWeaponDrop(poses,snapshot.dir);}
 }
 function pursuitStep(dt,input){
  const p=combat.pursuit;if(!p)return false;
@@ -625,9 +650,10 @@ function updateCombatStep(dt,input){
    // A due special must not vanish just because the player's update ran
    // first. The enemy path resolves a valid clash first, then Reflex, then
    // damage. Do not execute the player action if that path interrupted it.
-   if((a.id==='attack'||a.id==='stay')&&combat.grace<=0&&combat.enemies.some(e=>e.hp>0&&e.mode==='windup'&&e.timer<=dt+1e-8&&e.special&&reflexEligible(strainLevel(combat.v),true,enemyHits({...enemyAttack(e),shape:enemyAttack(e).shape||'cone'},enemyStrikeOrigin(e),e.attackDir||facing(e.yaw),player),invulnerable()))){updateEnemies(dt);enemiesUpdated=true;}
+   if((a.id==='attack'||a.id==='stay'||a.id==='makeWay')&&combat.grace<=0&&combat.enemies.some(e=>e.hp>0&&e.mode==='windup'&&e.timer<=dt+1e-8&&e.special&&reflexEligible(strainLevel(combat.v),true,enemyHits({...enemyAttack(e),shape:enemyAttack(e).shape||'cone'},enemyStrikeOrigin(e),e.attackDir||facing(e.yaw),player),invulnerable()))){updateEnemies(dt);enemiesUpdated=true;}
    if(combat.action===a&&!combat.reflex){a.hit=true;impact(a);}
   }
+  if(a.id==='makeWay'&&a.manifestationCommitted&&combat.action===a&&!combat.reflex)tickMakeWay(a);
   if(a.id==='attack'&&a.combo===3&&a.hit&&a.manifestationCommitted&&combat.action===a&&!locked(player)){
    const next=commitmentMotion(a.combo,a.t,a.windup,a.duration).travel;
    attackTravel(a,Math.min(a.travelActual,next));

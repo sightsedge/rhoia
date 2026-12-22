@@ -4,6 +4,7 @@ import {cinemaSample,burstSample} from './fluidity.js';
 import {enemyAttack} from './instinct-math.js';
 import {almarAttackSpec as attackSpec,manifestationVisuals,projectilePresentation,WEAPON_DIMENSIONS} from './manifestation.js';
 import {SKILLS} from './skills.js';
+import {makeWayFrame,makeWayVisuals} from './make-way.js';
 import {stayWindupVisual,javelinVisual,pinnedVisual} from './stay.js';
 import {baRadius,lockRadius,targetAlive,isPropTarget} from './engagement.js';
 import {PROPS} from './prop-definitions.js';
@@ -20,6 +21,7 @@ export function shapePoints(s,x,z,d,y=GROUND_Y+.003){
   pts.push([x-px,y,z-pz]);return pts;
  }
  if(s.shape==='line'){const a=s.width/2,l=s.range,px=d.z*a,pz=-d.x*a;return [[x+px,y,z+pz],[x+d.x*l+px,y,z+d.z*l+pz],[x+d.x*l-px,y,z+d.z*l-pz],[x-px,y,z-pz]];}
+ if(s.shape==='circle')return ringPoints(x,z,s.range,y);
  if(s.shape==='cone'){const a=Math.atan2(d.z,d.x),pts=[[x,y,z]];for(let i=0;i<=28;i++){const q=a-s.angle/2+s.angle*i/28;pts.push([x+Math.cos(q)*s.range,y,z+Math.sin(q)*s.range]);}return pts;}
  return ringPoints(x,z,1.15,y);
 }
@@ -84,7 +86,12 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
    line(point(a,-.074),point(a,.074),edge,alpha,.023*k);
    line(point(-w.rear,-.024),point(-w.rear,.024),edge,alpha,.026*k);
   }
-  if(p.kind==='glaive'){
+  if(p.kind==='sabre'){
+   // Curved edge and short crossguard, not a spear with a long head.
+   polygon([point(a,-.045),point(a+.38,.055),point(a+.88,w.width),point(b,0),point(a+.85,-.03),point(a+.32,-.075)],c+'c8',edge,alpha);
+   line(point(a,-.13),point(a,.13),edge,alpha,.035*k);
+   line(point(a+.38,.055),point(a+.88,w.width),edge,alpha,.020*k);
+  }else if(p.kind==='glaive'){
    polygon([point(a-.07,-.025),point(a+.06,w.width*.72),point(b-.07,w.width),point(b,0),point(a+.05,-.045)],c+'c8',edge,alpha);
    line(point(a),point(b),edge,alpha,.013*k);
   }else{
@@ -110,6 +117,13 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
  for(const p of stayWindupVisual(player,combat.action))weapon(p);
  for(const p of combat.javelins||[])weapon(javelinVisual(p));
  for(const e of combat.enemies){const p=pinnedVisual(e);if(p){weapon(p);ring(e.pin.x,e.pin.z,.62,null,'#efc77c',Math.min(1,e.pin.remaining/.22),true);}}
+ const mw=combat.action;if(mw?.id==='makeWay'){
+  const f=makeWayFrame(mw),o=f.origin;ring(o.x,o.z,f.radius,null,'#efc77c',.32*f.fade,true);
+  for(const p of makeWayVisuals(mw))weapon(p);
+  if(mw.t>=mw.windup&&mw.t<=mw.windup+mw.spec.sweep){for(const angle of f.angles){
+   const d={x:Math.sin(angle),z:Math.cos(angle)},tail=Math.min(.38,f.phase*Math.PI*2/3),points=[[o.x,1.14,o.z]];for(let i=0;i<=12;i++){const a=angle-tail+tail*i/12;points.push([o.x+Math.sin(a)*f.radius,1.14,o.z+Math.cos(a)*f.radius]);}polygon(points,'#efc77c24',null,.65);line([o.x+d.x*.42,1.14,o.z+d.z*.42],[o.x+d.x*f.radius,1.14,o.z+d.z*f.radius],'#f4d18c',.45,.055);
+  }}
+ }
  const strike=combat.action;if(strike?.id==='attack'&&strike.riposte&&!strike.hit&&!(player.attackLock>0)){ring(player.x,player.z,.45,null,'#f5dba0',.8);}
  for(const f of combat.effects){const s=f.spec||(f.id==='attack'?attackSpec(f.stage):SKILLS[f.id]);shape(s,f.x,f.z,f.dir,s.color+'60',s.color,Math.max(0,f.life/f.max));}
  if(combat.action?.id==='focus'){const a=combat.action;ring(player.x,player.z,1,null,'#a8dbb9');ring(player.x,player.z,Math.max(.005,Math.min(1,(a.held||0)/a.duration)),'#a8dbb94a',null);}
