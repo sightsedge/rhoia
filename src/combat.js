@@ -10,7 +10,7 @@ import {blastProps,strikeProps,stepProps,propBlocked,kickProp,damageProp} from '
 import { SKILLS } from './skills.js';
 import {ALMAR_BA_RADIUS,almarAttackSpec,newSpearheads,advanceSpearhead} from './manifestation.js';
 import {PROPS} from './prop-definitions.js';
-import { COMBO_WINDOW,attackSpec,nextStage,selectAttack,attackVictims } from './swordsmanship.js';
+import { COMBO_WINDOW,nextStage,selectAttack,attackVictims } from './swordsmanship.js';
 import { screenDirection,facing,shapeHit,sweptMove,newVitals,addStrain,takeDamage,damagePacket,receiveDamage,recover,tickVitals,canStart,skillTarget,strainLevel,arnagaPower,strainCost,channelRefocus } from './combat-math.js';
 import { REFLEX,enemyAttack,directHP,reflexEligible,clockStep,enemyMotionStep,trackAngle,attackPhases,REFLEX_DIRECTIONS } from './instinct-math.js';
 import { LEVELS } from './strain-config.js';
