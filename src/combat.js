@@ -168,7 +168,8 @@ function meleeContact(s,origin,dir){
  const first=entries[0];return {victims:first&&!first.prop?[first.target]:[],prop:first?.prop?first.target:null};
 }
 function mutualContact(e,a,attack){
- return !!a&&swordContact(player,e,a,attack,clear)&&meleeContact(a.spec||almarAttackSpec(a.combo),a.origin||player,a.dir).victims.includes(e);
+ const o=enemyStrikeOrigin(e),d=e.attackDir||facing(e.yaw);
+ return !!a&&swordContact(player,e,a,attack,clear)&&enemyHits({...attack,shape:attack.shape||'cone'},o,d,player)&&clear(o.x,o.z,player.x,player.z)&&meleeContact(a.spec||almarAttackSpec(a.combo),a.origin||player,a.dir).victims.includes(e);
 }
 function impact(a){
  const s=a.spec||(a.id==='attack'?almarAttackSpec(a.combo):SKILLS[a.id]),v=combat.v;
