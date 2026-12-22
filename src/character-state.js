@@ -46,7 +46,7 @@ export function playerCharacterState(actor,pose,condition,time){
  if(pose){
   const dodge=pose.id==='dodge'||pose.id==='reflex',focus=pose.id==='focus';
   const visualYaw=pose.visualYaw??actor.yaw;
-  const clip=pose.riposte?'1H_Melee_Attack_Stab':dodge?dodgeClip(visualYaw,pose.dir):actionClip(pose.id,pose.combo);
+  const clip=pose.id==='attack'?(pose.riposte||pose.combo===1?'1H_Melee_Attack_Stab':pose.combo===2?'1H_Melee_Attack_Slice_Horizontal':'Spellcast_Long'):dodge?dodgeClip(visualYaw,pose.dir):actionClip(pose.id,pose.combo);
   const progress=focus||dodge?clamp(pose.progress):strikeProgress(clip,pose.t,pose.windup,pose.duration);
   return {clip,progress,key:pose.key||clip,visualYaw:dodge?visualYaw:undefined,windup:focus||dodge?undefined:pose.windup,t:pose.t,lean:condition.level===5?.12:0};
  }

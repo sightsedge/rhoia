@@ -1,7 +1,7 @@
 # RHOIA
 Mobile-first action RPG prototype by Sight's Edge.
 
-Current development build: **0.0.10e.2** (Recovery Pacing).
+Current development build: **0.0.11a** (Manifestation).
 
 ## Run locally
 Serve the repository root over HTTP, e.g. `python -m http.server 8000`, then open http://localhost:8000. Do not open index.html as a local file: ES modules require HTTP on most browsers.
@@ -38,3 +38,6 @@ Main is the stable release; development changes are reviewed on a separate branc
 
 ## Character foundation
 Original Almar GLB, 174 cm, 25 joints and 23 provisional animation clips. Three packaged KayKit rigs supply distinct enemy placeholders and an Almar fallback. Rendering samples simulation state rather than applying horizontal root motion. The pause menu reports the active rig. Ragdolls, dynamic props and actual device performance remain outside this build. Rebuild the custom asset with Python 3, NumPy and SciPy: run `python tools/almar/build_almar.py`, then `python tools/almar/extend_almar.py tools/almar/Almar_v0.1.glb assets/characters/Almar.glb`.
+
+## Almar's Manifestation kit
+Almar is empty-handed outside his attacks. Pierce is a single-target golden spear thrust (3 Arnaga); Reave is a frontal glaive sweep (5); Impale launches three collision-tested spearheads (8). Normal targeting radius is 4.5m; melee reach 3.2m, projectile travel 4.5m. Arnaga is paid at commitment, even on a miss, never on a canceled windup. Projectiles may survive interrupted recovery and each volley damages an actor or prop at most once. Collapse disables all basic attacks until Refocus. The existing active abilities are deliberately retained for the next milestone; enemy practitioner swordsmanship is unchanged. Temporary weapons use depth-tested procedural geometry and existing sampled animations.

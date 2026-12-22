@@ -1,5 +1,10 @@
 # RHOIA changelog
 
+## 0.0.11a — Manifestation
+- Character-specific Pierce, Reave and Impale with 3/5/8 actual Arnaga costs; 4.5m target radius; empty-handed Almar.
+- Single-target thrust, 120-degree sweep and three swept collision-tested spearheads; one damage hit per target per volley. Melee parry/clash retained, projectiles cannot enter sword clashes.
+- Temporary golden weapon geometry, stage labels and collapse attack lock. Existing enemy attacks and active skill mechanics retained.
+
 ## 0.0.10e.2 — Recovery Pacing
 - Real-time Recovery phases: 1s ease-in, 1.2s animated demonstration, 2s input; resolve on completion, mistake, release or timeout. Delayed chained bursts retain the same cinematic and complete before demonstration.
 - Unresolved post-launch flight at 5% simulation speed, smooth camera handoff and release; physical solver and landing position unchanged.

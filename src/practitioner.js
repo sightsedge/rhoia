@@ -1,6 +1,7 @@
 import {strainLevel,levelProgress,arnagaPower,shapeHit,facing,sweptMove} from './combat-math.js';
 import {enemyType} from './enemy-types.js';
 import {SKILLS} from './skills.js';
+import {almarAttackSpec} from './manifestation.js';
 import {attackSpec,attackContains,nextStage} from './swordsmanship.js';
 export function practitionerAttack(e,p,action=null,clear=()=>true){
  const level=strainLevel(e.v),d=Math.hypot(p.x-e.x,p.z-e.z),visible=clear(e.x,e.z,p.x,p.z);
@@ -29,11 +30,11 @@ export function wantsRefocus(e,d,occluded=false){
 export function focusDuration(e){return e.v.collapsed?2:1;}
 export function playerThreat(e,p,a){
  if(!a||a.hit||a.t<.10||!['attack','beat','edge','arc'].includes(a.id))return false;
- const s=a.id==='attack'?attackSpec(a.combo):SKILLS[a.id],o=a.origin||p;
+ const s=a.spec||(a.id==='attack'?almarAttackSpec(a.combo):SKILLS[a.id]),o=a.origin||p;
  return a.id==='attack'?attackContains(s,o,a.dir,e):shapeHit(s,o.x,o.z,a.dir,e.x,e.z,enemyType(e).radius);
 }
 export function escapeRoute(e,p,a,valid,clear,distance=SKILLS.dodge.range){
- const away=Math.atan2(e.x-p.x,e.z-p.z),s=a?.id==='attack'?attackSpec(a.combo):SKILLS[a?.id],origin=a?.origin||p;
+ const away=Math.atan2(e.x-p.x,e.z-p.z),s=a?.spec||(a?.id==='attack'?almarAttackSpec(a.combo):SKILLS[a?.id]),origin=a?.origin||p;
  let best=null;
  for(const angle of [0,Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,Math.PI*.75,-Math.PI*.75,Math.PI]){
   const dir=facing(away+angle),end={x:e.x,z:e.z},moved=sweptMove(end,dir,distance,valid,enemyType(e).radius);

@@ -1,3 +1,4 @@
+import {ALMAR_BA_RADIUS} from './manifestation.js';
 import {playerCharacterState} from './character-state.js';
 import {drawPhysicsProxy} from './physics-proxy.js';
 import { swordSwing } from './swordsmanship.js';
@@ -6,7 +7,7 @@ import { swingAngle } from './presentation-math.js';
 import { M } from './geometry.js';
 import { obj, valid } from './world.js';
 // Character-specific targeting range, independent of hit geometry.
-const player={x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0,baRadius:3.15};
+const player={x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0,baRadius:ALMAR_BA_RADIUS};
 function updatePlayer(dt,input,options={}){
  const scale=options.speedScale??1,locked=options.lockYaw;
  const next=motionStep(player,{x:input.x*scale,y:input.y*scale},dt);
@@ -36,8 +37,7 @@ d('taper',0,.77,0,.59,.73,.4,'#545c51',0,Math.PI);d('cube',0,.59,0,.60,.105,.42,
 // Cloak, shoulder mantle, collar, hair, face.
 d('taper',0,.64,-.18,.71,.88,.29,'#7b453e',0,.16+pace*.12);d('cube',0,1.035,-.025,.68,.22,.42,condition.flash>0&&condition.level!==5?'#f0c68c':'#858579');d('cyl',0,1.15,0,.23,.16,.23,'#444b43');d('sphere',0,1.34,.02,.39,.43,.38,'#ba9471');d('sphere',0,1.445,-.045,.43,.27,.42,'#3e3b32');d('cube',0,1.32,-.16,.37,.25,.09,'#3e3b32');
 for(const side of [-1,1]){let k=s*side;d('sphere',side*.35,1.01,0,.29,.27,.30,'#9b9987');d('cube',side*.37,.78,k*.08,.18,.37,.19,'#4f574f',0,k*.4);d('cube',side*.37,.58,k*.14,.19,.15,.19,'#b99476');}
-// Longsword, worn at right hand, angled back while running.
-const swing=attack?(pose.id==='attack'?swordSwing(pose.t,pose.combo):swingAngle(pose.t,pose.windup,pose.duration,pose.combo===2?-1:1)):0;let hand=M.mul(root,M.trs(guard?.25:focus?.28:.40,guard?.85:focus?.68:.62,guard?.35:focus?.18:.10,1,1,1,guard?-.6:swing,guard?.75:attack?1.18:focus?.2:dodge?.75:-.34,guard?-.85:attack?0:focus?-.18:-.50));const sw=(...args)=>r.draw(obj(...args),hand);sw('cube',0,.10,0,.075,.29,.075,'#504538');sw('cube',0,.25,0,.31,.075,.09,'#c0a16b');sw('cube',0,.75,0,.11,.91,.047,'#c4cbca');sw('cube',.012,.76,.027,.027,.87,.012,condition.level===4?'#ef9870':condition.level===3?'#e0ba80':'#eef0d9',0,0,0,condition.level===4?.8:condition.level===3?.4:0);sw('cone',0,1.27,0,.105,.15,.06,'#d0d4c9');
+// Almar is empty-handed; manifested weapons use the shared world-effects layer.
 }
 
 

@@ -1,3 +1,4 @@
+import {manifestationMeshHidden} from './manifestation.js';
 import {CHARACTER_ROLES} from './character-state.js';
 import {headProportion,assetClip,gaitProfile,stepGait,selectGait,blendSpan} from './character-motion.js';
 import {bindAnatomicalRig,captureRigPose,renderRagdoll,addPhysicsTracks,resetLocalPose,captureLocalPose,blendLocalPose,footHeight,groundLift} from './rig-physics.js';
@@ -65,6 +66,7 @@ export class RiggedCharacters{
    for(const mesh of root.getChildMeshes(false)){
     mesh.isPickable=false;
     const name=mesh.name;
+    if(manifestationMeshHidden(role,model,name))mesh.setEnabled(false);
     if(name.includes('Knight_Helmet')||name.includes('Barbarian_Hat'))mesh.setEnabled(style.helmet);
     if(name.includes('_Cape'))mesh.setEnabled(style.cape);
     if(mesh.material)materials.add(mesh.material);
