@@ -1,5 +1,10 @@
 # RHOIA changelog
 
+## 0.0.10e.1 — Recovery Refinement
+- Single enlarged Recovery diamond with animated 0.8-second demonstration and fade; two-second input window unchanged.
+- 14% corner radius with padded hit surface, continuous tracing and optional haptic feedback per accepted corner. Wrong order and premature release still fail.
+- Maintain cinematic speed through the extended demonstration, preserve force, landing and Recovery outcome rules.
+
 ## 0.0.10e — Equilibrium
 - Refocus is one uninterrupted hold per level, preserving within-level Strain; unavailable at I. Player passive recovery reduced by one third.
 - Eight-direction Reflex with full swept checks against walls, props and living actors.

@@ -1,5 +1,5 @@
 // The gesture clock is real-time; the ragdoll clock remains simulation time.
-export const RECOVERY_QTE={preview:.4,window:2,slow:.10,zoom:.65,feedback:.35,release:.50};
+export const RECOVERY_QTE={preview:.8,window:2,cornerRadius:14,slow:.10,zoom:.65,feedback:.35,release:.50};
 export const CORNERS=[[50,10],[90,50],[50,90],[10,50]];
 export function recoveryPattern(random=Math.random){
  const a=[0,1,2,3];
@@ -17,7 +17,7 @@ export function recoveryCorner(q,index){
  q.entered.push(index);return q.entered.length===4?true:null;
 }
 // Check crossed circles as well as sampled points: quick swipes cannot skip nodes.
-export function crossedCorners(a,b,r=9){
+export function crossedCorners(a,b,r=RECOVERY_QTE.cornerRadius){
  const dx=b[0]-a[0],dy=b[1]-a[1],d=dx*dx+dy*dy;
  return CORNERS.map((p,i)=>{const t=d?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/d)):0;return {i,t,gap:Math.hypot(a[0]+t*dx-p[0],a[1]+t*dy-p[1])};}).filter(x=>x.gap<=r).sort((a,b)=>a.t-b.t).map(x=>x.i);
 }
@@ -40,8 +40,27 @@ export function advanceRecoveryClock(q,dt,cinema){
 }
 export function recoveryScale(q,base=1){
  if(!q||q.phase==='waiting')return base;
- if(q.phase==='preview')return q.cinema?base:RECOVERY_QTE.slow;
+ if(q.phase==='preview')return q.cinema&&q.cinema.elapsed<q.burstAt?base:RECOVERY_QTE.slow;
  if(q.phase==='input')return RECOVERY_QTE.slow;
  const p=Math.min(1,q.feedback/RECOVERY_QTE.release),f=p*p*(3-2*p);
  return RECOVERY_QTE.slow+(1-RECOVERY_QTE.slow)*f;
+}
+
+// The SVG uses a padded square viewBox so the full corner hit circles are
+// touchable, including the portions beyond the decorative diamond.
+export const TRACE_VIEW={min:-5,size:110};
+export function tracePoint(x,y,rect){
+ const size=Math.min(rect.width,rect.height);
+ return [TRACE_VIEW.min+(x-rect.left-(rect.width-size)/2)/size*TRACE_VIEW.size,TRACE_VIEW.min+(y-rect.top-(rect.height-size)/2)/size*TRACE_VIEW.size];
+}
+// Show first node, draw three continuous segments, briefly hold, then fade.
+// Return a render-only sample; the input sequence stays empty during preview.
+export function demonstration(pattern,elapsed){
+ const t=Math.max(0,Math.min(1,elapsed/RECOVERY_QTE.preview));
+ const travel=Math.max(0,Math.min(3,(t-.08)/.72*3));
+ const count=Math.min(4,1+Math.floor(travel+1e-8)),order=pattern.slice(0,count);
+ let tail=null;
+ if(count<4){const a=CORNERS[pattern[count-1]],b=CORNERS[pattern[count]],f=travel-(count-1);tail=a.map((v,i)=>v+(b[i]-v)*Math.max(0,f));}
+ const opacity=t<=.88?1:Math.max(0,(1-t)/.12);
+ return {order,tail,opacity};
 }

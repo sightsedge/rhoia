@@ -1,15 +1,15 @@
 import {combat,resolveRecovery,traceRecoveryCorner} from './combat.js';
-import {CORNERS,crossedCorners,RECOVERY_QTE} from './recovery-math.js';
-const $=s=>document.querySelector(s),cover=$('#recoveryCover'),trace=$('#recoveryTrace'),example=$('#recoveryExample'),status=$('#recoveryStatus'),timer=$('#recoveryTimer');
+import {CORNERS,crossedCorners,RECOVERY_QTE,tracePoint,demonstration} from './recovery-math.js';
+const $=s=>document.querySelector(s),cover=$('#recoveryCover'),trace=$('#recoveryTrace'),status=$('#recoveryStatus'),timer=$('#recoveryTimer');
 let active=null,gesture=null,enabled=false;
 function clearGesture(){const g=gesture;gesture=null;if(g&&trace.hasPointerCapture(g.id))trace.releasePointerCapture(g.id);}
 function abortGesture(){if(gesture){clearGesture();resolveRecovery(false);}}
 function path(order){return order.map(i=>CORNERS[i].join(',')).join(' ');}
-function renderNodes(svg,order,numbered,tail=null){
- svg.querySelector('polyline').setAttribute('points',path(order)+(order.length&&tail?' '+tail.join(','):''));
+function renderNodes(svg,order,numbered,tail=null,opacity=1){
+ const line=svg.querySelector('polyline');line.setAttribute('points',path(order)+(order.length&&tail?' '+tail.join(','):''));line.style.opacity=String(opacity);
  for(const [i,node] of [...svg.querySelectorAll('g[data-corner]')].entries()){
-  const idx=order.indexOf(i);node.classList.toggle('connected',idx>=0);
-  node.querySelector('text').textContent=idx>=0&&(numbered||svg===trace)?String(idx+1):'';
+  const idx=order.indexOf(i);node.classList.toggle('connected',idx>=0);node.style.setProperty('--node-light',String(idx>=0?opacity:0));
+  const label=node.querySelector('text');label.textContent=idx>=0?String(idx+1):'';label.style.opacity=String(opacity);
  }
 }
 export function updateRecoveryUI(allowed){
@@ -21,17 +21,19 @@ export function updateRecoveryUI(allowed){
  cover.hidden=!visible;document.body.classList.toggle('recoveryActive',visible);
  if(!visible)return;
  cover.dataset.result=q.result===null?'pending':q.result?'success':'failure';
- const shown=q.phase==='preview'?Math.max(1,Math.min(4,Math.ceil(q.preview/RECOVERY_QTE.preview*4))):4;
- renderNodes(example,q.pattern.slice(0,shown),true);renderNodes(trace,q.entered,false,gesture?.last);
+ cover.dataset.phase=q.phase;
+ if(q.phase==='preview'){const d=demonstration(q.pattern,q.preview);renderNodes(trace,d.order,true,d.tail,d.opacity);}
+ else renderNodes(trace,q.entered,false,gesture?.last);
  status.textContent=q.phase==='preview'?'WATCH THE PATTERN':q.result===true?'RECOVERED':q.result===false?'FAILED':'TRACE THE PATTERN';
  timer.style.width=(100*(q.phase==='preview'?Math.min(1,q.preview/RECOVERY_QTE.preview):q.remaining/RECOVERY_QTE.window))+'%';
  trace.setAttribute('aria-label','Trace the four corners in the example order');
 }
-function point(e){const r=trace.getBoundingClientRect();return [(e.clientX-r.left)/r.width*100,(e.clientY-r.top)/r.height*100];}
+function point(e){return tracePoint(e.clientX,e.clientY,trace.getBoundingClientRect());}
+function haptic(){try{navigator.vibrate?.(12);}catch{}}
 function sample(p){
  const g=gesture;if(!g||!enabled)return;
  for(const i of crossedCorners(g.last,p)){
-  const result=traceRecoveryCorner(i);if(result!==null){clearGesture();updateRecoveryUI(true);return;}
+  const before=combat.recovery?.entered.length;const result=traceRecoveryCorner(i);if(combat.recovery?.entered.length>before)haptic();if(result!==null){clearGesture();updateRecoveryUI(true);return;}
  }
  g.last=p;updateRecoveryUI(true);
 }
