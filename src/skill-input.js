@@ -22,7 +22,7 @@ export function cancelAim(){
 }
 for(const button of buttons){const id=button.dataset.skill;
  button.addEventListener('pointerdown',e=>{
-  if(!enabled||aiming||focusPointer||(id!=='attack'&&!(available(id)||canBuffer(id)))||(e.pointerType==='mouse'&&e.button!==0))return;
+  if(!enabled||aiming||focusPointer||(id!=='attack'&&id!=='stay'&&!(available(id)||canBuffer(id)))||(e.pointerType==='mouse'&&e.button!==0))return;
   e.preventDefault();
   if(id==='focus'){if(cast('focus',null,readInput())){focusPointer={id:e.pointerId,button};button.setPointerCapture(e.pointerId);}return;}
   if(!AIMABLE.includes(id)){requestCast(id,null,readInput());return;}

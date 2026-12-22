@@ -50,8 +50,8 @@ function finishAttack(stage){combat.combo=stage===3?0:stage;combat.comboTimer=st
 export function stayPreview(dir=null){const target=stayTarget(player,combat.enemies,dir,combat.selectedTarget,SKILLS.stay.range,clear);return {target,dir:target?directionTo(player,target):dir||facing(player.yaw)};}
 export function aimDirection(id){return id==='attack'?attackPreview().dir:id==='stay'?stayPreview().dir:skillTarget(SKILLS[id],player,combat.enemies,clear);}
 export function available(id){return !!PLAYER_SKILLS[id]&&(id!=='stay'||!!stayPreview().target)&&!combat.reflex&&!combat.recovery&&!locked(player)&&combat.playerStagger<=0&&(id!=='focus'||strainLevel(combat.v)>1)&&canStart(combat.v,id==='attack'?almarAttackSpec(nextAttackStage()):SKILLS[id],combat.cooldowns[id]||0,combat.action!==null);}
-export function canBuffer(id){if(!PLAYER_SKILLS[id]||id==='focus'||id==='stay')return false;const a=combat.action;return !!a&&a.hit&&a.duration-a.t<=ENGAGEMENT.buffer&&!combat.v.dead&&!combat.reflex&&!combat.recovery&&!locked(player)&&combat.playerStagger<=0&&!(combat.cooldowns[id]>ENGAGEMENT.buffer)&&(!combat.v.collapsed||!(id==='attack'?almarAttackSpec(nextAttackStage()):SKILLS[id])?.strain);}
-export function requestCast(id,dir,input){if(id==='attack'&&dir){selectTarget(highlightTarget(dir));dir=null;}if(cast(id,dir,input))return true;if(!canBuffer(id))return false;combat.buffer={id,dir,input:{...input},expires:combat.clock+ENGAGEMENT.buffer+.06};return true;}
+export function canBuffer(id){if(!PLAYER_SKILLS[id]||id==='focus'||id==='stay'&&!stayPreview().target)return false;const a=combat.action;return !!a&&a.hit&&a.duration-a.t<=ENGAGEMENT.buffer&&!combat.v.dead&&!combat.reflex&&!combat.recovery&&!locked(player)&&combat.playerStagger<=0&&!(combat.cooldowns[id]>ENGAGEMENT.buffer)&&(!combat.v.collapsed||!(id==='attack'?almarAttackSpec(nextAttackStage()):SKILLS[id])?.strain);}
+export function requestCast(id,dir,input){if(id==='attack'&&dir){selectTarget(highlightTarget(dir));dir=null;}const target=id==='stay'?stayPreview(dir).target:null;if(id==='stay'&&!target)return false;if(cast(id,dir,input,target))return true;if(!canBuffer(id))return false;combat.buffer={id,dir,target,input:{...input},expires:combat.clock+ENGAGEMENT.buffer+.06};return true;}
 export function clearCombatBuffer(){combat.buffer=null;stopPursuit();}
 function setFacing(dir){player.yaw=Math.atan2(dir.x,dir.z);}
 function effect(id,x,z,dir,stage=0){combat.effects.push({id,x,z,dir,stage,life:.27,max:.27});}
@@ -182,7 +182,7 @@ function impact(a){
   if(!stayEligible(player,a.target,s.range,clear)||v.collapsed){combat.action=null;message('TARGET LOST');return;}
   a.dir=directionTo(player,a.target);setFacing(a.dir);a.origin={x:player.x,z:player.z};a.power=arnagaPower(strainLevel(v));
   combat.cooldowns.stay=s.cd;deferDischarge(player,addStrain(v,strainCost(v,s.strain)),a);a.manifestationCommitted=true;
-  combat.javelins.push(newJavelin(a.origin,a.target,a.dir,s,a.power));return;
+  const shot=newJavelin(a.origin,a.target,a.dir,s,a.power);if(advanceStay(shot,0))combat.javelins.push(shot);return;
  }
  const origin=a.origin,melee=a.id==='attack'&&s.manifestation!=='projectile',contact=melee?meleeContact(s,origin,a.dir):null;
  // Simultaneous weapon contact cancels both windups, even if the player
@@ -221,9 +221,9 @@ function impact(a){
  a.connected=count>0;
  if(count){combat.hitstop=a.id==='attack'?s.hitstop:.045;if(a.id==='attack')combat.swordImpact={stage:a.combo,count};try{navigator.vibrate?.(a.id==='attack'?12+a.combo*9:18);}catch{}}
 }
-export function cast(id,dir,input={x:0,y:0}){
+export function cast(id,dir,input={x:0,y:0},lockedTarget=null){
  if(!available(id))return false;
- const stay=id==='stay'?stayPreview(dir):null;if(stay&&!stay.target)return false;
+ const stay=id==='stay'?(lockedTarget?{target:stayEligible(player,lockedTarget,SKILLS.stay.range,clear)?lockedTarget:null,dir:directionTo(player,lockedTarget)}:stayPreview(dir)):null;if(stay&&!stay.target)return false;
  if(stay)dir=stay.dir;
  if(id!=='attack')stopPursuit();
  const stage=id==='attack'?nextAttackStage():0,base=id==='attack'?almarAttackSpec(stage):SKILLS[id],v=combat.v;
@@ -503,15 +503,18 @@ function tickStay(dt){
   if(e.hp<=0||e.physics||e.recoil||Math.hypot(e.x-p.x,e.z-p.z)>.025||p.remaining<=1e-8){e.pin=null;if(e.mode==='pinned')e.mode='guard';continue;}
   e.mode='pinned';e.vx=e.vz=0;e.lungeRemaining=0;
  }
+ combat.javelins=combat.javelins.filter(p=>advanceStay(p,dt));
+}
+function advanceStay(p,dt){
  const candidates=()=>[...world.dynamic.props.filter(p=>!p.broken).map(target=>({target,prop:true,radius:PROPS[target.type].radius,height:PROPS[target.type].height})),...combat.enemies.filter(e=>e.hp>0&&e.mode!=='dodge'&&!e.physics?.points).map(target=>({target,prop:false,radius:enemyType(target).radius,height:enemyType(target).head}))];
- combat.javelins=combat.javelins.filter(p=>advanceJavelin(p,dt,valid,candidates,(shot,entry,reason)=>{
+ return advanceJavelin(p,dt,valid,candidates,(shot,entry,reason)=>{
   combat.stayImpact={x:shot.x,z:shot.z,remaining:STAY_IMPACT_CAMERA};
   if(!entry||entry.prop)return;
   const e=entry.target,s=shot.spec;damageEnemy(e,damagePacket(s,shot.power),s.stagger,s.color,'stay',true);
   if(e.hp<=0||e.physics||e.recoil)return;
   stopStrike(e);e.pin=makePin(e,shot.dir,s.pin);e.mode='pinned';e.stagger=0;e.vx=e.vz=0;e.walkBlend=0;e.threatTime=0;e.attackCD=Math.max(e.attackCD,.25);
   combat.texts.push({target:e,value:'PINNED',life:.9,color:s.color});combat.hitstop=Math.max(combat.hitstop,.045);
- }));
+ });
 }
 function tickManifestations(dt){
  if(!combat.projectiles.length)return;
@@ -632,7 +635,7 @@ function updateCombatStep(dt,input){
   if(a.id!=='focus'&&combat.action===a&&a.t+1e-8>=a.duration){if(a.id==='attack')finishAttack(a.combo);combat.action=null;}
  }else if(!pursuitStep(dt,input)){const m=combat.v.collapsed?.65:1;const target=combat.engaged;updatePlayer(dt,{x:input.x*m,y:input.y*m},target?{lockYaw:Math.atan2(target.x-player.x,target.z-player.z)}:{});}
  flushPending();
- if(combat.buffer&&!combat.action&&!locked(player)&&combat.playerStagger<=0){const b=combat.buffer;combat.buffer=null;cast(b.id,b.dir,b.id==='attack'?input:b.input);}
+ if(combat.buffer&&!combat.action&&!locked(player)&&combat.playerStagger<=0){const b=combat.buffer;combat.buffer=null;cast(b.id,b.dir,b.id==='attack'?input:b.input,b.target);}
  if(combat.action?.id!=='focus')tickVitals(combat.v,dt);
  if(combat.grace>0)combat.grace=Math.max(0,combat.grace-dt);else if(!enemiesUpdated)updateEnemies(dt);
  tickProps(dt);flushPending();syncTarget();

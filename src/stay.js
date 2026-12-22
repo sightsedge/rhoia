@@ -11,14 +11,17 @@ export function stayTarget(player,enemies,dir,current,range,clear){
 }
 export function newJavelin(origin,target,dir,spec,power=1){
  const distance=Math.max(.08,Math.hypot(target.x-origin.x,target.z-origin.z));
- return {x:origin.x,z:origin.z,origin:{x:origin.x,z:origin.z},dir:{...dir},distance,travel:0,spec,power,target};
+ return {x:origin.x,z:origin.z,origin:{x:origin.x,z:origin.z},dir:{...dir},distance,travel:0,launchLead:Math.min(1.65,Math.max(0,distance-.12)),spec,power,target};
 }
 export function javelinSample(p,travel=p.travel){
  const u=clamp(travel/p.distance),y=STAY_RELEASE_Y+(STAY_HIT_Y-STAY_RELEASE_Y)*u+4*STAY_ARC*u*(1-u),slope=(STAY_HIT_Y-STAY_RELEASE_Y+4*STAY_ARC*(1-2*u))/p.distance;
  return {x:p.origin.x+p.dir.x*travel,z:p.origin.z+p.dir.z*travel,y,pitch:Math.atan(slope)};
 }
 export function advanceJavelin(p,dt,valid,candidates,onEnd){
- let left=Math.min(p.distance-p.travel,Math.max(0,dt)*STAY_SPEED);
+ // The front of the held javelin is already forward of the caster at
+ // release. Sweep that initial extension as well, so no near-wall or
+ // near-enemy collision is skipped. Subsequent travel is ordinary flight.
+ let left=Math.min(p.distance-p.travel,(p.launchLead||0)+Math.max(0,dt)*STAY_SPEED);p.launchLead=0;
  while(left>1e-8){
   const step=Math.min(.045,left),dx=p.dir.x*step,dz=p.dir.z*step;
   let first=null,t=1;
@@ -38,7 +41,7 @@ export function advanceJavelin(p,dt,valid,candidates,onEnd){
  return true;
 }
 export function javelinVisual(p){
- const pos=javelinSample(p),w=WEAPON_DIMENSIONS.javelin,front=w.front,cp=Math.cos(pos.pitch);
+ const pos=javelinSample(p,p.travel+(p.launchLead||0)),w=WEAPON_DIMENSIONS.javelin,front=w.front,cp=Math.cos(pos.pitch);
  return {kind:'javelin',base:[pos.x-p.dir.x*front*cp,pos.y-front*Math.sin(pos.pitch),pos.z-p.dir.z*front*cp],dir:p.dir,pitch:pos.pitch,scale:1,alpha:1,formation:0,ready:0,trail:.5};
 }
 export function stayWindupVisual(player,a){
@@ -55,7 +58,7 @@ export function pinnedVisual(e){
  const w=WEAPON_DIMENSIONS.javelin,pitch=-1.05,cp=Math.cos(pitch),sp=Math.sin(pitch),d=p.dir;
  // Keep the tip in the floor slightly behind the victim; the shaft crosses
  // their lowered torso. The visual never moves or pushes the actor.
- const tip={x:p.x+d.x*.42,z:p.z+d.z*.42,y:.08};
+ const tip={x:p.x+d.x*.24,z:p.z+d.z*.24,y:.08};
  return {kind:'javelin',base:[tip.x-d.x*w.front*cp,tip.y-w.front*sp,tip.z-d.z*w.front*cp],dir:d,pitch,scale:1,alpha:Math.min(1,p.remaining/.22),formation:1-Math.min(1,p.remaining/.22),ready:0,trail:0};
 }
 export function makePin(e,dir,duration){return {x:e.x,z:e.z,dir:{...dir},remaining:duration,duration};}

@@ -53,7 +53,7 @@ test('real draw path stays grounded over 1,000 attack, skill, stagger and idle t
  }
  for(let cycle=0;cycle<125;cycle++){
   for(let i=1;i<=3;i++){const s=almarAttackSpec(i),key={spec:s};for(let k=0;k<12;k++)draw(pose('attack',i,s.duration*k/12,s.duration,s.windup,key));}
-  for(const id of ['beat','edge','arc','focus','dodge']){const key={};for(let k=0;k<12;k++)draw(pose(id,0,k/12,1,.4,key));}
+  for(const id of ['stay','edge','arc','focus','dodge']){const key={};for(let k=0;k<12;k++)draw(pose(id,0,k/12,1,.4,key));}
   for(let k=0;k<14;k++)draw(null,{level:1,stagger:.24*(1-k/14)});
   for(let k=0;k<18;k++)draw(null);
   near(joints.pelvis.position.y,.89);near(root.position.y,0);
