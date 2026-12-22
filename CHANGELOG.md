@@ -1,5 +1,10 @@
 # RHOIA changelog
 
+## 0.0.11a.2 — Martial Form
+- Left-handed Pierce (85-degree torso twist) and right-to-left 120-degree Reave; shared body/weapon phase sampler, return to ready.
+- Cosmetic interrupted weapon fall, collision sampling and slow dissolution. Ordinary locomotion 25% slower for all actors. Camera pitch 50°, distance 80% of original.
+- Preserve attack timing, damage, resource payment, projectile behavior, dodge and ragdoll mechanics.
+
 ## 0.0.11a.1 — Martial Expression
 - Separate weapon proportions from hit reach: spear 2.2m, glaive 2.0m, thinner shafts and refined blades.
 - Weapons visibly form throughout windup, brighten at commitment and dissolve after execution or interrupted windup.

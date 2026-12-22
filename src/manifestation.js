@@ -2,7 +2,7 @@
 // are intentionally unchanged. Costs are expressed in the existing 25-unit
 // base scale so the live 100-unit player round pays exactly 3 / 5 / 8.
 import {ATTACKS} from './skills.js';
-import {smooth} from './martial-motion.js';
+import {smooth,meleeForm} from './martial-motion.js';
 export const ALMAR_BA_RADIUS=4.5;
 export const ALMAR_ATTACKS=[
  {...ATTACKS[0],label:'Pierce',manifestation:'spear',range:3.2,strain:.75,single:true,stop:2.8,color:'#efc77c'},
@@ -70,16 +70,17 @@ function forming(t,windup){
 export function manifestationPose(player,action){
  if(action?.id!=='attack'||!action.spec?.manifestation||action.spec.manifestation==='projectile')return null;
  const s=action.spec,kind=s.manifestation,w=WEAPON_DIMENSIONS[kind],hit=action.windup,end=action.duration,t=Math.max(0,action.t),active=t<=hit,follow=Math.max(.001,s.impactTime||.12);
- const wind=clamp(t/Math.max(.001,hit)),post=clamp((t-hit)/follow);
- const returning=smooth((t-hit-follow)/Math.max(.001,end-hit-follow));
- const angle=kind==='glaive'?(active?lerp(-Math.PI/3,0,smooth((wind-.65)/.35)):lerp(0,Math.PI/3,smooth(post))*(1-returning)):0;
- const d=turn(action.dir,angle),rig=player.rigPose,hand=player.manifestationHand||rig?.points?.handR;
- const anchored=hand&&Math.hypot(hand[0]-player.x,hand[2]-player.z)<1.25?[hand[0],hand[1],hand[2]]:[player.x+action.dir.z*.30+action.dir.x*.24,1.08,player.z-action.dir.x*.30+action.dir.z*.24];
+ const stage=kind==='glaive'?2:1,form=meleeForm(stage,t,hit,end,follow),returning=form.recover;
+ const d=turn(action.dir,form.angle*Math.PI/180),rig=player.rigPose,hand=player.manifestationHand||rig?.points?.handL;
+ const delta=player.manifestationHand?{x:0,z:0}:{x:player.x-(rig?.x??player.x),z:player.z-(rig?.z??player.z)};
+ const anchored=hand&&Math.hypot(hand[0]+delta.x-player.x,hand[2]+delta.z-player.z)<1.25?[hand[0]+delta.x,hand[1],hand[2]+delta.z]:[player.x-action.dir.z*.30+action.dir.x*.24,1.08,player.z+action.dir.x*.30+action.dir.z*.24];
  const origin=action.hit?(action.origin||player):player;
- const reach=s.range-w.front;
- const extended=[origin.x+d.x*reach,1.06,origin.z+d.z*reach];
- const thrust=active?smooth((wind-.65)/.35):1-returning;
+ const reach=s.range-w.front,extended=[origin.x+d.x*reach,1.06,origin.z+d.z*reach];
+ // Keep the grip anchored throughout preparation; then project the weapon
+ // along the authored thrust or exact circular sweep, not the wrist's noise.
+ const thrust=active?form.launch:1-returning;
  const base=blend(anchored,extended,thrust);
+ const post=form.post;
  const phase=active?forming(t,hit):{scale:1,alpha:1-returning,formation:returning,ready:0};
  return {base,dir:d,kind,reach:w.front,...phase,trail:active?0:(1-post)*.65};
 }
@@ -99,3 +100,40 @@ export function manifestationVisuals(player,action){
  const phase=forming(action.t,action.windup);
  return newSpearheads(player,action.dir,action.spec).map(p=>({...projectilePresentation(p),...phase,trail:0}));
 }
+
+ // Cosmetic dropped weapons: no gameplay damage, cost or collision response
+ // on actors. Fixed substeps, a pitched rod floor support and swept samples
+ // against arena walls/props keep the visible shaft out of solid geometry.
+ export const DROP_LIFETIME=1.15;
+ export function newWeaponDrop(poses,dir){
+  return {life:DROP_LIFETIME,max:DROP_LIFETIME,poses:poses.map((p,i)=>({...p,base:p.base.slice(),dir:{...p.dir},pitch:0,vx:-dir.x*(1.85+i*.12),vy:.65,vz:-dir.z*(1.85+i*.12),spin:(i%2?-1:1)*3.2,tumble:-2.8,grounded:false}))};
+ }
+ const dropSupport=(p,pitch)=>{const w=WEAPON_DIMENSIONS[p.kind];return .105+p.scale*(Math.max(w.rear*Math.sin(pitch),-w.front*Math.sin(pitch),0)+w.width);};
+ function dropClear(p,x,z,d,pitch,valid){
+  const w=WEAPON_DIMENSIONS[p.kind],k=p.scale*Math.cos(pitch),n=Math.max(2,Math.ceil((w.rear+w.front)*Math.abs(k)/.10));
+  for(let i=0;i<=n;i++){const a=(-w.rear+(w.rear+w.front)*i/n)*k;if(!valid(x+d.x*a,z+d.z*a,.055))return false;}return true;
+ }
+ export function advanceWeaponDrop(drop,dt,valid){
+  const used=Math.min(drop.life,Math.max(0,dt));drop.life=Math.max(0,drop.life-used);
+  for(const p of drop.poses){
+   let remaining=used;
+   while(remaining>1e-8){
+    const h=Math.min(1/120,remaining);remaining-=h;
+    if(p.grounded)continue;
+    p.vy-=9.81*h;
+    let pitch=p.pitch+p.tumble*h,d=turn(p.dir,p.spin*h),x=p.base[0]+p.vx*h,z=p.base[2]+p.vz*h;
+    if(!dropClear(p,x,z,d,pitch,valid)){
+     p.vx*= -.18;p.vz*= -.18;p.spin*=.3;p.tumble*=.5;x=p.base[0];z=p.base[2];d=p.dir;pitch=p.pitch;
+    }
+    let y=p.base[1]+p.vy*h,support=dropSupport(p,pitch);
+    if(y<=support){
+     // Settle flat on the floor, without rotating through a nearby wall.
+     const flat=dropClear(p,x,z,d,0,valid);if(flat){pitch=0;support=dropSupport(p,0);}
+     y=support;p.vx=p.vz=p.vy=p.spin=p.tumble=0;p.grounded=true;
+    }
+    p.base=[x,y,z];p.dir=d;p.pitch=pitch;p.ready=0;p.trail=0;
+   }
+  }
+  return drop.life>1e-8;
+ }
+ 

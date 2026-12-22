@@ -1,7 +1,7 @@
 # RHOIA
 Mobile-first action RPG prototype by Sight's Edge.
 
-Current development build: **0.0.11a.1** (Martial Expression).
+Current development build: **0.0.11a.2** (Martial Form).
 
 ## Run locally
 Serve the repository root over HTTP, e.g. `python -m http.server 8000`, then open http://localhost:8000. Do not open index.html as a local file: ES modules require HTTP on most browsers.
@@ -44,3 +44,5 @@ Original Almar GLB, 174 cm, 25 joints and 23 provisional animation clips. Three 
 Almar is empty-handed outside his attacks. Pierce is a single-target golden spear thrust (3 Arnaga); Reave is a frontal glaive sweep (5); Impale launches three collision-tested spearheads (8). Normal targeting radius is 4.5m; melee reach 3.2m, projectile travel 4.5m. Arnaga is paid at commitment, even on a miss, never on a canceled windup. Projectiles may survive interrupted recovery and each volley damages an actor or prop at most once. Collapse disables all basic attacks until Refocus. The existing active abilities are deliberately retained for the next milestone; enemy practitioner swordsmanship is unchanged. Temporary weapons use depth-tested procedural geometry and existing sampled animations.
 
 Martial Expression: shorter 2.2m spear and 2.0m glaive, visible gradual formation from the start of the windup, custom upper-body gestures over locomotion, and matching spearhead preview/flight presentation. No combat tuning changes.
+
+Martial Form: left-handed Pierce and Reave with calibrated arm articulation and distributed torso twist; backward cosmetic weapon drops on canceled windups; ordinary locomotion ×0.75; camera pitch 50° and base distance ×0.80 (selected preview settings). Impale and gameplay damage/commitment unchanged.

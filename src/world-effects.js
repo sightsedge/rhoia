@@ -61,7 +61,8 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
  function weapon(p,fade=1){
   const [x,y,z]=p.base,d=p.dir,px=d.z,pz=-d.x,w=WEAPON_DIMENSIONS[p.kind],k=p.scale,alpha=p.alpha*fade,c='#efc77c',edge='#fff0c1';
   if(alpha<=.001)return;
-  const point=(forward,side=0,up=0)=>[x+(d.x*forward+px*side)*k,y+up*k,z+(d.z*forward+pz*side)*k];
+  const pitch=p.pitch||0,cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const point=(forward,side=0,up=0)=>[x+(d.x*(forward*cp-up*sp)+px*side)*k,y+(forward*sp+up*cp)*k,z+(d.z*(forward*cp-up*sp)+pz*side)*k];
   const a=w.front-w.blade,b=w.front;
   if(w.shaft){
    line(point(-w.rear),point(a+.06),c,alpha,w.shaft*k);
@@ -89,7 +90,7 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
  const lerp=(a,b,f)=>a+(b-a)*f;
  for(const p of manifestationVisuals(player,combat.action))weapon(p);
  const fade=combat.manifestationFade;
- if(fade)for(const p of fade.poses)weapon({...p,formation:Math.max(p.formation,1-fade.life/fade.max)},fade.life/fade.max);
+ if(fade){const alpha=Math.min(1,fade.life/.65);for(const p of fade.poses)weapon({...p,formation:Math.max(p.formation,1-alpha)},alpha);}
  for(const p of combat.projectiles||[])weapon(projectilePresentation(p));
  const strike=combat.action;if(strike?.id==='attack'&&strike.riposte&&!strike.hit&&!(player.attackLock>0)){ring(player.x,player.z,.45,null,'#f5dba0',.8);}
  for(const f of combat.effects){const s=f.spec||(f.id==='attack'?attackSpec(f.stage):SKILLS[f.id]);shape(s,f.x,f.z,f.dir,s.color+'60',s.color,Math.max(0,f.life/f.max));}

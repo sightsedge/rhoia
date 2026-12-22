@@ -1,5 +1,6 @@
+import {CAMERA_PITCH} from './control-math.js';
 export function panOffset(dx,dy,height,halfHeight,max=6.5){
- const scale=2*halfHeight/Math.max(1,height),q=Math.SQRT1_2,vertical=dy*scale/Math.sin(58*Math.PI/180),horizontal=dx*scale;
+ const scale=2*halfHeight/Math.max(1,height),q=Math.SQRT1_2,vertical=dy*scale/Math.sin(CAMERA_PITCH),horizontal=dx*scale;
  let x=-(horizontal+vertical)*q,z=-(-horizontal+vertical)*q;
  const limit=Math.max(1,Math.hypot(x,z)/max);return {x:x/limit,z:z/limit};
 }

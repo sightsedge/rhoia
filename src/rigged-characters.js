@@ -96,6 +96,7 @@ export class RiggedCharacters{
   // The procedural override never compounds across frames.
   const outgoingMartial=item.martialBase?captureLocalPose(item):null;
   if(item.martialBase){for(const {node,value} of item.martialBase)node.rotationQuaternion?.copyFrom(value);item.martialBase=null;}
+  if(state.martial?.form&&(item.model!=='Almar'||!item.anatomy)){item.root.setEnabled(false);item.clip=null;item.key=null;return false;}
   if(state.martial&&(item.model!=='Almar'||!item.anatomy))state={...state.martialFallback,lean:0};
   const {root,asset,scale}=item,reset=time<item.lastTime;
   root.setEnabled(true);

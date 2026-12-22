@@ -8,7 +8,7 @@ import {attackFootwork,startDischargeCinema} from './fluidity.js';
 import { valid, obj, world,resetProps } from './world.js';
 import {blastProps,strikeProps,stepProps,propBlocked,kickProp,damageProp} from './prop-physics.js';
 import { SKILLS } from './skills.js';
-import {ALMAR_BA_RADIUS,almarAttackSpec,newSpearheads,advanceSpearhead,manifestationVisuals} from './manifestation.js';
+import {ALMAR_BA_RADIUS,almarAttackSpec,newSpearheads,advanceSpearhead,manifestationVisuals,newWeaponDrop,advanceWeaponDrop} from './manifestation.js';
 import {PROPS} from './prop-definitions.js';
 import { COMBO_WINDOW,nextStage,selectAttack,attackVictims } from './swordsmanship.js';
 import { screenDirection,facing,shapeHit,sweptMove,newVitals,addStrain,takeDamage,damagePacket,receiveDamage,recover,tickVitals,canStart,skillTarget,strainLevel,arnagaPower,strainCost,channelRefocus } from './combat-math.js';
@@ -516,9 +516,9 @@ export function updateCombat(dt,input){
  const before=combat.action,forming=before?.id==='attack'&&!before.hit;
  const snapshot=forming?{...before,origin:{...before.origin}}:null;
  const oldPlayer=forming?{x:player.x,z:player.z,rigPose:player.rigPose,manifestationHand:player.manifestationHand}:null;
- if(combat.manifestationFade){combat.manifestationFade.life-=dt;if(combat.manifestationFade.life<=0)combat.manifestationFade=null;}
+ if(combat.manifestationFade&&!advanceWeaponDrop(combat.manifestationFade,dt,(x,z,r)=>valid(x,z,r)&&!propBlocked(world.dynamic,x,z,r)))combat.manifestationFade=null;
  updateCombatStep(dt,input);
- if(forming&&combat.action!==before&&!before.manifestationCommitted){const poses=manifestationVisuals(oldPlayer,snapshot);if(poses.length)combat.manifestationFade={poses,life:.20,max:.20};}
+ if(forming&&combat.action!==before&&!before.manifestationCommitted){const poses=manifestationVisuals(oldPlayer,snapshot);if(poses.length)combat.manifestationFade=newWeaponDrop(poses,snapshot.dir);}
 }
 function updateCombatStep(dt,input){
  if(combat.hitstop>0&&!combat.v.dead&&!combat.reflex){combat.hitstop=Math.max(0,combat.hitstop-dt);return;}
