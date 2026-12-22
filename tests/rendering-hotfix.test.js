@@ -4,6 +4,7 @@ import {BabylonEffects,EffectGeometry} from '../src/babylon-effects.js';
 import {emitWorldEffects} from '../src/world-effects.js';
 import {AIMABLE,SKILLS} from '../src/skills.js';
 import {attackSpec} from '../src/swordsmanship.js';
+import {almarAttackSpec,newSpearheads} from '../src/manifestation.js';
 function mock(fault={}){
  class Mesh{constructor(){this.buffers={};this.enabled=false;}setEnabled(v){this.enabled=v;}isEnabled(){return this.enabled;}updateVerticesData(k,a){if(fault.update)throw Error('update fault');assert.equal(a.length,this.buffers[k].length);this.buffers[k]=a.slice();}dispose(){}}
  class VertexData{applyToMesh(m){if(fault.allocate)throw Error('allocation fault');assert.equal(this.indices.length%3,0);m.buffers.position=this.positions.slice();m.buffers.color=this.colors.slice();m.indices=this.indices;}}
@@ -24,3 +25,6 @@ test('blade contact sparks are finite depth-tested world geometry',()=>{const g=
 
 test('BA drag adds selection ring and line; retained target keeps only its highlight',()=>{const g=new BabylonEffects(mock(),{}),target={x:1,z:2,hp:95,type:'swordsman'};g.begin(eye);emit(g,{id:'attack',dragged:true,dir:{x:0,z:1}},{attackPreview:()=>({target,dir:{x:0,z:1}})});assert.ok(g.positions.length>0&&g.positions.every(Number.isFinite));const selectedCount=g.positions.length;g.begin(eye);emit(g,null,{combat:{...combat,selectedTarget:target}});assert.ok(g.positions.length>0&&g.positions.length<selectedCount);assert.equal(g.flush(),true);});
 test('ordinary enemy windup telegraph is restored',()=>{const g=new BabylonEffects(mock(),{});g.begin(eye);emit(g,null,{combat:{...combat,enemies:[{x:0,z:2,hp:95,type:'swordsman',mode:'windup',timer:.3,attackDir:{x:0,z:-1}}]}});assert.ok(g.positions.length>0&&g.positions.every(Number.isFinite));assert.equal(g.flush(),true);});
+
+test('manifested spear and glaive appear only at execution then disappear',()=>{const g=new BabylonEffects(mock(),{});for(const i of [1,2]){const s=almarAttackSpec(i),action={id:'attack',spec:s,dir:{x:0,z:1},t:s.windup-.05,windup:s.windup,duration:s.duration,hit:false};g.begin(eye);emit(g,null,{combat:{...combat,action}});assert.equal(g.positions.length,0);action.hit=true;action.t=s.windup+.03;g.begin(eye);emit(g,null,{combat:{...combat,action}});assert.ok(g.positions.length>0&&g.positions.every(Number.isFinite));assert.equal(g.flush(),true);g.begin(eye);emit(g,null);assert.equal(g.flush(),true);assert.equal(g.mesh.enabled,false);}});
+test('three projectile manifestations produce finite world geometry',()=>{const g=new BabylonEffects(mock(),{}),projectiles=newSpearheads(player,{x:0,z:1},almarAttackSpec(3));g.begin(eye);emit(g,null,{combat:{...combat,projectiles}});assert.ok(g.positions.length>0&&g.positions.every(Number.isFinite));assert.ok(g.colors.every(Number.isFinite));assert.equal(g.flush(),true);});
