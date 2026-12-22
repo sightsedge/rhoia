@@ -4,7 +4,7 @@ import {cinemaSample,burstSample} from './fluidity.js';
 import {enemyAttack} from './instinct-math.js';
 import {almarAttackSpec as attackSpec,manifestationVisuals,projectilePresentation,WEAPON_DIMENSIONS} from './manifestation.js';
 import {SKILLS} from './skills.js';
-import {baRadius,targetAlive,isPropTarget} from './engagement.js';
+import {baRadius,lockRadius,targetAlive,isPropTarget} from './engagement.js';
 import {PROPS} from './prop-definitions.js';
 import {LEVELS} from './strain-config.js';
 import {facing,screenDirection,strainLevel,levelProgress} from './combat-math.js';
@@ -36,13 +36,18 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
  if(!combat.v.dead)aura(player,strainLevel(combat.v),true);
  const draggingBA=aiming?.id==='attack'&&aiming.dragged;
  const target=draggingBA?attackPreview(aiming.dir).target:combat.selectedTarget;
- if(draggingBA){
-  const radius=baRadius(player),d=aiming.dir||facing(player.yaw),c=aiming.cancel?'#fa8174':'#e5c784';
-  ring(player.x,player.z,radius,null,c,.52,true);
-  const end=target||{x:player.x+d.x*radius,z:player.z+d.z*radius};
-  line([player.x,GROUND_Y+.02,player.z],[end.x,GROUND_Y+.02,end.z],c,.48,.025);
+ if(aiming?.id==='attack'){
+  const radius=baRadius(player),lock=lockRadius(player),d=aiming.dir||facing(player.yaw),c=aiming.cancel?'#fa8174':'#e5c784';
+  ring(player.x,player.z,radius,null,c,.38,true);
+  if(draggingBA){
+   ring(player.x,player.z,lock,null,c,.32,true);
+   const end=target||{x:player.x+d.x*lock,z:player.z+d.z*lock},y=GROUND_Y+.025,r=target?.hp>0?.66:.26;
+   line([player.x,y,player.z],[end.x,y,end.z],c,.48,.025);
+   // Four bracket corners: a ground-space reticle even with no target.
+   for(const sx of [-1,1])for(const sz of [-1,1]){const x=end.x+sx*r,z=end.z+sz*r;line([x,y,z-sz*r*.45],[x,y,z],c,.95,.036);line([x,y,z],[x-sx*r*.45,y,z],c,.95,.036);}
+  }
  }
- if(targetAlive(target)&&Math.hypot(target.x-player.x,target.z-player.z)<=baRadius(player)){
+ if(targetAlive(target)&&Math.hypot(target.x-player.x,target.z-player.z)<=lockRadius(player)+1e-8){
   const prop=isPropTarget(target),r=prop?PROPS[target.type].radius+.12:.55,y=prop?PROPS[target.type].height+.16:(target.type==='vanguard'?2.15:1.95)+.14;
   ring(target.x,target.z,r,null,'#f5dba0');ring(target.x,target.z,r+.09,null,'#e5c78480',.8);line([target.x-.12,y+.12,target.z],[target.x,y,target.z],'#ffe5a0',1,.04);line([target.x+.12,y+.12,target.z],[target.x,y,target.z],'#ffe5a0',1,.04);
  }

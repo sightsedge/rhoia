@@ -1,12 +1,13 @@
 import {martialPose} from './martial-motion.js';
 import {ALMAR_BA_RADIUS} from './manifestation.js';
+import {ALMAR_LOCK_RADIUS} from './engagement.js';
 import {playerCharacterState} from './character-state.js';
 import {drawPhysicsProxy} from './physics-proxy.js';
 import { motionStep,PLAYER_MAX_SPEED } from './instinct-math.js';
 import { M } from './geometry.js';
 import { obj, valid } from './world.js';
 // Character-specific targeting range, independent of hit geometry.
-const player={x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0,baRadius:ALMAR_BA_RADIUS};
+const player={x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0,baRadius:ALMAR_BA_RADIUS,lockRadius:ALMAR_LOCK_RADIUS};
 function updatePlayer(dt,input,options={}){
  const scale=options.speedScale??1,locked=options.lockYaw;
  const next=motionStep(player,{x:input.x*scale,y:input.y*scale},dt);
@@ -15,8 +16,9 @@ function updatePlayer(dt,input,options={}){
  if(locked!==undefined)next.yaw=locked;
  Object.assign(player,next);
  const ox=player.x,oz=player.z,nx=ox+player.vx*dt,nz=oz+player.vz*dt;
- if(valid(nx,oz))player.x=nx;else player.vx=0;
- if(valid(player.x,nz))player.z=nz;else player.vz=0;
+ const pass=options.valid||valid;
+ if(pass(nx,oz))player.x=nx;else player.vx=0;
+ if(pass(player.x,nz))player.z=nz;else player.vz=0;
  const moved=Math.hypot(player.x-ox,player.z-oz);player.distance+=moved;player.phase+=moved*8;return moved;
 }
 function drawAlmar(r,t,pose=null,condition={level:1,flash:0}){

@@ -38,12 +38,13 @@ export function meleeForm(stage,t,windup,duration,impactTime=.12){
  }else hand=t<=hit?vecMix(vecMix(ready,[-.17,-.12,-.28],load),[0,-.035,.535],launch):vecMix([0,-.035,mix(.535,.48,post)],ready,recover);
  return {yaw,angle,hand,launch,extension,recover,post,sweepStart:start,sweepEnd:finish,weight:smooth(t/Math.min(.075,hit*.3))*smooth((end-t)/Math.min(.12,(end-hit)*.5))};
 }
-// Simulation and visual pose share the same motion phase. No movement before
-// the impact boundary: the origin and cost/clash decisions are made first.
+// Pierce shares the torso's exact launch and withdrawal curves. Impale
+// retains its post-release leap. Movement does not imply Arnaga commitment.
 export const PIERCE_STEP=.60,IMPALE_LEAP=.80;
 export function commitmentMotion(stage,t,windup,duration){
  const hit=Math.max(.001,windup),end=Math.max(hit+.001,duration),span=Math.min(stage===3?.36:.20,Math.max(.001,end-hit-.075)),q=clamp((t-hit)/span),p=smooth(q),recovery=smooth((t-hit-span)/Math.max(.001,end-hit-span));
- return {travel:stage===1?PIERCE_STEP*p:stage===3?-IMPALE_LEAP*p:0,progress:p,q,recovery,span,hop:stage===3?.23*4*q*(1-q):0};
+ if(stage===1){const f=meleeForm(1,t,hit,end),extension=f.launch*(1-f.recover);return {travel:PIERCE_STEP*extension,progress:extension,q:extension,recovery:f.recover,span,hop:0};}
+ return {travel:stage===3?-IMPALE_LEAP*p:0,progress:p,q,recovery,span,hop:stage===3?.23*4*q*(1-q):0};
 }
 function limbSolve(restA,restB,target,pole){
  const l1=Math.hypot(...restA),l2=Math.hypot(...restB),axis=unit(target),d=Math.max(Math.abs(l1-l2)+.001,Math.min(l1+l2-.001,Math.hypot(...target)));
@@ -67,8 +68,10 @@ function lowerForm(stage,t,hit,end,form,motion,actualTravel){
   if(stage===1){
    // Lead foot reaches first, rear foot follows. Scale the authored extension
    // down when collision stopped the actual movement, not the whole pose.
-   const q=motion.q,p=motion.progress,ratio=actualTravel===undefined||p<.01?1:Math.min(1,Math.abs(actualTravel)/(PIERCE_STEP*p));
-   z+=PIERCE_STEP*ratio*(side==='L'?smooth(q/.75)-p:smooth((q-.25)/.75)-p);
+   const p=motion.progress,travel=actualTravel===undefined?PIERCE_STEP*p:Math.max(0,actualTravel);
+   // Lead leg follows the lunge and retracts; trailing foot anchors to the
+   // starting point as far as the authored leg reach permits.
+   z+=side==='L'?.10*p: -Math.min(.36,travel*.72);
   }else if(stage===2){z+=sign*.035*Math.sin(form.angle*RAD)*(1-recover);footYaw+=form.angle*.22*(1-recover);}
   else{z+=sign*.06*Math.sin(Math.PI*motion.q);footYaw=sign*12;}
   const a=[sign*.010,-.392,.012],b=[sign*.005,-.388,-.018],target=[sign*.042,-.780+drop,z-.006],leg=limbSolve(a,b,target,[sign*.18,0,1]);

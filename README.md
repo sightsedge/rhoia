@@ -1,7 +1,7 @@
 # RHOIA
 Mobile-first action RPG prototype by Sight's Edge.
 
-Current development build: **0.0.11a.4** (Stability).
+Current development build: **0.0.11a.5** (Engagement).
 
 ## Run locally
 Serve the repository root over HTTP, e.g. `python -m http.server 8000`, then open http://localhost:8000. Do not open index.html as a local file: ES modules require HTTP on most browsers.
@@ -50,3 +50,5 @@ Martial Form: left-handed Pierce and Reave with calibrated arm articulation and 
 Commitment: full-body attack stance; normal locomotion locked during BA; 0.60m Pierce step and 0.80m Impale backward leap start at commitment after collision/cost decisions. All BA stages use 3.2m range and lock radius. Continuous Reave arc without impact hitstop, level weapon release, three daggers, unchanged damage and Arnaga costs.
 
 Stability: immutable rest-pose sampling per rendered frame, clean transition snapshots, living Almar ground correction and skinned-mesh culling guard. An ordinary paid parry advances the BA sequence; mutual clashes and real damage interruptions reset it.
+
+Engagement: 3.2m BA range / 6m explicit lock radius, enemy-first directional targeting, press/drag indicators, momentum pursuit, synchronized Pierce lunge and withdrawal, clash-first Reflex fallback. Chase cancels on manual movement, other actions, interruption, loss of eligibility or stall/timeout. Pierce returns to the original position only when unobstructed; damage range stays measured from its pre-lunge origin.

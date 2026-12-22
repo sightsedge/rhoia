@@ -75,7 +75,7 @@ export function manifestationPose(player,action){
  const d=turn(action.dir,form.angle*Math.PI/180),rig=player.rigPose,hand=player.manifestationHand||rig?.points?.handL;
  const delta=player.manifestationHand?{x:0,z:0}:{x:player.x-(rig?.x??player.x),z:player.z-(rig?.z??player.z)};
  const anchored=hand&&Math.hypot(hand[0]+delta.x-player.x,hand[2]+delta.z-player.z)<1.25?[hand[0]+delta.x,hand[1],hand[2]+delta.z]:[player.x-action.dir.z*.30+action.dir.x*.24,1.08,player.z+action.dir.x*.30+action.dir.z*.24];
- const origin=action.hit?(action.origin||player):player;
+ const origin=action.lungeAnchor|| (action.hit?(action.origin||player):player);
  const reach=s.range-w.front,extended=[origin.x+d.x*reach,1.06,origin.z+d.z*reach];
  // Keep the grip anchored throughout preparation; then project the weapon
  // along the authored thrust or exact circular sweep, not the wrist's noise.

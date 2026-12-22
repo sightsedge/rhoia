@@ -13,7 +13,7 @@ function update(e){
  if(d>7){a.dragged=true;a.dir=screenDirection(dx,dy)||a.dir;}else if(a.dragged){a.dir=screenDirection(dx,dy)||a.dir;}
  if(a.id==='attack'&&a.dragged)a.highlight=highlightTarget(a.dir);
  a.cancel=overCancel(e.clientX,e.clientY);
- const k=Math.max(cap,d);stick.style.setProperty('--dx',dx/k*cap+'px');stick.style.setProperty('--dy',dy/k*cap+'px');cancel.classList.toggle('over',a.cancel);tip.textContent=a.cancel?'Release to cancel':a.id==='attack'?(a.highlight?'Release to select target':'Release to attack'):'Release to cast · Drag to × to cancel';
+ const k=Math.max(cap,d);stick.style.setProperty('--dx',dx/k*cap+'px');stick.style.setProperty('--dy',dy/k*cap+'px');cancel.classList.toggle('over',a.cancel);tip.textContent=a.cancel?'Release to cancel':a.id==='attack'?(a.highlight?'Release to pursue or attack':'Release to attack'):'Release to cast · Drag to × to cancel';
 }
 export function cancelAim(){
  releaseFocus();const a=aiming;aiming=null;setAttackAiming(false);cancel.hidden=true;stick.hidden=true;tip.hidden=true;cancel.classList.remove('over');

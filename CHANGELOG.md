@@ -1,5 +1,10 @@
 # RHOIA changelog
 
+## 0.0.11a.5 — Engagement
+- Pierce's 0.6m lunge follows the torso extension and withdraws in recovery. No teleport or extra reach.
+- Faint press ring, two drag rings and target brackets; 6m lock range, 3.2m attack range, enemy-first directional selection and collision-aware pursuit preserving combo stage.
+- Resolve clashes before eligible Reflex; due simultaneous special attacks resolve through the enemy pipeline once.
+
 ## 0.0.11a.4 — Stability
 - Reset skeletal transforms before every clip sample; blend from the outgoing displayed pose toward clean incoming samples. Avoid same-clip animation restarts and stale Almar skinned bounds.
 - Ground living Almar skill/stagger poses while preserving authored hop and physics-owned states.
