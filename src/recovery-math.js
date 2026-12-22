@@ -40,7 +40,7 @@ export function advanceRecoveryClock(q,dt,cinema){
 }
 export function recoveryScale(q,base=1){
  if(!q||q.phase==='waiting')return base;
- if(q.phase==='preview')return Math.min(base,RECOVERY_QTE.slow);
+ if(q.phase==='preview')return q.cinema?base:RECOVERY_QTE.slow;
  if(q.phase==='input')return RECOVERY_QTE.slow;
  const p=Math.min(1,q.feedback/RECOVERY_QTE.release),f=p*p*(3-2*p);
  return RECOVERY_QTE.slow+(1-RECOVERY_QTE.slow)*f;

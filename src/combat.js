@@ -264,11 +264,14 @@ export function tickRecoveryQTE(realDt){
   combat.recovery=null;return;
  }
  if(!q&&!combat.v.dead&&!combat.reflex&&body?.mode==='ragdoll'&&body.forceRecovery&&!body.recoveryOffered){
-  body.recoveryOffered=true;q=combat.recovery=newRecovery(body,combat.dischargeCinema);
+  body.recoveryOffered=true;
+  if(combat.dischargeCinema?.recoveryOffered)return;
+  if(combat.dischargeCinema)combat.dischargeCinema.recoveryOffered=true;
+  q=combat.recovery=newRecovery(body,combat.dischargeCinema);
  }
  if(!q)return;
  const result=advanceRecoveryClock(q,realDt,combat.dischargeCinema);
- if(q.phase!=='waiting'&&q.cinema)q.cinema.recoveryHandoff=true;
+ if(['input','result','landing'].includes(q.phase)&&q.cinema)q.cinema.recoveryHandoff=true;
  if(result===false)resolveRecovery(false);
 }
 export function resolveRecovery(success){
@@ -458,7 +461,7 @@ function physicsValid(a,x,z){
 }
 function tickBodies(dt){
  for(const a of [player,...combat.enemies]){
-  const previous=a.physics;if(previous){a.recoil=null;const q=a===player?combat.recovery:null;if(!q||!['waiting','preview'].includes(q.phase))stepPhysics(a,dt,world,physicsValid);}else if(a.recoil){const r=a.recoil,t=Math.min(dt,r.remaining),amount=r.distance*t/Math.max(.001,r.remaining);sweptMove(a,r.dir,amount,(x,z)=>physicsValid(a,x,z),a===player?.33:enemyType(a).radius);r.remaining-=t;r.distance-=amount;if(r.remaining<=1e-8)a.recoil=null;}if(a===player&&previous?.quickLanded){a.attackLock=0;combat.playerStagger=0;combat.recovery=null;}else tickRecovery(a,dt,previous);
+  const previous=a.physics;if(previous){a.recoil=null;const q=a===player?combat.recovery:null;const awaitingBurst=q&&q.cinema===combat.dischargeCinema&&q.cinema&&q.burstAt!==null&&q.cinema.elapsed+1e-8<q.burstAt&&['waiting','preview'].includes(q.phase);if(!awaitingBurst)stepPhysics(a,dt,world,physicsValid);}else if(a.recoil){const r=a.recoil,t=Math.min(dt,r.remaining),amount=r.distance*t/Math.max(.001,r.remaining);sweptMove(a,r.dir,amount,(x,z)=>physicsValid(a,x,z),a===player?.33:enemyType(a).radius);r.remaining-=t;r.distance-=amount;if(r.remaining<=1e-8)a.recoil=null;}if(a===player&&previous?.quickLanded){a.attackLock=0;combat.playerStagger=0;combat.recovery=null;}else tickRecovery(a,dt,previous);
  }
 }
 function tickProps(dt){

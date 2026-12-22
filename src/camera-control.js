@@ -37,7 +37,7 @@ export function updateCamera(dt,player,combat,elapsed){
   base.x=easeToward(base.x,x,dt,12);base.z=easeToward(base.z,z,dt,12);
  }
  if(combat.reflex){const e=combat.reflex.attacker;desired=.65;shake=0;base.x=easeToward(base.x,player.x*.68+e.x*.32,dt,16);base.z=easeToward(base.z,player.z*.68+e.z*.32,dt,16);offset.x=easeToward(offset.x,0,dt,20);offset.z=easeToward(offset.z,0,dt,20);}
- const q=combat.recovery,tracking=q&&q.phase!=='waiting';
+ const q=combat.recovery,tracking=q&&q.phase!=='waiting'&&(q.phase!=='preview'||!q.cinema||q.cinema.elapsed>=q.burstAt);
  if(tracking){desired=RECOVERY_QTE.zoom;shake=0;base.x=easeToward(base.x,player.x,dt,12);base.z=easeToward(base.z,player.z,dt,12);offset.x=easeToward(offset.x,0,dt,20);offset.z=easeToward(offset.z,0,dt,20);}
  zoom=easeToward(zoom,desired,dt,combat.reflex||tracking?18:cinematic&&!cinematic.recoveryHandoff?20:7);
  const panBlend=combat.reflex?1:tracking?0:1-.8*sample.energy,shakeTime=cinematic&&!combat.reflex?cinematic.elapsed:elapsed;
