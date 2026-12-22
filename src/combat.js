@@ -28,7 +28,7 @@ function spawnEncounter(){
  combat.grace=1.8;
 }
 export function resetCombat(encounter='baseline'){
- player.baRadius=ALMAR_BA_RADIUS;player.physics=null;player.rigPose=null;player.attackLock=0;player.recoil=null;player.pendingDischarge=null;
+ player.baRadius=ALMAR_BA_RADIUS;player.manifestationHand=null;player.physics=null;player.rigPose=null;player.attackLock=0;player.recoil=null;player.pendingDischarge=null;
  Object.assign(combat,{encounter:Object.hasOwn(ENCOUNTERS,encounter)?encounter:'baseline',v:newVitals(100),cooldowns:Object.fromEntries(Object.keys(SKILLS).map(k=>[k,0])),action:null,enemies:[],projectiles:[],manifestationFade:null,effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,playerStagger:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,recovery:null,reflexTrail:null,hpReveal:0,attackSerial:0});Object.assign(combat,{engaged:null,selectedTarget:null,clock:0,riposte:null,riposteUntil:0,buffer:null,contacts:[],tacticalAt:0,tacticalCenter:null});resetProps(combat.encounter);spawnEncounter();
 }
 function message(s){combat.message=s;combat.messageTime=1.7;}
@@ -175,6 +175,7 @@ function impact(a){
  }
  // Execution is paid once, including a committed miss or ordinary parry.
  if(s.strain){if(v.collapsed){combat.action=null;return;}a.power=arnagaPower(strainLevel(v));combat.cooldowns[a.id]=s.cd;deferDischarge(player,addStrain(v,strainCost(v,s.strain)),a);}
+ if(a.id==='attack')a.manifestationCommitted=true;
  if(s.lunge){player.distance+=sweptMove(player,a.dir,s.lunge,valid);}
  if(a.id!=='attack')effect(a.id,origin.x,origin.z,a.dir,a.combo);
  if(s.manifestation==='projectile'){
@@ -514,10 +515,10 @@ function tickProps(dt){
 export function updateCombat(dt,input){
  const before=combat.action,forming=before?.id==='attack'&&!before.hit;
  const snapshot=forming?{...before,origin:{...before.origin}}:null;
- const oldPlayer=forming?{x:player.x,z:player.z,rigPose:player.rigPose}:null;
+ const oldPlayer=forming?{x:player.x,z:player.z,rigPose:player.rigPose,manifestationHand:player.manifestationHand}:null;
  if(combat.manifestationFade){combat.manifestationFade.life-=dt;if(combat.manifestationFade.life<=0)combat.manifestationFade=null;}
  updateCombatStep(dt,input);
- if(forming&&combat.action!==before&&!before.hit){const poses=manifestationVisuals(oldPlayer,snapshot);if(poses.length)combat.manifestationFade={poses,life:.20,max:.20};}
+ if(forming&&combat.action!==before&&!before.manifestationCommitted){const poses=manifestationVisuals(oldPlayer,snapshot);if(poses.length)combat.manifestationFade={poses,life:.20,max:.20};}
 }
 function updateCombatStep(dt,input){
  if(combat.hitstop>0&&!combat.v.dead&&!combat.reflex){combat.hitstop=Math.max(0,combat.hitstop-dt);return;}

@@ -94,6 +94,7 @@ export class RiggedCharacters{
   item.seen=true;
   // Restore the underlying gait sample before sampling or capturing a blend.
   // The procedural override never compounds across frames.
+  const outgoingMartial=item.martialBase?captureLocalPose(item):null;
   if(item.martialBase){for(const {node,value} of item.martialBase)node.rotationQuaternion?.copyFrom(value);item.martialBase=null;}
   if(state.martial&&(item.model!=='Almar'||!item.anatomy))state={...state.martialFallback,lean:0};
   const {root,asset,scale}=item,reset=time<item.lastTime;
@@ -135,7 +136,7 @@ export class RiggedCharacters{
   if(item.clip!==clip||item.key!==key||reset||newStagger){
    const span=state.recover?0:blendSpan(state);
    item.blendTime=span;
-   item.blend=item.clip&&span>0&&!reset?captureLocalPose(item):null;
+   item.blend=item.clip&&span>0&&!reset?(outgoingMartial||captureLocalPose(item)):null;
    if(item.clip)item.groups.get(item.clip)?.stop();
    // Avoid pose residue on joints not keyed by the next clip.
    const active=new Map();

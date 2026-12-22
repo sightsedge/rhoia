@@ -63,7 +63,7 @@ const blend=(a,b,f)=>a.map((v,i)=>lerp(v,b[i],f));
 const turn=(d,a)=>({x:d.x*Math.cos(a)+d.z*Math.sin(a),z:d.z*Math.cos(a)-d.x*Math.sin(a)});
 function forming(t,windup){
  const u=clamp(t/Math.max(.001,windup));
- return {scale:.22+.78*smooth(u/.65),alpha:.28+.72*smooth(u/.80),formation:1-smooth(u/.85),ready:smooth((u-.80)/.20)};
+ return {scale:.45+.55*smooth(u/.55),alpha:.55+.45*smooth(u/.75),formation:1-smooth(u/.85),ready:smooth((u-.80)/.20)};
 }
 // The short spear is held during preparation and projected outward at impact.
 // Its tip reaches the existing hit boundary without stretching the weapon.
