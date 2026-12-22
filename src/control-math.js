@@ -11,3 +11,6 @@ export function perspectiveMatrix(fov,aspect,n=.1,f=100){
   const q=1/Math.tan(fov/2);
   return new Float32Array([q/aspect,0,0,0,0,q,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0]);
 }
+
+// Input ownership survives cinematics; simulation locks decide whether it acts.
+export function movementTrackingAllowed(mode){return mode==='play'||mode==='reflex'||mode==='recovery';}

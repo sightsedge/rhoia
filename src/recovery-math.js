@@ -1,5 +1,5 @@
 // The gesture clock is real-time; the ragdoll clock remains simulation time.
-export const RECOVERY_QTE={preview:.8,window:2,cornerRadius:14,slow:.10,zoom:.65,feedback:.35,release:.50};
+export const RECOVERY_QTE={ease:1,preview:1.2,window:2,cornerRadius:14,slow:.05,zoom:.65,feedback:.35,release:.50};
 export const CORNERS=[[50,10],[90,50],[50,90],[10,50]];
 export function recoveryPattern(random=Math.random){
  const a=[0,1,2,3];
@@ -8,7 +8,7 @@ export function recoveryPattern(random=Math.random){
 }
 export function newRecovery(body,cinema=null,random=Math.random){
  const burst=body.recoveryBurst||cinema?.bursts?.at(-1),burstAt=burst?burst.start+burst.duration*.40625:null;
- return {body,cinema,burstAt,phase:cinema&&burstAt!==null&&cinema.elapsed<burstAt-RECOVERY_QTE.preview?'waiting':'preview',pattern:recoveryPattern(random),entered:[],preview:0,remaining:RECOVERY_QTE.window,result:null,feedback:0};
+ return {body,cinema,burstAt,phase:'ease',ease:0,pattern:recoveryPattern(random),entered:[],preview:0,remaining:RECOVERY_QTE.window,result:null,feedback:0};
 }
 export function recoveryCorner(q,index){
  if(q.phase!=='input')return null;
@@ -23,14 +23,20 @@ export function crossedCorners(a,b,r=RECOVERY_QTE.cornerRadius){
 }
 export function advanceRecoveryClock(q,dt,cinema){
  dt=Math.max(0,dt);
- if(q.phase==='waiting'){
-  if(!cinema||cinema!==q.cinema||cinema.elapsed>=q.burstAt-RECOVERY_QTE.preview-1e-8)q.phase='preview';
-  return null;
+ // The first second includes the existing contraction and launch. A rare
+ // queued burst later than the ease window must erupt before demonstration.
+ const beforeBurst=()=>cinema&&cinema===q.cinema&&q.burstAt!==null&&cinema.elapsed+1e-8<q.burstAt;
+ if(q.phase==='ease'){
+  const used=Math.min(dt,Math.max(0,RECOVERY_QTE.ease-q.ease));
+  q.ease+=used;dt-=used;
+  if(q.ease+1e-8<RECOVERY_QTE.ease||beforeBurst())return null;
+  q.ease=RECOVERY_QTE.ease;q.phase='preview';
  }
  if(q.phase==='preview'){
-  q.preview+=dt;
-  if(q.preview+1e-8>=RECOVERY_QTE.preview&&(!cinema||cinema!==q.cinema||q.burstAt===null||cinema.elapsed+1e-8>=q.burstAt))q.phase='input';
-  return null;
+  const used=Math.min(dt,Math.max(0,RECOVERY_QTE.preview-q.preview));
+  q.preview+=used;dt-=used;
+  if(q.preview+1e-8<RECOVERY_QTE.preview)return null;
+  q.preview=RECOVERY_QTE.preview;q.phase='input';
  }
  if(q.phase==='input'){q.remaining=Math.max(0,q.remaining-dt);return q.remaining<=1e-8?false:null;}
  if(q.phase==='result'||q.phase==='landing'){
@@ -39,9 +45,9 @@ export function advanceRecoveryClock(q,dt,cinema){
  return null;
 }
 export function recoveryScale(q,base=1){
- if(!q||q.phase==='waiting')return base;
- if(q.phase==='preview')return q.cinema&&q.cinema.elapsed<q.burstAt?base:RECOVERY_QTE.slow;
- if(q.phase==='input')return RECOVERY_QTE.slow;
+ if(!q)return base;
+ if(q.phase==='ease'&&q.cinema&&q.burstAt!==null&&q.cinema.elapsed<q.burstAt)return base;
+ if(q.phase==='ease'||q.phase==='preview'||q.phase==='input')return RECOVERY_QTE.slow;
  const p=Math.min(1,q.feedback/RECOVERY_QTE.release),f=p*p*(3-2*p);
  return RECOVERY_QTE.slow+(1-RECOVERY_QTE.slow)*f;
 }

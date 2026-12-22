@@ -1,6 +1,7 @@
 import { drawWorld,world } from './world.js';
 import { player,drawAlmar } from './player.js';
 import { keys,release,readInput,resetAnchor,enableMovement } from './input.js';
+import {movementTrackingAllowed} from './control-math.js';
 import { Renderer,SoftwareRenderer } from './legacy-renderer.js';
 import { BabylonRenderer,loadBabylon,BABYLON_VERSION } from './babylon-renderer.js';
 import { combat,resetCombat,updateCombat,drawEnemies,playerPose,available,tickReflex,nextAttackStage,debugDischarge,canBuffer,tickRecoveryQTE } from './combat.js';
@@ -25,7 +26,7 @@ let previousMode='';
 function suspended(){return paused||portrait.matches||document.hidden;}
 function syncControls(){
  const blocked=suspended(),q=!!combat.reflex,mode=blocked?'paused':q?'reflex':combat.v.dead?'dead':combat.recovery?'recovery':ready?'play':'loading';
- if(mode!==previousMode){previousMode=mode;enableMovement(mode==='play');enableSkills(mode==='play');enablePan(mode==='play'||mode==='dead');if(blocked)stopVoice();}
+ if(mode!==previousMode){previousMode=mode;enableMovement(movementTrackingAllowed(mode));enableSkills(mode==='play');enablePan(mode==='play'||mode==='dead');if(blocked)stopVoice();}
  document.body.classList.toggle('reflexActive',q&&!blocked);updateReflexUI(!blocked&&ready);updateRecoveryUI(!blocked&&ready);
 }
 function orientationChanged(){last=0;syncControls();}

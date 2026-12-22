@@ -1,5 +1,10 @@
 # RHOIA changelog
 
+## 0.0.10e.2 — Recovery Pacing
+- Real-time Recovery phases: 1s ease-in, 1.2s animated demonstration, 2s input; resolve on completion, mistake, release or timeout. Delayed chained bursts retain the same cinematic and complete before demonstration.
+- Unresolved post-launch flight at 5% simulation speed, smooth camera handoff and release; physical solver and landing position unchanged.
+- Preserve joystick pointer capture, anchor and live direction during Recovery and Reflex; dedicated right-half Reflex swipe area allows simultaneous input. Combat locks suppress movement until recovery or dodge completes.
+
 ## 0.0.10e.1 — Recovery Refinement
 - Single enlarged Recovery diamond with animated 0.8-second demonstration and fade; two-second input window unchanged.
 - 14% corner radius with padded hit surface, continuous tracing and optional haptic feedback per accepted corner. Wrong order and premature release still fail.

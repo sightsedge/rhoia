@@ -271,7 +271,7 @@ export function tickRecoveryQTE(realDt){
  }
  if(!q)return;
  const result=advanceRecoveryClock(q,realDt,combat.dischargeCinema);
- if(['input','result','landing'].includes(q.phase)&&q.cinema)q.cinema.recoveryHandoff=true;
+ if(q.cinema&&(q.burstAt===null||q.cinema.elapsed+1e-8>=q.burstAt||combat.dischargeCinema!==q.cinema))q.cinema.recoveryHandoff=true;
  if(result===false)resolveRecovery(false);
 }
 export function resolveRecovery(success){
@@ -461,7 +461,7 @@ function physicsValid(a,x,z){
 }
 function tickBodies(dt){
  for(const a of [player,...combat.enemies]){
-  const previous=a.physics;if(previous){a.recoil=null;const q=a===player?combat.recovery:null;const awaitingBurst=q&&q.cinema===combat.dischargeCinema&&q.cinema&&q.burstAt!==null&&q.cinema.elapsed+1e-8<q.burstAt&&['waiting','preview'].includes(q.phase);if(!awaitingBurst)stepPhysics(a,dt,world,physicsValid);}else if(a.recoil){const r=a.recoil,t=Math.min(dt,r.remaining),amount=r.distance*t/Math.max(.001,r.remaining);sweptMove(a,r.dir,amount,(x,z)=>physicsValid(a,x,z),a===player?.33:enemyType(a).radius);r.remaining-=t;r.distance-=amount;if(r.remaining<=1e-8)a.recoil=null;}if(a===player&&previous?.quickLanded){a.attackLock=0;combat.playerStagger=0;combat.recovery=null;}else tickRecovery(a,dt,previous);
+  const previous=a.physics;if(previous){a.recoil=null;const q=a===player?combat.recovery:null;const awaitingBurst=q&&q.cinema===combat.dischargeCinema&&q.cinema&&q.burstAt!==null&&q.cinema.elapsed+1e-8<q.burstAt&&q.phase==='ease';if(!awaitingBurst)stepPhysics(a,dt,world,physicsValid);}else if(a.recoil){const r=a.recoil,t=Math.min(dt,r.remaining),amount=r.distance*t/Math.max(.001,r.remaining);sweptMove(a,r.dir,amount,(x,z)=>physicsValid(a,x,z),a===player?.33:enemyType(a).radius);r.remaining-=t;r.distance-=amount;if(r.remaining<=1e-8)a.recoil=null;}if(a===player&&previous?.quickLanded){a.attackLock=0;combat.playerStagger=0;combat.recovery=null;}else tickRecovery(a,dt,previous);
  }
 }
 function tickProps(dt){
@@ -486,7 +486,7 @@ export function updateCombat(dt,input){
  combat.voiceDelay=Math.max(0,combat.voiceDelay-dt);combat.flash=Math.max(0,combat.flash-dt);combat.refocusInterrupt=Math.max(0,combat.refocusInterrupt-dt);
  tickPresentation(dt);
  const a=combat.action;
- if(physicsBusy(player)||combat.playerStagger>0||locked(player)&&a?.id!=='reflex'){if(a){combat.action=null;resetCombo();}combat.buffer=null;if(locked(player))releaseTarget();combat.playerStagger=Math.max(0,combat.playerStagger-dt);player.vx=player.vz=0;}
+ if(combat.recovery||physicsBusy(player)||combat.playerStagger>0||locked(player)&&a?.id!=='reflex'){if(a){combat.action=null;resetCombo();}combat.buffer=null;if(locked(player))releaseTarget();combat.playerStagger=Math.max(0,combat.playerStagger-dt);player.vx=player.vz=0;}
  else if(a){
   a.t+=dt;
   if(a.id==='dodge'||a.id==='reflex'){setFacing(a.dir);player.distance+=sweptMove(player,a.dir,(a.id==='reflex'?a.distance:SKILLS.dodge.range)*Math.min(dt,Math.max(0,a.duration-(a.t-dt)))/a.duration,a.id==='reflex'?reflexSpace:valid);}

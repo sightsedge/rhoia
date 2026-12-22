@@ -18,7 +18,7 @@ export function updateRecoveryUI(allowed){
  if(q!==active||!visible){clearGesture();active=q;}
  enabled=visible&&q.phase==='input';
  if(!enabled)clearGesture();
- cover.hidden=!visible;document.body.classList.toggle('recoveryActive',visible);
+ cover.hidden=!visible;document.body.classList.toggle('recoveryActive',!!q&&allowed&&['ease','preview','input','result'].includes(q.phase));
  if(!visible)return;
  cover.dataset.result=q.result===null?'pending':q.result?'success':'failure';
  cover.dataset.phase=q.phase;
