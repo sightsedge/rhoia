@@ -7,7 +7,7 @@ import {newPropWorld} from '../src/prop-definitions.js';
 import {newVitals,strainCapacity,strainCost,strainLevel,addStrain,receiveDamage,tickVitals,channelRefocus} from '../src/combat-math.js';
 import {personalDistance,standbyDistance} from '../src/enemy-tactics.js';
 const idle={x:0,y:0};
-function setup(key='duel'){Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0,baRadius:4.5});resetCombat(key);combat.grace=100;return combat.enemies[0];}
+function setup(key='duel'){Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0,baRadius:3.2});resetCombat(key);combat.grace=100;return combat.enemies[0];}
 function step(t,input=idle){for(let i=0;i<Math.round(t*120);i++)updateCombat(1/120,input);}
 test('player has four 100-unit rounds; NPCs retain 25-unit rounds and damage is absolute',()=>{const e=setup('practitioner');assert.equal(strainCapacity(combat.v),400);assert.equal(strainCapacity(e.v),100);assert.equal(strainCost(combat.v,10),40);assert.equal(strainCost(e.v,10),10);assert.equal(receiveDamage(combat.v,{hp:18,strain:18}).amount,18);assert.equal(combat.v.strain,18);assert.equal(strainLevel(combat.v),1);combat.v.strain=95;assert.deepEqual(addStrain(combat.v,5),[2]);});
 test('passive recovery scaled but cannot cross a round boundary',()=>{const v=newVitals(100);v.strain=225;tickVitals(v,3);assert.ok(Math.abs(v.strain-(225-40/3))<1e-8);tickVitals(v,3);assert.equal(v.strain,200);});

@@ -7,7 +7,7 @@ export const ALMAR_BA_RADIUS=3.2;
 export const WEAPON_RELEASE_HEIGHT=1.18;
 export const ALMAR_ATTACKS=[
  {...ATTACKS[0],label:'Pierce',manifestation:'spear',range:ALMAR_BA_RADIUS,strain:.75,single:true,stop:2.8,color:'#efc77c'},
- {...ATTACKS[1],label:'Reave',manifestation:'glaive',shape:'cone',angle:Math.PI*2/3,range:ALMAR_BA_RADIUS,strain:1.25,stop:2.8,color:'#efc77c'},
+ {...ATTACKS[1],label:'Reave',manifestation:'glaive',shape:'cone',angle:Math.PI*2/3,range:ALMAR_BA_RADIUS,hitstop:0,strain:1.25,stop:2.8,color:'#efc77c'},
  {...ATTACKS[2],label:'Impale',manifestation:'projectile',shape:'cone',angle:Math.PI/5,range:ALMAR_BA_RADIUS,strain:2,stop:ALMAR_BA_RADIUS,color:'#efc77c'}
 ];
 export const almarAttackSpec=stage=>ALMAR_ATTACKS[Math.max(0,Math.min(2,stage-1))];
