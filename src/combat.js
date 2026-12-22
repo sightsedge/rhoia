@@ -155,14 +155,26 @@ function enemyParry(e){
  bladeContact(e,'PARRIED');combat.action=null;combat.buffer=null;resetCombo();combat.playerStagger=Math.max(combat.playerStagger,.22);
  e.mode='counter';e.timer=.16;e.committedAttack=null;e.vx=e.vz=0;e.lungeRemaining=0;e.parryCD=2.1;e.attackCD=0;
 }
+// Select a single first contact before mutating props or paying a canceled clash.
+function meleeContact(s,origin,dir){
+ let victims=attackVictims(s,origin,dir,combat.enemies,clear).filter(e=>e.mode!=='dodge');
+ if(!s.single)return {victims,prop:null};
+ const entries=[...victims.map(target=>({target,prop:false})),...world.dynamic.props.filter(p=>!p.broken&&propContains(s,origin,dir,p,PROPS[p.type].radius)&&clear(origin.x,origin.z,p.x,p.z)).map(target=>({target,prop:true}))];
+ entries.sort((a,b)=>Math.hypot(a.target.x-origin.x,a.target.z-origin.z)-Math.hypot(b.target.x-origin.x,b.target.z-origin.z)||Number(b.prop)-Number(a.prop));
+ const first=entries[0];return {victims:first&&!first.prop?[first.target]:[],prop:first?.prop?first.target:null};
+}
 function impact(a){
  const s=a.spec||(a.id==='attack'?almarAttackSpec(a.combo):SKILLS[a.id]),v=combat.v;
- if(a.id==='focus')return; // handled continuously by updateCombat
- if(a.id==='dodge'||a.id==='reflex')return;
- // Expenditure is committed at execution, even if the technique misses.
+ if(a.id==='focus'||a.id==='dodge'||a.id==='reflex')return;
+ const origin=a.origin,melee=a.id==='attack'&&s.manifestation!=='projectile',contact=melee?meleeContact(s,origin,a.dir):null;
+ // Simultaneous weapon contact cancels both windups, even if the player
+ // crossed the impact boundary first in this simulation step.
+ if(melee&&combat.grace<=0){
+  const clashTarget=contact.victims.find(e=>swordContact(player,e,a,enemyAttack(e),clear));
+  if(clashTarget){clash(clashTarget);return;}
+ }
+ // Execution is paid once, including a committed miss or ordinary parry.
  if(s.strain){if(v.collapsed){combat.action=null;return;}a.power=arnagaPower(strainLevel(v));combat.cooldowns[a.id]=s.cd;deferDischarge(player,addStrain(v,strainCost(v,s.strain)),a);}
- // Indicator measures the full strike from cast origin, not from the lunge endpoint.
- const origin=a.origin;
  if(s.lunge){player.distance+=sweptMove(player,a.dir,s.lunge,valid);}
  if(a.id!=='attack')effect(a.id,origin.x,origin.z,a.dir,a.combo);
  if(s.manifestation==='projectile'){
@@ -170,19 +182,17 @@ function impact(a){
   for(const p of volley)p.volley.power=a.power||1;
   combat.projectiles.push(...volley);return;
  }
+ if(melee&&combat.grace<=0&&!a.riposte){
+  const parryTarget=contact.victims.find(e=>e.mode==='parry'&&facingEachOther(player,e,a.dir,facing(e.yaw)));
+  if(parryTarget){enemyParry(parryTarget);return;}
+ }
  let count=0;
- let victims=a.id==='attack'?attackVictims(s,origin,a.dir,combat.enemies,clear):combat.enemies.filter(e=>e.hp>0&&shapeHit(s,origin.x,origin.z,a.dir,e.x,e.z,.30)&&clear(origin.x,origin.z,e.x,e.z));
+ const victims=contact?.victims||combat.enemies.filter(e=>e.hp>0&&shapeHit(s,origin.x,origin.z,a.dir,e.x,e.z,.30)&&clear(origin.x,origin.z,e.x,e.z));
  if(s.single){
-  // The thrust stops at the nearest physical target; no hit through a prop.
-  const entries=[...victims.filter(e=>e.mode!=='dodge').map(target=>({target,prop:false})),...world.dynamic.props.filter(p=>!p.broken&&propContains(s,origin,a.dir,p,PROPS[p.type].radius)&&clear(origin.x,origin.z,p.x,p.z)).map(target=>({target,prop:true}))];
-  entries.sort((a,b)=>Math.hypot(a.target.x-origin.x,a.target.z-origin.z)-Math.hypot(b.target.x-origin.x,b.target.z-origin.z)||Number(b.prop)-Number(a.prop));
-  const first=entries[0];victims=first&&!first.prop?[first.target]:[];
-  if(first?.prop){kickProp(first.target,a.dir.x*22,a.dir.z*22,.22);damageProp(world.dynamic,first.target,14);count++;}
+  if(contact?.prop){kickProp(contact.prop,a.dir.x*22,a.dir.z*22,.22);damageProp(world.dynamic,contact.prop,14);count++;}
  }else count=strikeProps(world.dynamic,s,origin,a.dir,propContains,clear,a.id);
  for(const e of victims){
   if(e.mode==='dodge'||e.hp<=0)continue;
-  if(a.id==='attack'&&s.manifestation!=='projectile'&&combat.grace<=0&&!a.riposte&&e.mode==='parry'&&facingEachOther(player,e,a.dir,facing(e.yaw))){enemyParry(e);return;}
-  if(a.id==='attack'&&combat.grace<=0&&swordContact(player,e,a,enemyAttack(e),clear)){clash(e);return;}
   const counter=a.id==='beat'&&['windup','counter','parry','commit'].includes(e.mode);
   const committed=a.id==='attack'&&!a.riposte&&combat.grace<=0&&e.mode==='windup';
   damageEnemy(e,damagePacket(s,a.power||1),counter?1.15:s.stagger||.13,s.color,a.id,committed);
