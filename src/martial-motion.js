@@ -51,31 +51,73 @@ export function martialQuaternion(e){
  function euler(q){const [x,y,z,w]=q;return [Math.atan2(2*(w*x+y*z),1-2*(x*x+y*y)),Math.asin(Math.max(-1,Math.min(1,2*(w*y-z*x)))),Math.atan2(2*(w*z+x*y),1-2*(y*y+z*z))].map(x=>x/RAD);}
  const vecMix=(a,b,f)=>a.map((x,i)=>mix(x,b[i],f));
  const neutralHand=add(L1,L2);
- export function meleeForm(stage,t,windup,duration,impactTime=.12){
-  const hit=Math.max(.001,windup),end=Math.max(hit+.001,duration),follow=Math.min(end-.001,hit+Math.max(.001,impactTime)),w=clamp(t/hit),load=smooth(w/.65),launch=smooth((w-.65)/.35),post=smooth((t-hit)/Math.max(.001,follow-hit)),recover=smooth((t-follow)/Math.max(.001,end-follow));
-  const sweep=stage===2;
-  const yaw=sweep?(t<=hit?mix(0,58,load)*(1-launch):mix(0,-62,post)*(1-recover)):(t<=hit?mix(-34*load,85,launch):mix(85,65,post)*(1-recover));
-  const angle=sweep?(t<=hit?mix(60,0,launch):mix(0,-60,post)):0;
-  let hand;
-  if(sweep){
-   const prep=[.29,-.10,.27],extended=a=>[Math.sin(a*RAD)*.505,-.045,Math.cos(a*RAD)*.505];
-   hand=t<=hit?vecMix(vecMix(neutralHand,prep,load),extended(angle),launch):vecMix(extended(angle),neutralHand,recover);
-  }else hand=t<=hit?vecMix(vecMix(neutralHand,[-.17,-.12,-.28],load),[0,-.035,.535],launch):vecMix([0,-.035,mix(.535,.48,post)],neutralHand,recover);
-  return {yaw,angle,hand,launch,recover,post,weight:smooth(t/Math.min(.075,hit*.3))*smooth((end-t)/Math.min(.12,(end-hit)*.5))};
+
+// One uninterrupted sweep clock. Contact is the midpoint, not a new easing
+// segment: both sides of contact have identical nonzero angular velocity.
+export function meleeForm(stage,t,windup,duration,impactTime=.12){
+ const hit=Math.max(.001,windup),end=Math.max(hit+.001,duration),span=Math.min(hit*.35,Math.max(.001,impactTime),(end-hit)*.65),finish=hit+span,start=hit-span,w=clamp(t/hit),load=smooth(w/.65),launch=smooth((w-.65)/.35),post=smooth((t-hit)/Math.max(.001,span)),recover=smooth((t-finish)/Math.max(.001,end-finish));
+ const ready=[-.12,-.36,.18],sweep=stage===2;
+ const phase=smooth((t-start)/(2*span)),angle=sweep?60-120*phase:0;
+ const yaw=sweep?mix(mix(0,58,smooth(t/start)),mix(58,-62,phase),smooth(t/start))*(1-recover):(t<=hit?mix(-34*load,85,launch):mix(85,65,post)*(1-recover));
+ let hand,extension=launch;
+ if(sweep){
+  const prep=[.29,-.10,.27],extended=a=>[Math.sin(a*RAD)*.505,-.045,Math.cos(a*RAD)*.505];
+  // Bring the weapon to the circular path BEFORE the active sweep starts.
+  extension=smooth((t-start*.72)/Math.max(.001,start*.28));
+  hand=vecMix(vecMix(vecMix(ready,prep,smooth(t/Math.max(.001,start*.72))),extended(angle),extension),ready,recover);
+ }else hand=t<=hit?vecMix(vecMix(ready,[-.17,-.12,-.28],load),[0,-.035,.535],launch):vecMix([0,-.035,mix(.535,.48,post)],ready,recover);
+ return {yaw,angle,hand,launch,extension,recover,post,sweepStart:start,sweepEnd:finish,weight:smooth(t/Math.min(.075,hit*.3))*smooth((end-t)/Math.min(.12,(end-hit)*.5))};
+}
+// Simulation and visual pose share the same motion phase. No movement before
+// the impact boundary: the origin and cost/clash decisions are made first.
+export const PIERCE_STEP=.60,IMPALE_LEAP=.80;
+export function commitmentMotion(stage,t,windup,duration){
+ const hit=Math.max(.001,windup),end=Math.max(hit+.001,duration),span=Math.min(stage===3?.36:.20,Math.max(.001,end-hit-.075)),q=clamp((t-hit)/span),p=smooth(q),recovery=smooth((t-hit-span)/Math.max(.001,end-hit-span));
+ return {travel:stage===1?PIERCE_STEP*p:stage===3?-IMPALE_LEAP*p:0,progress:p,q,recovery,span,hop:stage===3?.23*4*q*(1-q):0};
+}
+function limbSolve(restA,restB,target,pole){
+ const l1=Math.hypot(...restA),l2=Math.hypot(...restB),axis=unit(target),d=Math.max(Math.abs(l1-l2)+.001,Math.min(l1+l2-.001,Math.hypot(...target)));
+ let bend=unit(sub(pole,mul(axis,dot(axis,pole))));if(Math.hypot(...bend)<.01)bend=unit(cross(axis,Math.abs(axis[0])<.8?[1,0,0]:[0,0,1]));
+ const along=(l1*l1-l2*l2+d*d)/(2*d),elbow=add(mul(axis,along),mul(bend,Math.sqrt(Math.max(0,l1*l1-along*along)))),hand=mul(axis,d);
+ const upper=arc(restA,elbow),fore=arc(restB,rotate(inv(upper),sub(hand,elbow)));
+ return {upper,fore,knee:elbow,foot:hand};
+}
+function armForm(side,hand,yaw){
+ const sign=side==='L'?-1:1,a=[sign*.131,-.253,.005],b=[sign*.112,-.230,.020],torso=martialQuaternion([0,yaw,0]);
+ const solved=limbSolve(a,b,rotate(inv(torso),hand),rotate(inv(torso),[sign*.65,-1,-.30]));
+ return {['shoulder'+side]:euler(solved.upper),['elbow'+side]:euler(solved.fore),['hand'+side]:[0,0,0]};
+}
+function lowerForm(stage,t,hit,end,form,motion,actualTravel){
+ const load=smooth(t/(hit*.65)),recover=stage===3?motion.recovery:form.recover,ready=.055;
+ const drop=stage===3?ready+.075*load*(1-motion.progress)+.075*Math.sin(Math.PI*motion.q)+.055*motion.progress*(1-recover):ready+.045*load*(1-recover);
+ const rotations={},legs={};
+ for(const side of ['L','R']){
+  const sign=side==='L'?-1:1,stance=side==='L'?.12:-.12;
+  let z=stance,footYaw=sign*9;
+  if(stage===1){
+   // Lead foot reaches first, rear foot follows. Scale the authored extension
+   // down when collision stopped the actual movement, not the whole pose.
+   const q=motion.q,p=motion.progress,ratio=actualTravel===undefined||p<.01?1:Math.min(1,Math.abs(actualTravel)/(PIERCE_STEP*p));
+   z+=PIERCE_STEP*ratio*(side==='L'?smooth(q/.75)-p:smooth((q-.25)/.75)-p);
+  }else if(stage===2){z+=sign*.035*Math.sin(form.angle*RAD)*(1-recover);footYaw+=form.angle*.22*(1-recover);}
+  else{z+=sign*.06*Math.sin(Math.PI*motion.q);footYaw=sign*12;}
+  const a=[sign*.010,-.392,.012],b=[sign*.005,-.388,-.018],target=[sign*.042,-.780+drop,z-.006],leg=limbSolve(a,b,target,[sign*.18,0,1]);
+  const ankle=qmul(inv(qmul(leg.upper,leg.fore)),martialQuaternion([0,footYaw,0]));
+  rotations['hip'+side]=euler(leg.upper);rotations['knee'+side]=euler(leg.fore);rotations['ankle'+side]=euler(ankle);legs[side]={knee:leg.knee,foot:leg.foot};
  }
- // IK in the actor-facing frame, transformed back into the authored shoulder
- // parent space. This produces a retracted elbow, a one-handed extension,
- // and a continuous cross-body sweep without changing joint lengths.
- function leftArm(form){
-  const torso=martialQuaternion([0,form.yaw,0]),target=rotate(inv(torso),form.hand),l1=Math.hypot(...L1),l2=Math.hypot(...L2),axis=unit(target),d=Math.max(Math.abs(l1-l2)+.001,Math.min(l1+l2-.001,Math.hypot(...target)));
-  const pole=rotate(inv(torso),[-.65,-1,-.30]),bend=unit(sub(pole,mul(axis,dot(axis,pole)))),along=(l1*l1-l2*l2+d*d)/(2*d),elbow=add(mul(axis,along),mul(bend,Math.sqrt(Math.max(0,l1*l1-along*along)))),hand=mul(axis,d);
-  const upper=arc(L1,elbow),fore=arc(L2,rotate(inv(upper),sub(hand,elbow)));
-  return {shoulderL:euler(upper),elbowL:euler(fore),handL:[0,0,0]};
- }
- export function martialPose(stage,t,windup,duration,impactTime=.12){
-  if(stage!==1&&stage!==2)return originalMartialPose(stage,t,windup,duration,impactTime);
-  const form=meleeForm(stage,t,windup,duration,impactTime);
-  const rotations={spine:[0,form.yaw*.35,0],chest:[0,form.yaw*.65,0],...leftArm(form),shoulderR:[-6,0,-13],elbowR:[-12,0,0],handR:[0,0,0]};
-  return {weight:form.weight,rotations,form,hand:'L'};
- }
- 
+ return {rotations,legs,pelvisDrop:drop,rootLift:motion.hop};
+}
+export function martialPose(stage,t,windup,duration,impactTime=.12,actualTravel){
+ const hit=Math.max(.001,windup),end=Math.max(hit+.001,duration),motion=commitmentMotion(stage,t,hit,end);
+ let form,hands;
+ if(stage===3){
+  const gather=smooth(t/(hit*.70)),release=smooth((t-hit*.70)/(hit*.30)),recover=motion.recovery,readyL=[-.12,-.36,.18],readyR=[.12,-.36,.18];
+  const gatherL=[.13,-.11,.28],gatherR=[-.13,-.11,.28];
+  const left=vecMix(vecMix(vecMix(readyL,gatherL,gather),[.045,-.025,.505],release),readyL,recover);
+  const right=vecMix(vecMix(vecMix(readyR,gatherR,gather),[-.045,-.025,.505],release),readyR,recover);
+  form={yaw:0,angle:0,hand:left,recover,weight:smooth(t/Math.min(.075,hit*.3))*smooth((end-t)/Math.min(.12,(end-hit)*.5))};hands={L:left,R:right};
+ }else{form=meleeForm(stage,t,hit,end,impactTime);hands={L:form.hand,R:[.12,-.30,.13]};}
+ const lower=lowerForm(stage,t,hit,end,form,motion,actualTravel);
+ const rotations={spine:[stage===3?-5*(1-motion.recovery):0,form.yaw*.35,0],chest:[0,form.yaw*.65,0],...armForm('L',hands.L,form.yaw),...armForm('R',hands.R,form.yaw),...lower.rotations};
+ return {weight:form.weight,rotations,form,hand:stage===3?'both':'L',hands,legs:lower.legs,pelvisDrop:lower.pelvisDrop,rootLift:lower.rootLift,motion};
+}

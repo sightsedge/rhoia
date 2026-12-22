@@ -4,7 +4,8 @@ import {enemyCharacterState} from './character-state.js';
 import {applyImpulse,startDeath,stepPhysics,physicsBusy,applyContactImpulse,armQuickRecovery} from './body-physics.js';
 import {drawPhysicsProxy} from './physics-proxy.js';
 import { player, updatePlayer } from './player.js';
-import {attackFootwork,startDischargeCinema} from './fluidity.js';
+import {startDischargeCinema} from './fluidity.js';
+import {commitmentMotion} from './martial-motion.js';
 import { valid, obj, world,resetProps } from './world.js';
 import {blastProps,strikeProps,stepProps,propBlocked,kickProp,damageProp} from './prop-physics.js';
 import { SKILLS } from './skills.js';
@@ -217,9 +218,9 @@ export function cast(id,dir,input={x:0,y:0}){
  if(id!=='focus')setFacing(dir);
  if(id!=='attack'&&id!=='dodge')resetCombo();
  const focusTime=v.collapsed?2:1,level=strainLevel(v),power=s.strain?arnagaPower(level):1,recovery=s.strain&&id!=='attack'?[1,1.05,1.12,1.25][level-1]:1;
- combat.action={id,dir,visualYaw,t:0,power,spec:s,riposte:!!riposte,duration:id==='focus'?focusTime:s.windup+(s.duration-s.windup)*recovery,windup:id==='focus'?focusTime:s.windup,hit:false,origin:{x:player.x,z:player.z},combo:riposte?1:stage,collapsed:v.collapsed,target:auto?preview?.target:null,stepLeft:auto&&preview?.target&&s.manifestation!=='projectile'?ENGAGEMENT.step:0};
+ combat.action={id,dir,visualYaw,t:0,power,spec:s,riposte:!!riposte,duration:id==='focus'?focusTime:s.windup+(s.duration-s.windup)*recovery,windup:id==='focus'?focusTime:s.windup,hit:false,origin:{x:player.x,z:player.z},combo:riposte?1:stage,collapsed:v.collapsed,target:auto?preview?.target:null,stepLeft:0,travelActual:0};
  if(!s.strain)combat.cooldowns[id]=s.cd;
- if(id==='attack'){const n=Math.hypot(player.vx,player.vz),cap=3.6*.4*(v.collapsed?.65:1);if(n>cap){player.vx*=cap/n;player.vz*=cap/n;}}else if(id!=='focus'){player.vx=0;player.vz=0;}
+ if(id!=='focus'){player.vx=0;player.vz=0;}
  if(id==='dodge')effect(id,player.x,player.z,dir);
  if(v.collapsed&&s.strain)message('ARNAGA COLLAPSE');
  return true;
@@ -540,14 +541,27 @@ function updateCombatStep(dt,input){
   if(a.id==='dodge'||a.id==='reflex'){setFacing(a.dir);player.distance+=sweptMove(player,a.dir,(a.id==='reflex'?a.distance:SKILLS.dodge.range)*Math.min(dt,Math.max(0,a.duration-(a.t-dt)))/a.duration,a.id==='reflex'?reflexSpace:valid);}
   else if(a.id==='focus'){const m=combat.v.collapsed?.35:.5;updatePlayer(dt,{x:input.x*m,y:input.y*m});if(channelRefocus(combat.v,a,dt)){combat.action=null;message('REFOCUSED');}}
   else if(a.id==='attack'){
-   const scale=attackFootwork(a.t,a.spec||almarAttackSpec(a.combo))*(combat.v.collapsed?.65:1);
-   if(targetAlive(a.target)&&!a.hit&&a.t<=a.windup*.65&&a.stepLeft>0&&Math.hypot(input.x,input.y)<.25){
-    const d=Math.hypot(player.x-a.target.x,player.z-a.target.z);if(validTarget(a.target)){a.dir=directionTo(player,a.target);setFacing(a.dir);const amount=Math.min(a.stepLeft,Math.max(0,d-(a.spec?.stop??ENGAGEMENT.stop)),dt*3.1);const moved=sweptMove(player,a.dir,amount,(x,z,r)=>valid(x,z,r)&&!propBlocked(world.dynamic,x,z,r)&&combat.enemies.every(e=>e.hp<=0||Math.hypot(e.x-x,e.z-z)>=r+enemyType(e).radius));a.stepLeft-=moved;player.distance+=moved;player.phase+=moved*8;}
+   // Joystick stays captured by input.js, but no normal locomotion is
+   // simulated during commitment. The selected opponent is tracked until
+   // the paid impact; no tracking occurs on the committed recovery.
+   player.vx=player.vz=0;
+   if(!a.hit){
+    if(validTarget(a.target))a.dir=directionTo(player,a.target);
+    setFacing(a.dir);a.origin={x:player.x,z:player.z};
    }
-   updatePlayer(dt,input,{speedScale:scale,lockYaw:Math.atan2(a.dir.x,a.dir.z)});
-   if(!a.hit)a.origin={x:player.x,z:player.z};
   }else setFacing(a.dir);
   if(a.id!=='focus'&&!a.hit&&a.t+1e-8>=a.windup){a.hit=true;impact(a);}
+  // The cast origin is fixed at impact, BEFORE the step/leap. The same
+  // authored movement clock drives the full-body pose. A canceled clash
+  // never steps, and a launched projectile survives its caster's movement.
+  if(a.id==='attack'&&a.hit&&a.manifestationCommitted&&combat.action===a&&!locked(player)){
+   const prev=commitmentMotion(a.combo,a.t-dt,a.windup,a.duration).travel,next=commitmentMotion(a.combo,a.t,a.windup,a.duration).travel,delta=next-prev;
+   if(Math.abs(delta)>1e-8){
+    const sign=Math.sign(delta),dir={x:a.dir.x*sign,z:a.dir.z*sign};
+    const moved=sweptMove(player,dir,Math.abs(delta),(x,z,r)=>valid(x,z,r)&&!propBlocked(world.dynamic,x,z,r)&&combat.enemies.every(e=>e.hp<=0||Math.hypot(e.x-x,e.z-z)>=r+enemyType(e).radius));
+    a.travelActual+=sign*moved;player.distance+=moved;player.phase+=moved*8;
+   }
+  }
   if(a.id!=='focus'&&combat.action===a&&a.t+1e-8>=a.duration){if(a.id==='attack')finishAttack(a.combo);combat.action=null;}
  }else {const m=combat.v.collapsed?.65:1;const target=combat.engaged;updatePlayer(dt,{x:input.x*m,y:input.y*m},target?{lockYaw:Math.atan2(target.x-player.x,target.z-player.z)}:{});}
  flushPending();

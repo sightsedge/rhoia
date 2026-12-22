@@ -95,7 +95,7 @@ export class RiggedCharacters{
   // Restore the underlying gait sample before sampling or capturing a blend.
   // The procedural override never compounds across frames.
   const outgoingMartial=item.martialBase?captureLocalPose(item):null;
-  if(item.martialBase){for(const {node,value} of item.martialBase)node.rotationQuaternion?.copyFrom(value);item.martialBase=null;}
+  if(item.martialBase){for(const {node,value,property='rotationQuaternion'} of item.martialBase)node[property]?.copyFrom(value);item.martialBase=null;}
   if(state.martial&&(item.model!=='Almar'||!item.anatomy))state={...state.martialFallback,lean:0};
   const {root,asset,scale}=item,reset=time<item.lastTime;
   root.setEnabled(true);
@@ -159,6 +159,7 @@ export class RiggedCharacters{
   if(item.recoveryPose&&state.recover)blendLocalPose(this.B,item.recoveryPose,Math.min(1,(state.progress||0)/.72));
   if(state.martial&&item.anatomy){
    item.martialBase=[];
+   const pelvis=item.anatomy.joints.pelvis;if(pelvis?.position&&Number.isFinite(state.martial.pelvisDrop)){item.martialBase.push({node:pelvis,property:'position',value:pelvis.position.clone()});pelvis.position.y-=state.martial.pelvisDrop*state.martial.weight;}
    for(const [joint,angles] of Object.entries(state.martial.rotations)){
     const node=item.anatomy.joints[joint],q=node?.rotationQuaternion;if(!q?.clone)continue;
     const value=q.clone();item.martialBase.push({node,value});
@@ -169,6 +170,7 @@ export class RiggedCharacters{
   if(!state.recover){
    // Ground safety net is visual only, never changes gameplay position.
    const lift=state.loop?groundLift(item.groundReference,footHeight(item),CHARACTER_ROLES[role].height):0;if(lift>0)root.position.y+=lift;
+   if(state.martial?.rootLift>0)root.position.y+=state.martial.rootLift;
    item.physicsSource=null;item.ragReference=null;item.wasRagdoll=false;captureRigPose(this.B,item,actor);
   }
   return true;

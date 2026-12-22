@@ -1,5 +1,10 @@
 # RHOIA changelog
 
+## 0.0.11a.3 — Commitment
+- Full-body ready stance, lower-body articulation, locked joystick locomotion during BA while retaining input.
+- Pierce steps forward 0.60m; Reave continuous 120-degree sweep; Impale gathers both hands, launches three level daggers and leaps back 0.80m. Movement collision-checked, no invulnerability, impact origin fixed before displacement.
+- Unified 3.2m BA target and hit range. Existing costs, damage, timings, clash and Discharge behavior retained.
+
 ## 0.0.11a.2 — Martial Form
 - Left-handed Pierce (85-degree torso twist) and right-to-left 120-degree Reave; shared body/weapon phase sampler, return to ready.
 - Cosmetic interrupted weapon fall, collision sampling and slow dissolution. Ordinary locomotion 25% slower for all actors. Camera pitch 50°, distance 80% of original.

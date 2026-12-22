@@ -3,11 +3,12 @@
 // base scale so the live 100-unit player round pays exactly 3 / 5 / 8.
 import {ATTACKS} from './skills.js';
 import {smooth,meleeForm} from './martial-motion.js';
-export const ALMAR_BA_RADIUS=4.5;
+export const ALMAR_BA_RADIUS=3.2;
+export const WEAPON_RELEASE_HEIGHT=1.18;
 export const ALMAR_ATTACKS=[
- {...ATTACKS[0],label:'Pierce',manifestation:'spear',range:3.2,strain:.75,single:true,stop:2.8,color:'#efc77c'},
- {...ATTACKS[1],label:'Reave',manifestation:'glaive',shape:'cone',angle:Math.PI*2/3,range:3.2,strain:1.25,stop:2.8,color:'#efc77c'},
- {...ATTACKS[2],label:'Impale',manifestation:'projectile',shape:'cone',angle:Math.PI/5,range:4.5,strain:2,stop:4.5,color:'#efc77c'}
+ {...ATTACKS[0],label:'Pierce',manifestation:'spear',range:ALMAR_BA_RADIUS,strain:.75,single:true,stop:2.8,color:'#efc77c'},
+ {...ATTACKS[1],label:'Reave',manifestation:'glaive',shape:'cone',angle:Math.PI*2/3,range:ALMAR_BA_RADIUS,strain:1.25,stop:2.8,color:'#efc77c'},
+ {...ATTACKS[2],label:'Impale',manifestation:'projectile',shape:'cone',angle:Math.PI/5,range:ALMAR_BA_RADIUS,strain:2,stop:ALMAR_BA_RADIUS,color:'#efc77c'}
 ];
 export const almarAttackSpec=stage=>ALMAR_ATTACKS[Math.max(0,Math.min(2,stage-1))];
 export const SPEARHEAD_SPEED=14;
@@ -55,7 +56,7 @@ export function manifestationMeshHidden(role,model,name){
 export const WEAPON_DIMENSIONS={
  spear:{rear:.45,front:1.75,shaft:.029,blade:.29,width:.065},
  glaive:{rear:.45,front:1.55,shaft:.029,blade:.33,width:.095},
- projectile:{rear:.22,front:.22,shaft:0,blade:.44,width:.055}
+ projectile:{rear:.18,front:.26,shaft:.024,blade:.32,width:.047}
 };
 const clamp=t=>Math.max(0,Math.min(1,t));
 const lerp=(a,b,f)=>a+(b-a)*f;
@@ -78,11 +79,14 @@ export function manifestationPose(player,action){
  const reach=s.range-w.front,extended=[origin.x+d.x*reach,1.06,origin.z+d.z*reach];
  // Keep the grip anchored throughout preparation; then project the weapon
  // along the authored thrust or exact circular sweep, not the wrist's noise.
- const thrust=active?form.launch:1-returning;
+ const thrust=kind==='glaive'?form.extension*(1-returning):active?form.launch:1-returning;
  const base=blend(anchored,extended,thrust);
+ // Height is settled during preparation, then held in world space across the
+ // entire attack/release, independently of body crouch, step or jump.
+ base[1]=lerp(anchored[1],WEAPON_RELEASE_HEIGHT,smooth(t/Math.max(.001,hit*.48)));
  const post=form.post;
  const phase=active?forming(t,hit):{scale:1,alpha:1-returning,formation:returning,ready:0};
- return {base,dir:d,kind,reach:w.front,...phase,trail:active?0:(1-post)*.65};
+ return {base,dir:d,kind,reach:w.front,...phase,trail:kind==='glaive'&&t>=form.sweepStart&&t<=form.sweepEnd?.65:active?0:(1-post)*.65};
 }
 // Launch collision remains on the original rays from cast origin. Render the
 // small heads ahead of their collision centres at first, decaying the offset
@@ -91,14 +95,20 @@ export const PROJECTILE_DISPLAY_LEAD=.48;
 export function projectilePresentation(p){
  const traveled=Math.max(0,p.volley.spec.range-p.remaining);
  const lead=Math.max(0,PROJECTILE_DISPLAY_LEAD-traveled*.5);
- return {base:[p.x+p.dir.x*lead,1.06,p.z+p.dir.z*lead],dir:p.dir,kind:'projectile',reach:WEAPON_DIMENSIONS.projectile.front,scale:1,alpha:1,formation:0,ready:0,trail:Math.min(1,traveled/.25)*.6};
+ return {base:[p.x+p.dir.x*lead,WEAPON_RELEASE_HEIGHT,p.z+p.dir.z*lead],dir:p.dir,kind:'projectile',reach:WEAPON_DIMENSIONS.projectile.front,scale:1,alpha:1,formation:0,ready:0,trail:Math.min(1,traveled/.25)*.6};
 }
 export function manifestationVisuals(player,action){
  if(action?.id!=='attack'||!action.spec?.manifestation)return [];
  if(action.spec.manifestation!=='projectile'){const p=manifestationPose(player,action);return p?[p]:[];}
  if(action.hit)return [];
  const phase=forming(action.t,action.windup);
- return newSpearheads(player,action.dir,action.spec).map(p=>({...projectilePresentation(p),...phase,trail:0}));
+ const settle=smooth(action.t/Math.max(.001,action.windup*.78)),d=action.dir;
+ // The three daggers gather between both hands, then fan to their original
+ // launch rays. Their y coordinate never follows the jumping actor.
+ return newSpearheads(player,d,action.spec).map((p,i)=>{
+  const v=projectilePresentation(p),side=(i-1)*.11,center=[player.x+d.x*.36+d.z*side,WEAPON_RELEASE_HEIGHT,player.z+d.z*.36-d.x*side];
+  return {...v,...phase,base:blend(center,v.base,settle),trail:0};
+ });
 }
 
  // Cosmetic dropped weapons: no gameplay damage, cost or collision response

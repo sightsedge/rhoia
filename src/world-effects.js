@@ -69,6 +69,11 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
    line(point(-w.rear),point(-w.rear+.10),edge,alpha,.038*k);
    line(point(a-.06),point(a+.02),edge,alpha,.042*k);
   }
+  if(p.kind==='projectile'){
+   // Short double-edged dagger with a defined crossguard and hilt.
+   line(point(a,-.074),point(a,.074),edge,alpha,.023*k);
+   line(point(-w.rear,-.024),point(-w.rear,.024),edge,alpha,.026*k);
+  }
   if(p.kind==='glaive'){
    polygon([point(a-.07,-.025),point(a+.06,w.width*.72),point(b-.07,w.width),point(b,0),point(a+.05,-.045)],c+'c8',edge,alpha);
    line(point(a),point(b),edge,alpha,.013*k);
