@@ -113,3 +113,6 @@ export function makeWayPose(t,windup,duration,sweep=.6){
  const form={yaw,angle:0,hand,recover,weight:smooth(t/.075)*smooth((duration-t)/.12)},motion=commitmentMotion(2,t,windup,duration),lower=lowerForm(2,t,windup,duration,form,motion,0),hands={L:hand,R:vecMix([.12,-.36,.18],[.25,-.16,.22],load*(1-recover))};
  return {weight:form.weight,rotations:{spine:[-4*load*(1-recover),yaw*.35,0],chest:[0,yaw*.65,0],...armForm('L',hands.L,yaw),...armForm('R',hands.R,yaw),...lower.rotations},form,hands,hand:'L',legs:lower.legs,pelvisDrop:lower.pelvisDrop,rootLift:0,motion};
 }
+
+// Floating, still torso and compact wrist command. No locomotion gait.
+export function witnessPose(pose){const t=pose?.t||0,active=pose?.id==='dominance',f=active?smooth(t/.22)*(1-smooth((t-1.85)/.65)):0,sign=pose?.key?.sign||1,hand=vecMix([-.19,-.26,.24],[-.28,.05,.36+sign*.04],f),hands={L:hand,R:[.19,-.26,.24]},form={yaw:0,hand,weight:1};return {weight:1,rotations:{spine:[0,0,0],chest:[0,0,0],...armForm('L',hand,0),...armForm('R',hands.R,0),hipL:[-4,0,-2],hipR:[-4,0,2],kneeL:[9,0,0],kneeR:[9,0,0],ankleL:[-5,0,0],ankleR:[-5,0,0]},form,hands,hand:'L',pelvisDrop:0,rootLift:0};}

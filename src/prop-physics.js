@@ -39,10 +39,10 @@ function standingContact(state,p,entry,world,react){
  const d=spec(p),dx=p.x-a.x,dz=p.z-a.z,n=Math.hypot(dx,dz),over=d.radius+entry.radius-n;if(over<=0)return;
  const nx=n>1e-6?dx/n:1,nz=n>1e-6?dz/n:0;
  const avx=a.physics?.mode==='impulse'?a.physics.vx:a.vx||0,avz=a.physics?.mode==='impulse'?a.physics.vz:a.vz||0;
- const relative=(avx-p.vx)*nx+(avz-p.vz)*nz,wa=1/BODY_MASS[entry.role],wp=1/d.mass,w=wa+wp;
+ const relative=(avx-p.vx)*nx+(avz-p.vz)*nz,wa=entry.immovable?0:1/BODY_MASS[entry.role],wp=1/d.mass,w=wa+wp;
  const q=projectWorld([p.x+nx*over*wp/w,d.radius,p.z+nz*over*wp/w],d.radius,world);p.x=q[0];p.z=q[2];
  const remain=Math.max(0,d.radius+entry.radius-Math.hypot(p.x-a.x,p.z-a.z)),ax=a.x-nx*remain,az=a.z-nz*remain;
- if(entry.valid(ax,az,entry.radius)){a.x=ax;a.z=az;}
+ if(!entry.immovable&&entry.valid(ax,az,entry.radius)){a.x=ax;a.z=az;}
  if(relative<=0)return;
  const j=relative*(1+d.restitution)/w, incoming=-(p.vx*nx+p.vz*nz);
  kickProp(p,nx*j,nz*j,.09);

@@ -1,6 +1,6 @@
 // Presentation only. Combat positions, actions, windups and collisions remain
 // authoritative; imported clips are sampled by simulation progress, never root motion.
-import {martialPose,stayPose,makeWayPose} from './martial-motion.js';
+import {martialPose,stayPose,makeWayPose,witnessPose} from './martial-motion.js';
 import {enemyType} from './enemy-types.js';
 import {enemyAttack} from './instinct-math.js';
 import {selectGait,dodgeClip,strikeEase} from './character-motion.js';
@@ -43,6 +43,7 @@ function locomotion(actor,phase,speed,time,collapsed){
 export function playerCharacterState(actor,pose,condition,time){
  const physical=physicalState(actor);if(physical)return physical;
  if(condition.dead)return {clip:'Death_A',key:'death',oneShot:true};
+ if(condition.witness)return {clip:'Idle',loop:true,idle:false,progress:0,key:condition.witness,visualYaw:actor.yaw,lean:0,rootLift:condition.witnessLift||0,martial:witnessPose(pose),martialFallback:{clip:'Idle',loop:true,idle:false,progress:0,key:condition.witness,visualYaw:actor.yaw,rootLift:condition.witnessLift||0}};
  if(condition.stagger>0)return {clip:'Hit_A',key:'stagger',oneShot:true,staggerRemaining:condition.stagger};
  if(pose){
   const dodge=pose.id==='dodge'||pose.id==='reflex',focus=pose.id==='focus';
@@ -54,7 +55,7 @@ export function playerCharacterState(actor,pose,condition,time){
   if(pose.id==='attack')return {clip:'Idle',loop:true,idle:false,progress:0,key:pose.key||'commitment',distance:(actor.phase||0)/8,visualYaw:actor.yaw,lean:0,martial:martialPose(pose.combo,pose.t,pose.windup,pose.duration,pose.key?.spec?.impactTime,pose.key?.travelActual),martialFallback:{clip,progress,key:pose.key||clip,windup:pose.windup,t:pose.t}};
   return {clip,progress,key:pose.key||clip,visualYaw:dodge?visualYaw:undefined,windup:focus||dodge?undefined:pose.windup,t:pose.t,lean:condition.level===5?.12:0};
  }
- return locomotion(actor,actor.phase,Math.hypot(actor.vx,actor.vz),time,condition.level===5);
+ return {...locomotion(actor,actor.phase,Math.hypot(actor.vx,actor.vz),time,condition.level===5),rootLift:condition.witnessLift||0};
 }
 export function enemyCharacterState(e,time){
  const physical=physicalState(e);if(physical)return physical;

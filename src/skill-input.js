@@ -1,6 +1,6 @@
 import { releaseCast, SKILLS } from './skills.js';
 import { screenDirection } from './combat-math.js';
-import { aimDirection, available, cast, nextAttackStage, setAttackAiming, canBuffer, requestCast, clearCombatBuffer, highlightTarget, selectTarget, stayPreview, stopRefocus } from './combat.js';
+import { combat,aimDirection, available, cast, nextAttackStage, setAttackAiming, canBuffer, requestCast, clearCombatBuffer, highlightTarget, selectTarget, stayPreview, stopRefocus } from './combat.js';
 import { readInput } from './input.js';
 export let aiming=null;
 let enabled=false,focusPointer=null;
@@ -20,8 +20,8 @@ export function cancelAim(){
  releaseFocus();const a=aiming;aiming=null;setAttackAiming(false);cancel.hidden=true;stick.hidden=true;tip.hidden=true;cancel.classList.remove('over');
  if(a){a.button.classList.remove('aiming');if(a.button.hasPointerCapture(a.pointer))a.button.releasePointerCapture(a.pointer);}
 }
-for(const button of buttons){const id=button.dataset.skill;
- button.addEventListener('pointerdown',e=>{
+for(const button of buttons){const slot=button.dataset.skill;
+ button.addEventListener('pointerdown',e=>{const id=slot==='attack'&&combat.witness?'dominance':slot;
   if(!enabled||aiming||focusPointer||(id!=='attack'&&id!=='stay'&&!(available(id)||canBuffer(id)))||(e.pointerType==='mouse'&&e.button!==0))return;
   e.preventDefault();
   if(id==='focus'){if(cast('focus',null,readInput())){focusPointer={id:e.pointerId,button};button.setPointerCapture(e.pointerId);}return;}
@@ -34,8 +34,8 @@ for(const button of buttons){const id=button.dataset.skill;
   stick.hidden=id==='attack'||id==='stay'||SKILLS[id]?.targeting==='self';cancel.hidden=false;tip.hidden=false;tip.textContent=id==='attack'?'Drag to select target':id==='stay'?'Lock enemy · Release to throw':'Release to cast · Drag to × to cancel';button.classList.add('aiming');button.setPointerCapture(e.pointerId);
  });
  button.addEventListener('pointermove',e=>{if(aiming?.pointer===e.pointerId){update(e);e.preventDefault();}});
- button.addEventListener('pointerup',e=>{if(id==='focus'){releaseFocus(e);return;}if(aiming?.pointer!==e.pointerId)return;update(e);const a=aiming,dir=a.dragged&&SKILLS[a.id]?.targeting!=='self'?a.dir:null;cancelAim();if(!a.cancel&&enabled){requestCast(a.id,dir,readInput());}});
- for(const event of ['pointercancel','lostpointercapture'])button.addEventListener(event,e=>{if(id==='focus')releaseFocus(e);else if(aiming?.pointer===e.pointerId)cancelAim();});
+ button.addEventListener('pointerup',e=>{if(slot==='focus'){releaseFocus(e);return;}if(aiming?.pointer!==e.pointerId)return;update(e);const a=aiming,dir=a.dragged&&SKILLS[a.id]?.targeting!=='self'?a.dir:null;cancelAim();if(!a.cancel&&enabled){requestCast(a.id,dir,readInput());}});
+ for(const event of ['pointercancel','lostpointercapture'])button.addEventListener(event,e=>{if(slot==='focus')releaseFocus(e);else if(aiming?.pointer===e.pointerId)cancelAim();});
 }
 function cancelPending(){cancelAim();clearCombatBuffer();}
 window.addEventListener('blur',cancelPending);window.addEventListener('resize',cancelPending);document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelPending();});

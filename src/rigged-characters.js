@@ -170,6 +170,7 @@ export class RiggedCharacters{
    const grounded=state.loop||(role==='almar'&&!state.clip?.startsWith('Death'));
    const lift=grounded?groundLift(item.groundReference,footHeight(item),CHARACTER_ROLES[role].height):0;if(lift>0)root.position.y+=lift;
    if(state.martial?.rootLift>0)root.position.y+=state.martial.rootLift;
+   if(state.rootLift>0)root.position.y+=state.rootLift;
    item.physicsSource=null;item.ragReference=null;item.wasRagdoll=false;captureRigPose(this.B,item,actor);
   }
   return true;
