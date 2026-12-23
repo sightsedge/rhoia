@@ -24,7 +24,7 @@ export function dominanceFrame(a,t=a.t){
 }
 function montante(origin,yaw,clock,i,a,t,alpha=1){
  const [x,z,height,tilt]=REST[i],w=WEAPON_DIMENSIONS.montante,f=a?dominanceFrame(a,t):null,spread=f?.spread||0;
- const drift=(clock||0),r0=Math.hypot(x,z)+.035*Math.sin(drift*2.1+i*2.3),angle0=Math.atan2(x,z)+.025*Math.sin(drift*1.6+i*1.8);
+ const drift=(clock||0),r0=Math.hypot(x,z)+.035*Math.sin(drift*2.1+i*2.3),angle0=Math.atan2(x,z)+.025*Math.sin(drift*1.6+i*1.8)*(1-spread);
  const angle=yaw+angle0+(f?f.sign*TAU*f.phase:0);
  const r=mix(r0,(a?.spec?.range||3)-w.front,spread),pitch=mix(Math.PI/2+tilt+.035*Math.sin(drift*2.4+i*1.7),0,spread);
  const y=mix(height+WITNESS.levitation*alpha+.065*Math.sin(drift*2.2+i*1.9),1.24,spread);
@@ -46,7 +46,8 @@ export function dominanceSamples(a,previous){
  const stop=Math.min(a.t,a.spec.sweep),start=Math.min(previous.t,a.spec.sweep);
  if(start>=a.spec.sweep||stop<start)return [];
  const n=Math.max(1,Math.ceil((stop-start)*240)),dyaw=delta(Math.atan2(a.dir.x,a.dir.z),previous.yaw),total=Math.max(1e-9,a.t-previous.t),samples=[];
- for(let i=0;i<=n;i++){const t=mix(start,stop,i/n),u=clamp((t-previous.t)/total),yaw=previous.yaw+dyaw*u;samples.push(dominanceSample(a,t,{x:mix(previous.origin.x,a.origin.x,u),z:mix(previous.origin.z,a.origin.z,u)},{x:Math.sin(yaw),z:Math.cos(yaw)},mix(previous.clock,a.clock||0,u)));}
+ const times=Array.from({length:n+1},(_,i)=>mix(start,stop,i/n));if(start<.20&&stop>.20)times.push(.20);times.sort((x,y)=>x-y);
+ for(const t of times){const u=clamp((t-previous.t)/total),yaw=previous.yaw+dyaw*u;samples.push(dominanceSample(a,t,{x:mix(previous.origin.x,a.origin.x,u),z:mix(previous.origin.z,a.origin.z,u)},{x:Math.sin(yaw),z:Math.cos(yaw)},mix(previous.clock,a.clock||0,u)));}
  return samples;
 }
 // Ground-projected cutting sector follows the actual blade tip between
