@@ -1,3 +1,4 @@
+import {witnessLift} from './witness.js';
 import {enemyType} from './enemy-types.js';
 import {practitionerIndicator} from './practitioner.js';
 import {cinemaSample} from './fluidity.js';
@@ -54,7 +55,7 @@ function drawActorText(characterHeight=()=>undefined){
  const actors=[player,...combat.enemies];
  const size=Math.max(11,Math.min(15,h*.036)),lineHeight=size+3;
  for(const actor of actors){
-  const isPlayer=actor===player,alive=isPlayer?!combat.v.dead:actor.hp>0,head=characterHeight(actor)??(isPlayer?1.62:enemyType(actor).head);
+  const isPlayer=actor===player,alive=isPlayer?!combat.v.dead:actor.hp>0,head=characterHeight(actor)??(isPlayer?1.62+witnessLift(combat):enemyType(actor).head);
   const anchor=project(actor.x,head,actor.z);if(!onScreen(anchor))continue;
   const [x,y]=anchor,diamond=!isPlayer&&alive&&!!actor.v,bar=(!isPlayer&&alive&&!diamond);let gap=bar?(actor.type==='swordsman'?17:29):7;
   if(diamond)gap=drawPractitionerDiamond(actor,x,y);

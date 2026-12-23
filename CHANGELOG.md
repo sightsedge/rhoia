@@ -1,5 +1,9 @@
 # RHOIA changelog
 
+## 0.0.11d — Witness & Dominance
+- Strain IV-only Self-Cast transformation; 1s activation, 10s active, 25% movement, direct HP damage at .35 multiplier, immunity to interruption and force, no Arnaga or recovery. Four persistent montantes, four manually initiated alternating grouped sweeps; one hit per blade, no knockback, directional blocks and dodge. Buffer one command during activation or folding.
+- Embellished golden eye Strain diamond, perimeter timer, shattering at Collapse burst; levitation, restrained hand commands, activation camera, heavy sweep sound. Forced ordinary non-damaging Collapse, 30s cooldown from expiry. NPC Arc preserved.
+
 ## 0.0.11c.2 — Tightening
 - Make Way radius reduced from 4m to 3m; two full rotations per sabre over .6s. Windup .5s and base recovery .3s retained (1.4s total). Radius preview, blade/trail geometry, contact intervals and sweep audio updated together; damage, cost, cooldown and knockback unchanged.
 

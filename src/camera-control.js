@@ -2,6 +2,7 @@ import {cameraFrame} from './control-math.js';
 import {panOffset,easeToward} from './presentation-math.js';
 import {aiming} from './skill-input.js';
 import {panBoundary,panStartAllowed,cinemaSample,normalCameraTarget} from './fluidity.js';
+import {witnessCamera} from './witness.js';
 import {makeWayCamera} from './make-way.js';
 import {stayCamera} from './stay.js';
 import {RECOVERY_QTE} from './recovery-math.js';
@@ -31,7 +32,7 @@ export function updateCamera(dt,player,combat,elapsed){
  const normal=normalCameraTarget(player);base.x=easeToward(base.x,normal.x,dt,7);base.z=easeToward(base.z,normal.z,dt,7);
  offset.x=easeToward(offset.x,target.x,dt,drag?24:11);offset.z=easeToward(offset.z,target.z,dt,drag?24:11);
  let desired=normal.zoom,shake=0;
- const stay=makeWayCamera(player,combat)||stayCamera(player,combat);if(stay){desired=stay.zoom;shake=stay.shake||0;base.x=easeToward(base.x,stay.x,dt,12);base.z=easeToward(base.z,stay.z,dt,12);offset.x=easeToward(offset.x,0,dt,15);offset.z=easeToward(offset.z,0,dt,15);}
+ const stay=witnessCamera(player,combat)||makeWayCamera(player,combat)||stayCamera(player,combat);if(stay){desired=stay.zoom;shake=stay.shake||0;base.x=easeToward(base.x,stay.x,dt,12);base.z=easeToward(base.z,stay.z,dt,12);offset.x=easeToward(offset.x,0,dt,15);offset.z=easeToward(offset.z,0,dt,15);}
  const cinematic=combat.dischargeCinema,sample=cinemaSample(cinematic);
  if(cinematic&&!combat.reflex&&!cinematic.recoveryHandoff){
   desired*=sample.zoom;shake=sample.shake;

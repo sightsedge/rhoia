@@ -1,7 +1,7 @@
 # RHOIA
 Mobile-first action RPG prototype by Sight's Edge.
 
-Current development build: **0.0.11c.2** (Tightening).
+Current development build: **0.0.11d** (Witness & Dominance).
 
 ## Run locally
 Serve the repository root over HTTP, e.g. `python -m http.server 8000`, then open http://localhost:8000. Do not open index.html as a local file: ES modules require HTTP on most browsers.
@@ -58,3 +58,5 @@ Skill I: Stay (Auto Lock). 6m enemy lock, 25 Arnaga, 24 base damage, 4s cooldown
 Skill II: Make Way (Self-Cast), 55 Arnaga, 15 base damage, 3m radial sweep, 7s cooldown, .5s preparation/.6s two-turn sweep/.3s base recovery. Three curved sabres, one damage event per victim, mass-dependent impulse and light-enemy knockdown. NPC Solid Edge remains unchanged.
 
 Responsiveness: remove radial spokes, curved slash ribbons, subtle sweep shake and sound, cancelable self-cast, BA range handoff and stationary-only untargeted attacks, 15% radial joystick dead zone.
+
+Skill III: Witness (Self-Cast, Strain IV only), 1s activation and 10s active, 25% movement speed, incoming HP damage ×.35, superarmor; four persistent montantes. BA becomes Dominance, up to four manual 2.5s alternating commands (.65s unfold/1.2s sweep/.65s fold), each sword deals 10 fixed damage once per target, radius 6m. Forced non-damaging Collapse at expiry; 30s cooldown starts then. Golden eye diamond drains and shatters. NPC Fracture Arc retained.

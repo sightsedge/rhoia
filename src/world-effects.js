@@ -4,6 +4,7 @@ import {cinemaSample,burstSample} from './fluidity.js';
 import {enemyAttack} from './instinct-math.js';
 import {almarAttackSpec as attackSpec,manifestationVisuals,projectilePresentation,WEAPON_DIMENSIONS} from './manifestation.js';
 import {SKILLS} from './skills.js';
+import {witnessVisuals,dominanceFrame,witnessCollapseProgress} from './witness.js';
 import {makeWayFrame,makeWayVisuals} from './make-way.js';
 import {stayWindupVisual,javelinVisual,pinnedVisual} from './stay.js';
 import {baRadius,lockRadius,targetAlive,isPropTarget} from './engagement.js';
@@ -36,7 +37,8 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
   for(let i=0;i<count;i++){const a=i*Math.PI*2/count+elapsed*(.5+level*.19),r=.52+.14*level+(playerAura?.09*Math.sin(elapsed*(2+level)+i):0),y=.25+(i%4)*.32+(playerAura?.13*Math.sin(elapsed*4+i):0);spark(actor.x+Math.cos(a)*r,y,actor.z+Math.sin(a)*r,a,style.color,playerAura?.38+level*.10:.55,.10+level*.012,level===4?.035:.024);}
  }
  for(const e of combat.enemies){if(!e.v||e.hp<=0)continue;aura(e,strainLevel(e.v));if(e.mode==='focus'){ring(e.x,e.z,1,null,'#a8dbb9');ring(e.x,e.z,Math.max(.05,1-e.timer/e.focusDuration),'#a8dbb94a',null);}}
- if(!combat.v.dead)aura(player,strainLevel(combat.v),true);
+ if(!combat.v.dead&&!combat.witness)aura(player,strainLevel(combat.v),true);
+ if(combat.witness){ring(player.x,player.z,.86,null,'#e8c57a',.42);for(let i=0;i<12;i++){const a=i*Math.PI/6+elapsed*.6,r=.75+.12*Math.sin(elapsed*2+i);spark(player.x+Math.cos(a)*r,.48+(i%4)*.48,player.z+Math.sin(a)*r,a,'#efcf8b',.5,.09,.017);}}
  const draggingBA=aiming?.id==='attack'&&aiming.dragged;
  const target=draggingBA?attackPreview(aiming.dir).target:combat.selectedTarget;
  if(aiming?.id==='attack'){
@@ -69,7 +71,8 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
   if(t){const y=GROUND_Y+.025,r=.58;line([player.x,y,player.z],[t.x,y,t.z],c,.45,.025);for(const sx of [-1,1])for(const sz of [-1,1]){const x=t.x+sx*r,z=t.z+sz*r;line([x,y,z-sz*r*.45],[x,y,z],c,.95,.036);line([x,y,z],[x-sx*r*.45,y,z],c,.95,.036);}}
  }
  if(aiming?.id==='makeWay')ring(player.x,player.z,SKILLS.makeWay.range,null,aiming.cancel?'#fa8174':'#e5c784',.42,true);
- if(aiming&&aiming.id!=='attack'&&aiming.id!=='stay'&&aiming.id!=='makeWay'){const a=aiming,preview=a.id==='attack'?attackPreview(a.dragged?a.dir:null,a.stage):null,s=preview?attackSpec(a.stage):SKILLS[a.id],input=readInput(),d=preview?.dir||a.dir||(a.id==='dodge'?screenDirection(input.x,input.y):aimDirection(a.id))||facing(player.yaw),c=a.cancel?'#fa8174':preview?'#f2d4a0':'#a8e1e8';if(s&&Number.isFinite(s.range)){ring(player.x,player.z,s.range,null,c+'80',1,true);shape(s,player.x,player.z,d,c+'30',c);}}
+ if(aiming?.id==='dominance')ring(player.x,player.z,SKILLS.dominance.range,null,aiming.cancel?'#fa8174':'#e5c784',.42,true);
+ if(aiming&&aiming.id!=='attack'&&aiming.id!=='stay'&&aiming.id!=='makeWay'&&aiming.id!=='dominance'&&aiming.id!=='witness'){const a=aiming,preview=a.id==='attack'?attackPreview(a.dragged?a.dir:null,a.stage):null,s=preview?attackSpec(a.stage):SKILLS[a.id],input=readInput(),d=preview?.dir||a.dir||(a.id==='dodge'?screenDirection(input.x,input.y):aimDirection(a.id))||facing(player.yaw),c=a.cancel?'#fa8174':preview?'#f2d4a0':'#a8e1e8';if(s&&Number.isFinite(s.range)){ring(player.x,player.z,s.range,null,c+'80',1,true);shape(s,player.x,player.z,d,c+'30',c);}}
  // Physical proportions, brightening formation, and a restrained motion trail.
  function weapon(p,fade=1){
   const [x,y,z]=p.base,d=p.dir,px=d.z,pz=-d.x,w=WEAPON_DIMENSIONS[p.kind],k=p.scale,alpha=p.alpha*fade,c='#efc77c',edge='#fff0c1';
@@ -87,7 +90,10 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
    line(point(a,-.074),point(a,.074),edge,alpha,.023*k);
    line(point(-w.rear,-.024),point(-w.rear,.024),edge,alpha,.026*k);
   }
-  if(p.kind==='sabre'){
+  if(p.kind==='montante'){
+   polygon([point(a,-w.width),point(b-.25,-w.width),point(b,0),point(b-.25,w.width),point(a,w.width)],c+'c8',edge,alpha);
+   line(point(a),point(b),edge,alpha,.020*k);line(point(a,-.27),point(a,.27),edge,alpha,.048*k);line(point(a-.30,-.16),point(a-.30,.16),c,alpha,.027*k);line(point(-w.rear,-.055),point(-w.rear,.055),edge,alpha,.048*k);
+  }else if(p.kind==='sabre'){
    // Curved edge and short crossguard, not a spear with a long head.
    polygon([point(a,-.045),point(a+.38,.055),point(a+.88,w.width),point(b,0),point(a+.85,-.03),point(a+.32,-.075)],c+'c8',edge,alpha);
    line(point(a,-.13),point(a,.13),edge,alpha,.035*k);
@@ -132,6 +138,15 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
    }
   }}
  }
+ if(combat.witness){
+  const a=combat.action;
+  for(const p of witnessVisuals(player,combat.witness,a))weapon(p);
+  if(a?.id==='dominance'&&a.t>=a.windup&&a.t<=a.windup+a.spec.sweep){
+   const f=dominanceFrame(a),r=a.spec.range,tail=Math.min(.68,f.phase*Math.PI*2),point=(theta,rad)=>[player.x+Math.sin(theta)*rad,1.24,player.z+Math.cos(theta)*rad];
+   for(const angle of f.angles)for(let i=0;i<14;i++){const u=i/14,v=(i+1)/14,lo=angle-f.sign*tail*(1-u),hi=angle-f.sign*tail*(1-v),inner=x=>r-(.06+1.85*Math.sin(x*Math.PI/2));polygon([point(lo,r),point(hi,r),point(hi,inner(v)),point(lo,inner(u))],'#efcf8b',null,.19*u);line(point(lo,r),point(hi,r),'#fff0bd',.68*u,.035);}
+  }
+ }
+ if(combat.witnessEnd){const q=witnessCollapseProgress(combat);if(q<1){for(const [i,p] of combat.witnessEnd.poses.entries()){if(q<=0)weapon(p);else for(let j=0;j<8;j++){const a=i*1.57+j*.7,dist=q*(.6+j*.13),y=p.base[1]+q*(1.2-j*.08)-q*q*1.6;line([p.base[0]+Math.sin(a)*dist,y,p.base[2]+Math.cos(a)*dist],[p.base[0]+Math.sin(a)*dist+.12*Math.cos(a),y+.16,p.base[2]+Math.cos(a)*dist+.12*Math.sin(a)],'#f4d18c',(1-q)*.9,.035);}}}}
  const strike=combat.action;if(strike?.id==='attack'&&strike.riposte&&!strike.hit&&!(player.attackLock>0)){ring(player.x,player.z,.45,null,'#f5dba0',.8);}
  for(const f of combat.effects){const s=f.spec||(f.id==='attack'?attackSpec(f.stage):SKILLS[f.id]);shape(s,f.x,f.z,f.dir,s.color+'60',s.color,Math.max(0,f.life/f.max));}
  if(combat.action?.id==='focus'){const a=combat.action;ring(player.x,player.z,1,null,'#a8dbb9');ring(player.x,player.z,Math.max(.005,Math.min(1,(a.held||0)/a.duration)),'#a8dbb94a',null);}
