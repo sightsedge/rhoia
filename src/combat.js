@@ -669,16 +669,18 @@ function tickDominance(a){
   a.sets[i].add(e);
   if(blockDominance(e,a)){combat.texts.push({target:e,value:'BLOCKED',life:.45,color:'#f0d7a1'});combat.contacts.push({x:e.x,z:e.z,y:1.1,dir:directionTo(a.origin,e),kind:'BLOCKED',life:.20,max:.20});continue;}
   damageEnemy(e,damagePacket(a.spec,1),a.spec.stagger,a.spec.color,'dominance',true);
+  if(e.hp>0)e.stagger=Math.max(e.stagger,a.spec.stagger);
  }
 }
 function expireWitness(){
  const w=combat.witness;if(!w)return;
  const poses=witnessVisuals(player,w,combat.action);combat.witness=null;combat.action=null;combat.buffer=null;player.vx=player.vz=0;combat.cooldowns.witness=SKILLS.witness.cd;
- const levels=addStrain(combat.v,400);discharge(levels.length?levels:[5],player);
+ // Collapse owns a complete cinematic even if an enemy burst was in progress.
+ combat.hitstop=0;combat.dischargeCinema=null;const levels=addStrain(combat.v,400);discharge(levels.length?levels:[5],player);
  combat.witnessEnd={poses,cinema:combat.dischargeCinema,burst:combat.dischargeCinema?.bursts.at(-1)};
 }
 function tickWitness(dt,input){
- const w=combat.witness;let left=dt;
+ const w=combat.witness;combat.hitstop=0;let left=dt;
  // Consume time in exact phase slices so all four buffered attacks fit
  // precisely, even if a render frame straddles a boundary.
  if(w.phase==='activation'){

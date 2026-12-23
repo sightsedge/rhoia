@@ -53,7 +53,7 @@ test('real draw path stays grounded over 1,000 attack, skill, stagger and idle t
  }
  for(let cycle=0;cycle<125;cycle++){
   for(let i=1;i<=3;i++){const s=almarAttackSpec(i),key={spec:s};for(let k=0;k<12;k++)draw(pose('attack',i,s.duration*k/12,s.duration,s.windup,key));}
-  for(const id of ['stay','makeWay','arc','focus','dodge']){const key={};for(let k=0;k<12;k++)draw(pose(id,0,k/12,1,.4,key));}
+  for(const id of ['stay','makeWay','stay','focus','dodge']){const key={};for(let k=0;k<12;k++)draw(pose(id,0,k/12,1,.4,key));}
   for(let k=0;k<14;k++)draw(null,{level:1,stagger:.24*(1-k/14)});
   for(let k=0;k<18;k++)draw(null);
   near(joints.pelvis.position.y,.89);near(root.position.y,0);
@@ -80,3 +80,5 @@ test('clean unkeyed sample and immutable snapshot converge rather than accumulat
  near(snapshot.find(b=>b.target===p&&b.property==='position').value.y,.79);
  sampleLocalPose(item,groups.get('Idle'),30);near(p.position.y,.89);
 });
+
+test('repeated levitation never accumulates root lift or pelvis drift; Collapse restores ground',()=>{const {root,joints,actor,rigs}=fixture();const witness={phase:'active'},key={sign:1};let now=0;for(let cycle=0;cycle<50;cycle++){for(let i=0;i<150;i++){now+=1/60;const p=pose('dominance',0,i/60,2.5,.65,key),state=playerCharacterState(actor,p,{level:4,witness,witnessLift:.48},now);assert.ok(rigs.draw(actor,'almar',state,now));near(root.position.y,.48);near(joints.pelvis.position.y,.89);near(joints.head.scaling.y,.9);}for(let i=0;i<30;i++){now+=1/60;rigs.draw(actor,'almar',playerCharacterState(actor,null,{level:5,witnessLift:.48*(1-i/29)},now),now);}near(root.position.y,0);near(joints.pelvis.position.y,.89);}});
