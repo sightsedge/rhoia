@@ -123,10 +123,10 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
   for(const p of makeWayVisuals(mw))weapon(p);
   if(mw.t>=mw.windup&&mw.t<=mw.windup+mw.spec.sweep){for(const angle of f.angles){
    // Tapered annular slash ribbons, never a polygon or line from the center.
-   const tail=Math.min(1.65,f.phase*Math.PI*2*(mw.spec.turns??3));
+   const tail=Math.min(1.65,f.phase*Math.PI*2*(mw.spec.turns??2));
    if(tail<.001)continue;
    const point=(a,r)=>[o.x+Math.sin(a)*r,1.14,o.z+Math.cos(a)*r];
-   for(let i=0;i<20;i++){const u=i/20,v=(i+1)/20,a=angle-tail+tail*u,b=angle-tail+tail*v,inner=u=>f.radius-(.06+1.9*Math.sin(u*Math.PI/2));
+   for(let i=0;i<20;i++){const u=i/20,v=(i+1)/20,a=angle-tail+tail*u,b=angle-tail+tail*v,inner=u=>f.radius*(1-(.015+.475*Math.sin(u*Math.PI/2)));
     polygon([point(a,f.radius),point(b,f.radius),point(b,inner(v)),point(a,inner(u))],'#efc77c',null,.30*u);
     line(point(a,f.radius),point(b,f.radius),'#fff0c1',.78*u,.042);
    }

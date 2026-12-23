@@ -1,5 +1,8 @@
 # RHOIA changelog
 
+## 0.0.11c.2 — Tightening
+- Make Way radius reduced from 4m to 3m; two full rotations per sabre over .6s. Windup .5s and base recovery .3s retained (1.4s total). Radius preview, blade/trail geometry, contact intervals and sweep audio updated together; damage, cost, cooldown and knockback unchanged.
+
 ## 0.0.11c.1 — Responsiveness
 - Make Way: .5s windup, three full rotations over .7s, .3s base recovery; curved slash ribbons replace radial spokes, subtle camera shake and one sweep sound. One 15-damage packet per enemy remains.
 - Self-cast release-to-commit with cancel gesture; BA prioritizes nearby eligible enemy when current lock leaves range; explicit directional selection keeps pursuit. No targetless BA while moving. 15% radial joystick dead zone.

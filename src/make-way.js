@@ -1,11 +1,11 @@
-// Three sabres share a continuous three-revolution clock.
+// Three sabres share a continuous two-revolution clock.
 import {smooth} from './martial-motion.js';
 import {WEAPON_DIMENSIONS} from './manifestation.js';
 const TAU=Math.PI*2,SECTOR=TAU/3,clamp=x=>Math.max(0,Math.min(1,x)),mod=(x,m)=>((x%m)+m)%m;
-export function sweepPhase(t,windup=.5,duration=.7){return smooth((t-windup)/duration);}
+export function sweepPhase(t,windup=.5,duration=.6){return smooth((t-windup)/duration);}
 export function makeWayFrame(a,t=a.t){
  const s=a.spec,phase=sweepPhase(t,a.windup,s.sweep),form=smooth(t/a.windup),fade=1-smooth((t-a.windup-s.sweep)/Math.max(.001,a.duration-a.windup-s.sweep)),yaw=Math.atan2(a.dir.x,a.dir.z);
- return {phase,form,fade,angles:[0,1,2].map(i=>yaw+i*SECTOR+phase*TAU*(s.turns??3)),radius:s.range,origin:a.origin};
+ return {phase,form,fade,angles:[0,1,2].map(i=>yaw+i*SECTOR+phase*TAU*(s.turns??2)),radius:s.range,origin:a.origin};
 }
 // Damage covers the full radial sector; visual trails remain curved ribbons.
 // The target's collision disc is included; the radius is capped by its near edge.
@@ -13,7 +13,7 @@ export function makeWayFrame(a,t=a.t){
 export function sweepContact(a,e,r,previous,current){
  const dx=e.x-a.origin.x,dz=e.z-a.origin.z,d=Math.hypot(dx,dz);if(d>a.spec.range+r+1e-8)return false;
  if(d<=r)return true;
- const yaw=Math.atan2(a.dir.x,a.dir.z),angle=mod(Math.atan2(dx,dz)-yaw,SECTOR),pad=Math.asin(Math.min(1,r/d)),lo=previous*TAU*(a.spec.turns??3),hi=current*TAU*(a.spec.turns??3);
+ const yaw=Math.atan2(a.dir.x,a.dir.z),angle=mod(Math.atan2(dx,dz)-yaw,SECTOR),pad=Math.asin(Math.min(1,r/d)),lo=previous*TAU*(a.spec.turns??2),hi=current*TAU*(a.spec.turns??2);
  // The three blades repeat every 120 degrees, including across wraparound.
  return Math.ceil((lo-angle-pad-1e-8)/SECTOR)<=Math.floor((hi-angle+pad+1e-8)/SECTOR);
 }

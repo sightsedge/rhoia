@@ -3,3 +3,6 @@ Self-Cast (no direction or target needed), 4m range, 55 actual Arnaga, 15 base H
 
 ## Responsiveness (0.0.11c.1)
 Windup .5s, three full revolutions per sabre over .7s, base recovery .3s. The same angular clock tests repeated sectors with one shared hit set. Curved tapered annular ribbons replace radial spokes; full inner hit coverage remains. Camera shake peaks at .028m during sweep only, subject to existing cinematic priority. Synthesized wind-cut sound once per committed cast. Self-cast uses hold/drag/release, cancel gesture, no directional indicator. Cost remains at windup completion. NPC skills unchanged.
+
+## Tightening (0.0.11c.2)
+3m radius, .5s windup, two full revolutions per sabre over .6s, .3s base recovery (1.4s total). Curved ribbons scale proportionally to the reduced radius; two-pulse sound lasts .6s. Collision disc overlap remains the existing near-edge rule. Single hit, 15 damage, 55 Arnaga, 7s cooldown, maximum 2m mass-dependent push, self-cast cancellation and subtle shake are unchanged.
