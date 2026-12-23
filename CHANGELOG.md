@@ -1,5 +1,12 @@
 # RHOIA changelog
 
+## 0.0.11d.3 — Sovereignty
+- Unlimited manual Dominance commands within Witness; qualifying player kills of Arnaga users extend remaining time by 2s each, uncapped. Timer HUD and gold extension feedback.
+- 3Hz low-amplitude camera oscillation during each Dominance cast; subtle body-following champagne aura throughout Witness. Continuous sword trajectory unchanged.
+
+## 0.0.11d.2 — Sovereignty
+- Independent rotational and extension easing, continuous 360-degree flourish; first half of folding remains a live cut, final half harmless.
+
 ## 0.0.11d.1 — Sovereignty
 - Historical-proportion 1.65m montantes with articulated silhouette, staggered rear formation and independent floating motion. 0.9m levitation, 55% forward speed and 90°/s yaw, live actor-relative attack trajectories.
 - Dominance: 3m radius, 14 damage per sword, zero windup, 1.15s continuous unfolding sweep and .35s settle. Four commands maximum, alternating directions; one hit per blade. Curved spatial trails follow actual blade geometry.

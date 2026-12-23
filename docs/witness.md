@@ -10,3 +10,6 @@ Contact line of sight and block direction use the sampled actor position. Hits r
 
 ## Sovereignty (0.0.11d.2)
 Dominance now makes one continuous 360-degree turn across its unchanged 1.5s command. Extension takes .30s; angular velocity reaches cruise at .15s (half-open), holds through 1.325s (half-folded), then eases to zero at 1.5s. Folding starts at 1.15s. No reverse rotation or intermediate pause. Damage and sampled slash trails follow actual reach through 1.325s; the last .175s is harmless recovery. Maximum tip reach remains 3m, but each sword no longer covers every angle at maximum reach. Damage per blade, command limit and Witness movement are unchanged.
+
+## Sovereignty (0.0.11d.3)
+Unlimited manual Dominance commands, retaining alternating directions and one buffered command. Each player-caused Arnaga-user death grants +2s during Witness, with no cap; death path prevents duplicate rewards. HUD displays actual seconds and clamps the perimeter to 100%; gold pulse and +2s feedback. Camera shake is additive, 3Hz, .045m lateral and .028m secondary ground-axis peak, eased by cast timing and subordinate to cinematics. Soft body-following champagne glow ramps in with activation and fades at Collapse. Sword path, damage and other Witness parameters unchanged.

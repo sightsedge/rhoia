@@ -4,7 +4,7 @@ import {cinemaSample,burstSample} from './fluidity.js';
 import {enemyAttack} from './instinct-math.js';
 import {almarAttackSpec as attackSpec,manifestationVisuals,projectilePresentation,WEAPON_DIMENSIONS} from './manifestation.js';
 import {SKILLS} from './skills.js';
-import {witnessVisuals,montantePoint,witnessCollapseProgress,dominanceCutEnd} from './witness.js';
+import {witnessVisuals,montantePoint,witnessCollapseProgress,dominanceCutEnd,witnessGlow,witnessLift} from './witness.js';
 import {makeWayFrame,makeWayVisuals} from './make-way.js';
 import {stayWindupVisual,javelinVisual,pinnedVisual} from './stay.js';
 import {baRadius,lockRadius,targetAlive,isPropTarget} from './engagement.js';
@@ -38,6 +38,22 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
  }
  for(const e of combat.enemies){if(!e.v||e.hp<=0)continue;aura(e,strainLevel(e.v));if(e.mode==='focus'){ring(e.x,e.z,1,null,'#a8dbb9');ring(e.x,e.z,Math.max(.05,1-e.timer/e.focusDuration),'#a8dbb94a',null);}}
  if(!combat.v.dead&&!combat.witness)aura(player,strainLevel(combat.v),true);
+ // Soft translucent ellipsoidal shell; shared by both render paths, depth tested in Babylon.
+ const glow=witnessGlow(combat);
+ if(glow>0){
+  const centerY=witnessLift(combat)+.94;
+  for(let layer=0;layer<3;layer++){
+   const radius=.43+layer*.095,halfHeight=.94+layer*.08,alpha=glow*(.035-layer*.008);
+   for(let j=0;j<10;j++){
+    const p0=-Math.PI/2+j*Math.PI/10,p1=p0+Math.PI/10;
+    for(let i=0;i<16;i++){
+     const a0=i*2*Math.PI/16,a1=(i+1)*2*Math.PI/16;
+     const point=(p,a)=>[player.x+Math.cos(p)*radius*Math.cos(a),centerY+Math.sin(p)*halfHeight,player.z+Math.cos(p)*radius*Math.sin(a)];
+     polygon([point(p0,a0),point(p0,a1),point(p1,a1),point(p1,a0)],'#f1cd83',null,alpha);
+    }
+   }
+  }
+ }
  if(combat.witness){const w=combat.witness;if(w.phase==='activation'){const u=w.activation;ring(player.x,player.z,.55+1.4*u,null,'#fff0bd',.65*Math.sin(Math.PI*u));}ring(player.x,player.z,.86,null,'#e8c57a',.42);for(let i=0;i<12;i++){const a=i*Math.PI/6+elapsed*.6,r=.75+.12*Math.sin(elapsed*2+i);spark(player.x+Math.cos(a)*r,.48+(i%4)*.48,player.z+Math.sin(a)*r,a,'#efcf8b',.5,.09,.017);}}
  const draggingBA=aiming?.id==='attack'&&aiming.dragged;
  const target=draggingBA?attackPreview(aiming.dir).target:combat.selectedTarget;

@@ -1,5 +1,5 @@
 import {ENGAGEMENT,engagementTarget,directionTo,RECOVERY,locked,lockRecovery,tickRecovery,swordContact,canParry,riposteSpec,facingEachOther,directionalTarget,reachableTarget,lockableTarget,ALMAR_LOCK_RADIUS,targetAlive,isPropTarget} from './engagement.js';
-import {WITNESS,newWitness,dominanceSample,dominanceSamples,dominanceHit,witnessVisuals} from './witness.js';
+import {WITNESS,newWitness,extendWitness,dominanceSample,dominanceSamples,dominanceHit,witnessVisuals} from './witness.js';
 import {MOVEMENT_EPSILON} from './control-math.js';
 import {BODY_MASS} from './anatomy.js';
 import {enemyCharacterState} from './character-state.js';
@@ -65,10 +65,10 @@ function finishAttack(stage){combat.combo=stage===3?0:stage;combat.comboTimer=st
 export function stayPreview(dir=null){const target=stayTarget(player,combat.enemies,dir,combat.selectedTarget,SKILLS.stay.range,clear);return {target,dir:target?directionTo(player,target):dir||facing(player.yaw)};}
 export function aimDirection(id){if(id==='witness'||id==='dominance'||combat.witness&&id==='attack')return facing(player.yaw);return id==='attack'?attackPreview().dir:id==='stay'?stayPreview().dir:skillTarget(SKILLS[id],player,combat.enemies,clear);}
 export function available(id){
- if(combat.witness)return (id==='attack'||id==='dominance')&&combat.witness.phase==='active'&&combat.witness.used<WITNESS.maxSweeps&&!combat.action&&!combat.v.dead;
+ if(combat.witness)return (id==='attack'||id==='dominance')&&combat.witness.phase==='active'&&combat.witness.remaining>1e-8&&!combat.action&&!combat.v.dead;
  if(id==='dominance'||id==='witness'&&(strainLevel(combat.v)!==4||combat.v.collapsed||combat.dischargeCinema||player.pendingDischarge))return false;
  return !!PLAYER_SKILLS[id]&&(id!=='stay'||!!stayPreview().target)&&!combat.reflex&&!combat.recovery&&!locked(player)&&combat.playerStagger<=0&&(id!=='focus'||strainLevel(combat.v)>1)&&canStart(combat.v,id==='attack'?almarAttackSpec(nextAttackStage()):SKILLS[id],combat.cooldowns[id]||0,combat.action!==null);}
-export function canBuffer(id){if(combat.witness){const w=combat.witness,a=combat.action;return (id==='attack'||id==='dominance')&&!w.queued&&w.used<WITNESS.maxSweeps&&(w.phase==='activation'||a?.id==='dominance'&&a.t+1e-8>=a.windup+a.spec.sweep);}
+export function canBuffer(id){if(combat.witness){const w=combat.witness,a=combat.action;return (id==='attack'||id==='dominance')&&!w.queued&&w.remaining>1e-8&&(w.phase==='activation'||a?.id==='dominance'&&a.t+1e-8>=a.windup+a.spec.sweep);}
  if(id==='witness'||id==='dominance')return false;if(!PLAYER_SKILLS[id]||id==='focus'||id==='stay'&&!stayPreview().target)return false;const a=combat.action;return !!a&&a.hit&&a.duration-a.t<=ENGAGEMENT.buffer&&!combat.v.dead&&!combat.reflex&&!combat.recovery&&!locked(player)&&combat.playerStagger<=0&&!(combat.cooldowns[id]>ENGAGEMENT.buffer)&&(!combat.v.collapsed||!(id==='attack'?almarAttackSpec(nextAttackStage()):SKILLS[id])?.strain);}
 function moving(input){return Math.hypot(input?.x||0,input?.y||0)>=MOVEMENT_EPSILON||Math.hypot(player.vx||0,player.vz||0)>.02;}
 export function requestCast(id,dir,input={x:0,y:0}){
@@ -94,7 +94,7 @@ function damageEnemy(e,packet,stagger,color,source='skill',committed=false){
  }
  damageText(e,result.kind,amount);
  if(wasFocus&&amount>0){e.focusCD=.7;combat.texts.push({target:e,value:'INTERRUPTED',life:.65,color:'#e1c4aa'});}
- if(e.hp===0){const dx=e.x-player.x,dz=e.z-player.z,n=Math.hypot(dx,dz)||1;startDeath(e,e.type||'swordsman',{x:dx/n,z:dz/n});combat.kills++;combat.texts.push({target:e,value:'DEFEATED',life:.75,color:'#e1d0a7'});}
+ if(e.hp===0){const dx=e.x-player.x,dz=e.z-player.z,n=Math.hypot(dx,dz)||1;startDeath(e,e.type||'swordsman',{x:dx/n,z:dz/n});combat.kills++;if(extendWitness(combat.witness,e))combat.texts.push({target:player,value:'+2s',life:.9,color:'#ffe0a1'});combat.texts.push({target:e,value:'DEFEATED',life:.75,color:'#e1d0a7'});}
  if(levels.length)discharge(levels,e);
 }
 // Threshold crossings retain their cinematic sequence, but pure-force
@@ -654,7 +654,7 @@ function startWitness(){
  combat.action={id:'witness',t:0,windup:1,duration:1,dir:facing(player.yaw),origin:{x:player.x,z:player.z},hit:true,spec:SKILLS.witness};message('WITNESS');
 }
 function startDominance(){
- const w=combat.witness;if(!w||w.phase!=='active'||w.used>=WITNESS.maxSweeps||combat.action||combat.v.dead||w.remaining<=1e-8)return false;
+ const w=combat.witness;if(!w||w.phase!=='active'||combat.action||combat.v.dead||w.remaining<=1e-8)return false;
  const s=SKILLS.dominance,sign=w.used++%2===0?1:-1;w.queued=false;
  combat.action={id:'dominance',spec:s,t:0,windup:s.windup,duration:s.duration,dir:facing(player.yaw),origin:{x:player.x,z:player.z},sign,clock:w.clock,hit:false,trail:[],sets:Array.from({length:4},()=>new Set())};return true;
 }
@@ -697,7 +697,7 @@ function expireWitness(){
 }
 function tickWitness(dt,input){
  const w=combat.witness;combat.hitstop=0;let left=dt;
- // Consume time in exact phase slices so all four buffered attacks fit
+ // Consume time in exact phase slices so buffered attacks fit
  // precisely, even if a render frame straddles a boundary.
  if(w.phase==='activation'){
   const n=Math.min(left,WITNESS.activation-w.activation);w.activation+=n;w.clock+=n;left-=n;combat.action.t=w.activation;

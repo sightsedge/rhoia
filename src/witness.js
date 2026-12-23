@@ -1,10 +1,28 @@
 // Sovereignty: one actor-relative 3D flourish, shared by rendering and contact.
 import {smooth} from './martial-motion.js';
 import {WEAPON_DIMENSIONS} from './manifestation.js';
-export const WITNESS={activation:1,duration:10,speed:.55,damageScale:.35,levitation:.9,maxSweeps:4,yawRate:Math.PI/2};
+export const WITNESS={activation:1,duration:10,speed:.55,damageScale:.35,levitation:.9,killExtension:2,yawRate:Math.PI/2};
 const TAU=2*Math.PI,clamp=x=>Math.max(0,Math.min(1,x)),mix=(a,b,t)=>a+(b-a)*t,delta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 const REST=[[-.69,-.64,1.58,-.16],[-.25,-.87,1.95,-.10],[.32,-.76,1.78,.11],[.76,-.55,1.43,.21]];
-export function newWitness(){return {activation:0,remaining:WITNESS.duration,phase:'activation',used:0,queued:false,clock:0};}
+export function newWitness(){return {activation:0,remaining:WITNESS.duration,phase:'activation',used:0,queued:false,clock:0,extensionAt:-Infinity};}
+// Called only on a player-caused living-to-dead transition.
+export function extendWitness(w,enemy){
+ if(!w||!enemy?.v)return false;
+ w.remaining+=WITNESS.killExtension;w.extensionAt=w.clock;return true;
+}
+export function dominanceShake(combat){
+ const a=combat.action;
+ if(!combat.witness||a?.id!=='dominance'||combat.dischargeCinema||combat.reflex||combat.recovery||combat.v.dead)return {x:0,z:0};
+ const t=Math.max(0,Math.min(a.duration,a.t)),brake=dominanceCutEnd(a);
+ const envelope=smooth(t/.15)*(1-smooth((t-brake)/(a.duration-brake))),angle=t*TAU*3;
+ return {x:.045*envelope*Math.sin(angle),z:.028*envelope*Math.sin(angle+.8)};
+}
+export function witnessGlow(combat){
+ if(combat.v.dead)return 0;
+ const w=combat.witness;
+ if(w)return (w.phase==='activation'?smooth(w.activation/WITNESS.activation):1)*(.85+.15*Math.sin(w.clock*2.2));
+ return combat.witnessEnd?(1-smooth(witnessCollapseProgress(combat)))*.85:0;
+}
 // The stick gives heading and throttle, not a lateral velocity. No snapping
 // even from rest. Momentum stays on the current forward axis.
 export function witnessMotion(p,input,dt,maxSpeed){
