@@ -9,7 +9,8 @@ function joy(e){
   const radius=stick.getBoundingClientRect().width*.33;
   const next=joystickVector(e.clientX-anchorX,e.clientY-anchorY,radius);
   jx=next.x;jy=next.y;
-  knob.style.transform='translate('+jx*radius+'px,'+jy*radius+'px)';
+  const visual=joystickVector(e.clientX-anchorX,e.clientY-anchorY,radius,0);
+  knob.style.transform='translate('+visual.x*radius+'px,'+visual.y*radius+'px)';
 }
 zone.addEventListener('pointerdown',e=>{
   if(!enabled||joyId!==null||(e.pointerType==='mouse'&&e.button!==0))return;

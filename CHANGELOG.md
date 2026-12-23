@@ -1,5 +1,9 @@
 # RHOIA changelog
 
+## 0.0.11c.1 — Responsiveness
+- Make Way: .5s windup, three full rotations over .7s, .3s base recovery; curved slash ribbons replace radial spokes, subtle camera shake and one sweep sound. One 15-damage packet per enemy remains.
+- Self-cast release-to-commit with cancel gesture; BA prioritizes nearby eligible enemy when current lock leaves range; explicit directional selection keeps pursuit. No targetless BA while moving. 15% radial joystick dead zone.
+
 ## 0.0.11c — Make Way
 - Replace player Solid Edge with Self-Cast Make Way: 55 Arnaga, 15 base damage, 4m radius, 7s cooldown; .7s windup, .6s coordinated sweep, .3s base recovery.
 - Three independent curved sabres, continuous angular sweep and cutting-energy trails, once-per-target damage, collision-aware mass-scaled push and light-enemy knockdown. No invulnerability or hitstop; canceled casts stop future hits.

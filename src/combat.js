@@ -1,4 +1,5 @@
 import {ENGAGEMENT,engagementTarget,directionTo,RECOVERY,locked,lockRecovery,tickRecovery,swordContact,canParry,riposteSpec,facingEachOther,directionalTarget,reachableTarget,lockableTarget,ALMAR_LOCK_RADIUS,targetAlive,isPropTarget} from './engagement.js';
+import {MOVEMENT_EPSILON} from './control-math.js';
 import {BODY_MASS} from './anatomy.js';
 import {enemyCharacterState} from './character-state.js';
 import {applyImpulse,startDeath,stepPhysics,physicsBusy,applyContactImpulse,armQuickRecovery,applySweepImpulse} from './body-physics.js';
@@ -42,9 +43,20 @@ export function highlightTarget(dir){return directionalTarget(player,targetCandi
 function stopPursuit(){if(combat.pursuit){combat.pursuit=null;player.vx=player.vz=0;}}
 function releaseTarget(){stopPursuit();combat.selectedTarget=null;combat.engaged=null;}
 function validTarget(target){return targetAlive(target)&&(combat.enemies.includes(target)||(world.dynamic?.props||[]).includes(target))&&lockableTarget(player,target,clear);}
-function syncTarget(){if(!validTarget(combat.selectedTarget))releaseTarget();else combat.engaged=combat.selectedTarget;if(combat.action?.id==='attack'&&combat.action.target&&!validTarget(combat.action.target)){combat.action.target=null;combat.action.stepLeft=0;}}
+function nearbyEnemy(){return engagementTarget(player,combat.enemies,null,null,clear);}
+function preferredTarget(){const current=validTarget(combat.selectedTarget)?combat.selectedTarget:null;return current&&reachableTarget(player,current,clear)?current:nearbyEnemy()||current||engagementTarget(player,targetCandidates(),null,null,clear);}
+function syncTarget(){
+ const current=combat.selectedTarget;
+ if(!validTarget(current)){
+  releaseTarget();if(current){const next=nearbyEnemy();if(next)selectTarget(next);}
+ }else if(!combat.pursuit&&!reachableTarget(player,current,clear)){const next=nearbyEnemy();if(next)selectTarget(next);}
+ else combat.engaged=current;
+ // Never replace an active action's own target. An invalid target loses
+ // tracking, but its committed direction and origin remain untouched.
+ if(combat.action?.id==='attack'&&combat.action.target&&!validTarget(combat.action.target)){combat.action.target=null;combat.action.stepLeft=0;}
+}
 export function selectTarget(target){if(!validTarget(target))return false;combat.selectedTarget=target;combat.engaged=target;return true;}
-export function attackPreview(dir=null,stage=nextAttackStage()){const target=dir?highlightTarget(dir):validTarget(combat.selectedTarget)?combat.selectedTarget:engagementTarget(player,targetCandidates(),null,null,clear);return target?{dir:directionTo(player,target),target,reachable:reachableTarget(player,target,clear)}:{dir:dir||facing(player.yaw),target:null,reachable:false};}
+export function attackPreview(dir=null,stage=nextAttackStage()){const target=dir?highlightTarget(dir):preferredTarget();return target?{dir:directionTo(player,target),target,reachable:reachableTarget(player,target,clear)}:{dir:dir||facing(player.yaw),target:null,reachable:false};}
 export function setAttackAiming(value){combat.attackAiming=!!value;}
 function resetCombo(){combat.combo=0;combat.comboTimer=0;}
 function finishAttack(stage){combat.combo=stage===3?0:stage;combat.comboTimer=stage===3?0:COMBO_WINDOW;}
@@ -52,7 +64,14 @@ export function stayPreview(dir=null){const target=stayTarget(player,combat.enem
 export function aimDirection(id){return id==='attack'?attackPreview().dir:id==='stay'?stayPreview().dir:skillTarget(SKILLS[id],player,combat.enemies,clear);}
 export function available(id){return !!PLAYER_SKILLS[id]&&(id!=='stay'||!!stayPreview().target)&&!combat.reflex&&!combat.recovery&&!locked(player)&&combat.playerStagger<=0&&(id!=='focus'||strainLevel(combat.v)>1)&&canStart(combat.v,id==='attack'?almarAttackSpec(nextAttackStage()):SKILLS[id],combat.cooldowns[id]||0,combat.action!==null);}
 export function canBuffer(id){if(!PLAYER_SKILLS[id]||id==='focus'||id==='stay'&&!stayPreview().target)return false;const a=combat.action;return !!a&&a.hit&&a.duration-a.t<=ENGAGEMENT.buffer&&!combat.v.dead&&!combat.reflex&&!combat.recovery&&!locked(player)&&combat.playerStagger<=0&&!(combat.cooldowns[id]>ENGAGEMENT.buffer)&&(!combat.v.collapsed||!(id==='attack'?almarAttackSpec(nextAttackStage()):SKILLS[id])?.strain);}
-export function requestCast(id,dir,input){if(id==='attack'&&dir){selectTarget(highlightTarget(dir));dir=null;}const target=id==='stay'?stayPreview(dir).target:null;if(id==='stay'&&!target)return false;if(cast(id,dir,input,target))return true;if(!canBuffer(id))return false;combat.buffer={id,dir,target,input:{...input},expires:combat.clock+ENGAGEMENT.buffer+.06};return true;}
+function moving(input){return Math.hypot(input?.x||0,input?.y||0)>=MOVEMENT_EPSILON||Math.hypot(player.vx||0,player.vz||0)>.02;}
+export function requestCast(id,dir,input={x:0,y:0}){
+ let target=null;if(id==='attack'&&dir){target=highlightTarget(dir);if(target)selectTarget(target);dir=null;}
+ if(id==='stay')target=stayPreview(dir).target;
+ if(id==='stay'&&!target||id==='attack'&&!target&&!attackPreview().target&&moving(input))return false;
+ if(cast(id,dir,input,target))return true;if(!canBuffer(id))return false;
+ combat.buffer={id,dir,target,input:{...input},expires:combat.clock+ENGAGEMENT.buffer+.06};return true;
+}
 export function clearCombatBuffer(){combat.buffer=null;stopPursuit();}
 function setFacing(dir){player.yaw=Math.atan2(dir.x,dir.z);}
 function effect(id,x,z,dir,stage=0){combat.effects.push({id,x,z,dir,stage,life:.27,max:.27});}
@@ -234,9 +253,11 @@ export function cast(id,dir,input={x:0,y:0},lockedTarget=null){
  if(id==='makeWay')dir=facing(player.yaw);
  if(id!=='attack')stopPursuit();
  const stage=id==='attack'?nextAttackStage():0,base=id==='attack'?almarAttackSpec(stage):SKILLS[id],v=combat.v;
- const auto=id==='attack'&&!dir,preview=id==='attack'?(auto?attackPreview(null,stage):selectAttack(base,player,combat.enemies,dir,clear)):null;
+ const auto=id==='attack'&&!dir,preview=id==='attack'?(auto?(lockedTarget?{target:validTarget(lockedTarget)?lockedTarget:null,dir:directionTo(player,lockedTarget),reachable:reachableTarget(player,lockedTarget,clear)}:attackPreview(null,stage)):selectAttack(base,player,combat.enemies,dir,clear)):null;
+ if(id==='attack'&&(lockedTarget&&!validTarget(lockedTarget)||!preview?.target&&moving(input)))return false;
  if(preview){if(auto&&preview.target)selectTarget(preview.target);else if(auto)releaseTarget();dir=auto&&!preview.target?(screenDirection(input.x,input.y)||facing(player.yaw)):preview.dir;}
  if(auto&&preview.target&&!preview.reachable){
+  if(Math.hypot(input.x,input.y)>=MOVEMENT_EPSILON)return false;
   if(combat.pursuit?.target!==preview.target)combat.pursuit={target:preview.target,stage,age:0,stalled:0,best:Math.hypot(preview.target.x-player.x,preview.target.z-player.z)};
   combat.buffer=null;return true;
  }
@@ -593,14 +614,14 @@ export function updateCombat(dt,input){
 }
 function pursuitStep(dt,input){
  const p=combat.pursuit;if(!p)return false;
- if(Math.hypot(input.x,input.y)>.15||!validTarget(p.target)||combat.v.collapsed||combat.v.dead){stopPursuit();return false;}
+ if(Math.hypot(input.x,input.y)>=MOVEMENT_EPSILON||!validTarget(p.target)||combat.v.collapsed||combat.v.dead){stopPursuit();return false;}
  const target=p.target,d=Math.hypot(target.x-player.x,target.z-player.z);
- if(reachableTarget(player,target,clear)){stopPursuit();cast('attack',null,{x:0,y:0});return true;}
+ if(reachableTarget(player,target,clear)){stopPursuit();cast('attack',null,{x:0,y:0},target);return true;}
  p.age+=dt;if(d<p.best-.035){p.best=d;p.stalled=0;}else p.stalled+=dt;
  if(p.age>4||p.stalled>.85){stopPursuit();return true;}
  const dir=directionTo(player,target),q=Math.SQRT1_2;
  updatePlayer(dt,{x:(dir.x-dir.z)*q,y:(dir.x+dir.z)*q},{lockYaw:Math.atan2(dir.x,dir.z),valid:(x,z)=>reflexSpace(x,z)});
- if(reachableTarget(player,target,clear)){stopPursuit();cast('attack',null,{x:0,y:0});}
+ if(reachableTarget(player,target,clear)){stopPursuit();cast('attack',null,{x:0,y:0},target);}
  return true;
 }
 function attackTravel(a,desired){

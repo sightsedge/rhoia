@@ -42,3 +42,6 @@ export function playContraction(level){
 }
 
 export function playBladeContact(){if(!enabled||!context||context.state!=='running')return;try{const t=context.currentTime;for(const [freq,amp] of [[1040,.075],[1810,.05],[2830,.035],[3970,.018]]){const o=context.createOscillator(),g=context.createGain();o.type='triangle';o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(amp,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);o.connect(g);g.connect(context.destination);o.start(t);o.stop(t+.16);}}catch{}}
+
+// One synthesized three-pulse wind cut for a committed Make Way, not per hit.
+export function playMakeWay(){if(!enabled||!context||context.state!=='running')return;try{const rate=context.sampleRate,d=.7,buf=context.createBuffer(1,Math.ceil(rate*d),rate),data=buf.getChannelData(0);for(let i=0;i<data.length;i++){const t=i/rate,u=t/d,envelope=Math.sin(Math.PI*u)*(.35+.65*Math.sin(Math.PI*3*u)**2);data[i]=(Math.random()*2-1)*envelope;}const src=context.createBufferSource(),bp=context.createBiquadFilter(),gain=context.createGain();src.buffer=buf;bp.type='bandpass';bp.frequency.value=1050;bp.Q.value=.75;gain.gain.value=.10;src.connect(bp);bp.connect(gain);gain.connect(context.destination);src.start();}catch{}}

@@ -18,8 +18,8 @@ import {simulationScale,advanceCinema,burstSample} from './fluidity.js';
 import { updateReflexUI } from './reflex-input.js';
 import {updateRecoveryUI} from './recovery-input.js';
 import {recoveryScale} from './recovery-math.js';
-import { playSwordImpact,playDischarge,playContraction,playBladeContact } from './sword-audio.js';
-let lastSpeech=null,lastImpact=null,lastDischarge=null;
+import { playSwordImpact,playDischarge,playContraction,playBladeContact,playMakeWay } from './sword-audio.js';
+let lastSpeech=null,lastImpact=null,lastDischarge=null,lastSweep=null;
 let renderer,cam={x:0,z:0,zoom:1},last=0,elapsed=0,paused=false,ready=false,frames=0,fpsTime=0,dtSum=0;
 const $=s=>document.querySelector(s),buttons=[...document.querySelectorAll('[data-skill]')],empty=new Set();
 const portrait=matchMedia('(orientation: portrait)');
@@ -33,7 +33,7 @@ function syncControls(){
 function orientationChanged(){last=0;syncControls();}
 portrait.addEventListener?.('change',orientationChanged);window.addEventListener('resize',orientationChanged);document.addEventListener('visibilitychange',orientationChanged);
 let encounter='baseline';
-function reset(){stopVoice();lastSpeech=null;lastImpact=null;lastDischarge=null;keys.clear();resetAnchor();cancelAim();Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0});resetCamera();Object.assign(cam,{x:0,z:0,zoom:1});resetCombat(encounter);$('#colliderToggle').textContent='COLLIDERS OFF';$('#encounterSelect').value=encounter;elapsed=0;paused=false;$('#pauseCover').hidden=true;previousMode='';syncControls();updateHUD();}
+function reset(){stopVoice();lastSpeech=null;lastImpact=null;lastDischarge=null;lastSweep=null;keys.clear();resetAnchor();cancelAim();Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0});resetCamera();Object.assign(cam,{x:0,z:0,zoom:1});resetCombat(encounter);$('#colliderToggle').textContent='COLLIDERS OFF';$('#encounterSelect').value=encounter;elapsed=0;paused=false;$('#pauseCover').hidden=true;previousMode='';syncControls();updateHUD();}
 function updateHUD(){
  const v=combat.v,level=strainLevel(v),style=LEVELS[level-1],diamond=$('#strainDiamond'),focus=combat.action?.id==='focus'?combat.action:null;
  diamond.dataset.level=String(level);diamond.style.setProperty('--strain-color',style.color);diamond.setAttribute('aria-label','Hold to Refocus, Strain '+style.name+' '+style.roman);
@@ -48,6 +48,7 @@ function updateHUD(){
  const speech=combat.speech;
  if(speech&&speech.life>0&&speech!==lastSpeech&&!suspended()){lastSpeech=speech;speakLine(speech.text,speech.level);}
  const attackStage=combat.action?.id==='attack'?combat.action.combo:nextAttackStage();const attackButton=$('[data-skill=attack]');attackButton.dataset.stage=String(attackStage);$('#attackStage').textContent=['I','II','III'][attackStage-1];attackButton.querySelector('small').textContent=almarAttackSpec(attackStage).label.toUpperCase();attackButton.setAttribute('aria-label',almarAttackSpec(attackStage).label+' · '+Math.round(almarAttackSpec(attackStage).strain*strainRound(v)/25)+' Arnaga');
+ if(combat.action?.id==='makeWay'&&combat.action.manifestationCommitted&&combat.action!==lastSweep&&!suspended()){lastSweep=combat.action;playMakeWay();}
  if(combat.swordImpact&&combat.swordImpact!==lastImpact&&!suspended()){lastImpact=combat.swordImpact;if(lastImpact.metal)playBladeContact();else playSwordImpact(lastImpact.stage,lastImpact.count,!!combat.dischargeCinema);}
  if(combat.dischargeCinema&&!combat.reflex&&!suspended())for(const b of combat.dischargeCinema.bursts){const q=burstSample(b,combat.dischargeCinema.elapsed);if(q.active&&!b.audioStart){b.audioStart=true;playContraction(b.level);}if(q.p>=.40625&&!b.audioBurst){b.audioBurst=true;playDischarge(b.level);}}
  attackButton.classList.toggle('riposte',!!combat.riposte);if(combat.riposte)$('#attackStage').textContent='↯';

@@ -68,7 +68,8 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
   const t=stayPreview?.(aiming.dragged?aiming.dir:null)?.target,c=aiming.cancel?'#fa8174':'#e5c784';ring(player.x,player.z,SKILLS.stay.range,null,c,.44,true);
   if(t){const y=GROUND_Y+.025,r=.58;line([player.x,y,player.z],[t.x,y,t.z],c,.45,.025);for(const sx of [-1,1])for(const sz of [-1,1]){const x=t.x+sx*r,z=t.z+sz*r;line([x,y,z-sz*r*.45],[x,y,z],c,.95,.036);line([x,y,z],[x-sx*r*.45,y,z],c,.95,.036);}}
  }
- if(aiming&&aiming.id!=='attack'&&aiming.id!=='stay'){const a=aiming,preview=a.id==='attack'?attackPreview(a.dragged?a.dir:null,a.stage):null,s=preview?attackSpec(a.stage):SKILLS[a.id],input=readInput(),d=preview?.dir||a.dir||(a.id==='dodge'?screenDirection(input.x,input.y):aimDirection(a.id))||facing(player.yaw),c=a.cancel?'#fa8174':preview?'#f2d4a0':'#a8e1e8';if(s&&Number.isFinite(s.range)){ring(player.x,player.z,s.range,null,c+'80',1,true);shape(s,player.x,player.z,d,c+'30',c);}}
+ if(aiming?.id==='makeWay')ring(player.x,player.z,SKILLS.makeWay.range,null,aiming.cancel?'#fa8174':'#e5c784',.42,true);
+ if(aiming&&aiming.id!=='attack'&&aiming.id!=='stay'&&aiming.id!=='makeWay'){const a=aiming,preview=a.id==='attack'?attackPreview(a.dragged?a.dir:null,a.stage):null,s=preview?attackSpec(a.stage):SKILLS[a.id],input=readInput(),d=preview?.dir||a.dir||(a.id==='dodge'?screenDirection(input.x,input.y):aimDirection(a.id))||facing(player.yaw),c=a.cancel?'#fa8174':preview?'#f2d4a0':'#a8e1e8';if(s&&Number.isFinite(s.range)){ring(player.x,player.z,s.range,null,c+'80',1,true);shape(s,player.x,player.z,d,c+'30',c);}}
  // Physical proportions, brightening formation, and a restrained motion trail.
  function weapon(p,fade=1){
   const [x,y,z]=p.base,d=p.dir,px=d.z,pz=-d.x,w=WEAPON_DIMENSIONS[p.kind],k=p.scale,alpha=p.alpha*fade,c='#efc77c',edge='#fff0c1';
@@ -121,7 +122,14 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
   const f=makeWayFrame(mw),o=f.origin;ring(o.x,o.z,f.radius,null,'#efc77c',.32*f.fade,true);
   for(const p of makeWayVisuals(mw))weapon(p);
   if(mw.t>=mw.windup&&mw.t<=mw.windup+mw.spec.sweep){for(const angle of f.angles){
-   const d={x:Math.sin(angle),z:Math.cos(angle)},tail=Math.min(.38,f.phase*Math.PI*2/3),points=[[o.x,1.14,o.z]];for(let i=0;i<=12;i++){const a=angle-tail+tail*i/12;points.push([o.x+Math.sin(a)*f.radius,1.14,o.z+Math.cos(a)*f.radius]);}polygon(points,'#efc77c24',null,.65);line([o.x+d.x*.42,1.14,o.z+d.z*.42],[o.x+d.x*f.radius,1.14,o.z+d.z*f.radius],'#f4d18c',.45,.055);
+   // Tapered annular slash ribbons, never a polygon or line from the center.
+   const tail=Math.min(1.65,f.phase*Math.PI*2*(mw.spec.turns??3));
+   if(tail<.001)continue;
+   const point=(a,r)=>[o.x+Math.sin(a)*r,1.14,o.z+Math.cos(a)*r];
+   for(let i=0;i<20;i++){const u=i/20,v=(i+1)/20,a=angle-tail+tail*u,b=angle-tail+tail*v,inner=u=>f.radius-(.06+1.9*Math.sin(u*Math.PI/2));
+    polygon([point(a,f.radius),point(b,f.radius),point(b,inner(v)),point(a,inner(u))],'#efc77c',null,.30*u);
+    line(point(a,f.radius),point(b,f.radius),'#fff0c1',.78*u,.042);
+   }
   }}
  }
  const strike=combat.action;if(strike?.id==='attack'&&strike.riposte&&!strike.hit&&!(player.attackLock>0)){ring(player.x,player.z,.45,null,'#f5dba0',.8);}

@@ -1,4 +1,6 @@
-export function joystickVector(dx,dy,radius){const scale=Math.max(radius,Math.hypot(dx,dy));return {x:dx/scale,y:dy/scale};}
+export const JOYSTICK_DEAD_ZONE=.15;
+export const MOVEMENT_EPSILON=.015;
+export function joystickVector(dx,dy,radius,dead=JOYSTICK_DEAD_ZONE){const n=Math.hypot(dx,dy);if(!Number.isFinite(n)||radius<=0||n<=radius*dead)return {x:0,y:0};const mag=Math.min(1,(n/radius-dead)/(1-dead));return {x:dx/n*mag,y:dy/n*mag};}
 
 export const CAMERA_PITCH=50*Math.PI/180, CAMERA_DISTANCE_SCALE=.80;
 export function cameraFrame(cam,aspect){
