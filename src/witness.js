@@ -15,11 +15,17 @@ export function witnessMotion(p,input,dt,maxSpeed){
  const next=Math.max(0,Math.min(maxSpeed,speed+Math.sign(target-speed)*Math.min(Math.abs(target-speed),(target<speed?7.2:4.8)*dt)));
  return {yaw,vx:Math.sin(yaw)*next,vz:Math.cos(yaw)*next};
 }
+const DOMINANCE_OPEN=.30;
+// First half of folding is still a live cut; final half is recovery.
+export const dominanceCutEnd=a=>a.spec.sweep+(a.duration-a.spec.sweep)*.5;
+// Integral of smoothstep velocity: zero acceleration at both joins.
+const easeArea=x=>x*x*x-.5*x*x*x*x;
 export function dominanceFrame(a,t=a.t){
- const sweep=a.spec.sweep,settle=a.duration-sweep,opening=smooth(t/.20),fold=smooth((t-sweep)/settle);
- // Start turning the instant the formation unfolds. After reaching full
- // extension, complete a full turn; the tiny overshoot folds into the rest.
- const phase=.05*opening+smooth((t-.20)/(sweep-.20))-.05*fold;
+ const sweep=a.spec.sweep,settle=a.duration-sweep,opening=smooth(t/DOMINANCE_OPEN),fold=smooth((t-sweep)/settle);
+ const rampIn=DOMINANCE_OPEN*.5,brake=dominanceCutEnd(a),rampOut=a.duration-brake;
+ const time=Math.max(0,Math.min(a.duration,t)),cruise=brake-rampIn;
+ const area=time<rampIn?rampIn*easeArea(time/rampIn):time<brake?rampIn*.5+time-rampIn:rampIn*.5+cruise+rampOut*((time-brake)/rampOut-easeArea((time-brake)/rampOut));
+ const phase=clamp(area/(rampIn*.5+cruise+rampOut*.5));
  return {phase,spread:opening*(1-fold),yaw:Math.atan2(a.dir.x,a.dir.z),sign:a.sign,angles:REST.map(([x,z])=>Math.atan2(a.dir.x,a.dir.z)+Math.atan2(x,z)+a.sign*TAU*phase)};
 }
 function montante(origin,yaw,clock,i,a,t,alpha=1){
@@ -43,10 +49,10 @@ export function dominanceSample(a,t=a.t,origin=a.origin,dir=a.dir,clock=a.clock|
  const yaw=Math.atan2(dir.x,dir.z);return {t,origin:{...origin},yaw,clock,poses:REST.map((_,i)=>montante(origin,yaw,clock,i,{...a,dir},t))};
 }
 export function dominanceSamples(a,previous){
- const stop=Math.min(a.t,a.spec.sweep),start=Math.min(previous.t,a.spec.sweep);
- if(start>=a.spec.sweep||stop<start)return [];
+ const cutEnd=dominanceCutEnd(a),stop=Math.min(a.t,cutEnd),start=Math.min(previous.t,cutEnd);
+ if(start>=cutEnd||stop<start)return [];
  const n=Math.max(1,Math.ceil((stop-start)*240)),dyaw=delta(Math.atan2(a.dir.x,a.dir.z),previous.yaw),total=Math.max(1e-9,a.t-previous.t),samples=[];
- const times=Array.from({length:n+1},(_,i)=>mix(start,stop,i/n));if(start<.20&&stop>.20)times.push(.20);times.sort((x,y)=>x-y);
+ const times=Array.from({length:n+1},(_,i)=>mix(start,stop,i/n));for(const boundary of [DOMINANCE_OPEN*.5,DOMINANCE_OPEN,a.spec.sweep,cutEnd])if(start<boundary&&stop>boundary)times.push(boundary);times.sort((x,y)=>x-y);
  for(const t of times){const u=clamp((t-previous.t)/total),yaw=previous.yaw+dyaw*u;samples.push(dominanceSample(a,t,{x:mix(previous.origin.x,a.origin.x,u),z:mix(previous.origin.z,a.origin.z,u)},{x:Math.sin(yaw),z:Math.cos(yaw)},mix(previous.clock,a.clock||0,u)));}
  return samples;
 }

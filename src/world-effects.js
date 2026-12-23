@@ -4,7 +4,7 @@ import {cinemaSample,burstSample} from './fluidity.js';
 import {enemyAttack} from './instinct-math.js';
 import {almarAttackSpec as attackSpec,manifestationVisuals,projectilePresentation,WEAPON_DIMENSIONS} from './manifestation.js';
 import {SKILLS} from './skills.js';
-import {witnessVisuals,montantePoint,witnessCollapseProgress} from './witness.js';
+import {witnessVisuals,montantePoint,witnessCollapseProgress,dominanceCutEnd} from './witness.js';
 import {makeWayFrame,makeWayVisuals} from './make-way.js';
 import {stayWindupVisual,javelinVisual,pinnedVisual} from './stay.js';
 import {baRadius,lockRadius,targetAlive,isPropTarget} from './engagement.js';
@@ -147,10 +147,10 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
  if(combat.witness){
   const a=combat.action;
   for(const p of witnessVisuals(player,combat.witness,a))weapon(p);
-  if(a?.id==='dominance'&&a.t>0&&a.t<=a.spec.sweep+.08){
+  if(a?.id==='dominance'&&a.t>0&&a.t<=dominanceCutEnd(a)+.08){
    // A narrow curved ribbon follows the actual blade along the 3D path,
    // including its vertical descent from the rear formation. No spokes.
-   const end=Math.min(a.t,a.spec.sweep),start=Math.max(0,end-.10),w=WEAPON_DIMENSIONS.montante,fade=1-Math.max(0,a.t-a.spec.sweep)/.08;
+   const cutEnd=dominanceCutEnd(a),end=Math.min(a.t,cutEnd),start=Math.max(0,end-.10),w=WEAPON_DIMENSIONS.montante,fade=1-Math.max(0,a.t-cutEnd)/.08;
    const frames=a.trail?.length?a.trail.filter(p=>p.t>=start-1e-8):Array.from({length:13},(_,j)=>({t:start+(end-start)*j/12,poses:witnessVisuals(player,combat.witness,a,start+(end-start)*j/12)}));
    for(let j=1;j<frames.length;j++){const p=frames[j-1],q=frames[j],u=Math.max(0,Math.min(1,(q.t-start)/Math.max(.001,end-start))),inner=w.front-.65*u;
     for(let i=0;i<4;i++){const old=p.poses[i],next=q.poses[i],tip=montantePoint(next,w.front),prior=montantePoint(old,w.front);polygon([prior,tip,montantePoint(next,inner),montantePoint(old,inner)],'#efcf8b',null,.25*u*fade);line(prior,tip,'#fff0bd',.65*u*fade,.025);}
