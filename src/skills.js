@@ -14,7 +14,7 @@ export const SKILLS={
  makeWay:{label:'Make Way',targeting:'self',shape:'circle',range:3,strain:13.75,cd:7,windup:.5,sweep:.6,turns:2,duration:1.4,damage:15,strainDamage:15,stagger:.30,knockback:2,color:'#efc77c'},
  edge:{label:'Solid Edge',targeting:'free-aim',shape:'line',range:4.1,width:1.12,lunge:1.1,strain:10,cd:5,windup:.40,duration:.85,damage:24,strainDamage:24,stagger:.28,color:'#efbd6d'},
  witness:{label:'Witness',targeting:'self',shape:'self',range:0,strain:0,cd:30,windup:1,duration:1,damage:0,color:'#f4d18c'},
- dominance:{label:'Dominance',targeting:'self',shape:'circle',range:6,strain:0,cd:0,windup:.65,sweep:1.2,duration:2.5,damage:10,strainDamage:10,stagger:.20,color:'#f4d18c'},
+ dominance:{label:'Dominance',targeting:'self',shape:'circle',range:3,strain:0,cd:0,windup:0,sweep:1.15,duration:1.5,damage:14,strainDamage:14,stagger:.20,color:'#f4d18c'},
  arc:{label:'Fracture Arc',targeting:'free-aim',shape:'cone',range:4.2,angle:rad(150),strain:20,cd:8,windup:.65,duration:1.20,damage:30,strainDamage:36,stagger:.4,color:'#ffc77b'},
  dodge:{label:'Dodge',targeting:'free-aim',shape:'line',range:2.5,width:.7,strain:0,cd:2.5,windup:0,duration:.25,damage:0,color:'#b2d4d1'},
  focus:{label:'Refocus',targeting:'self',shape:'self',range:0,strain:0,cd:0,windup:1,duration:1,damage:0,color:'#a8dbb9'}

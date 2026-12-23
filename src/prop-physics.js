@@ -9,10 +9,10 @@ function capVelocity(p){const n=Math.hypot(p.vx,p.vz);if(n>MAX_SPEED){p.vx*=MAX_
 export function kickProp(p,jx,jz,off=.18){if(p.broken)return;const d=spec(p);p.vx+=jx/d.mass;p.vz+=jz/d.mass;const n=Math.hypot(jx,jz);p.spin+=off*n/(d.mass*Math.max(.1,d.radius));p.tiltV+=Math.min(4,n/d.mass*.55);p.tiltYaw=Math.atan2(jx,jz);capVelocity(p);}
 function shatter(state,p){if(p.broken)return;p.broken=true;state.broken++;const d=spec(p);for(let i=0;i<5&&state.debris.length<MAX_DEBRIS;i++){const a=i*2.399963+p.id*.73,r=d.radius*.45;state.debris.push({type:p.type,x:p.x+Math.cos(a)*r,y:.10+d.height*.32,z:p.z+Math.sin(a)*r,vx:p.vx*.6+Math.cos(a)*1.5,vy:.6+(i%3)*.35,vz:p.vz*.6+Math.sin(a)*1.5,spin:(i%2?1:-1)*3,angle:a,life:8,size:d.radius*(.32+i%2*.1)});}}
 export function damageProp(state,p,energy){if(p.broken||!Number.isFinite(p.durability)||energy<=0)return false;p.durability-=energy;if(p.durability<=0){shatter(state,p);return true;}return false;}
-export function blastProps(state,x,z,level,radius,clear=()=>true){
+export function blastProps(state,x,z,level,radius,clear=()=>true,damage=true){
  if(level<2||level>4)return 0;let count=0;
  for(const p of state.props){if(p.broken)continue;const dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz);if(d>radius+spec(p).radius||!clear(x,z,p.x,p.z))continue;const n=d||1,fall=1-.5*clamp(d/radius,0,1),j=({2:65,3:105,4:155})[level]*fall;
-  kickProp(p,d>1e-6?dx/n*j:0,d>1e-6?dz/n*j:j,.12);damageProp(state,p,({2:4,3:11,4:20})[level]*fall);count++;
+  kickProp(p,d>1e-6?dx/n*j:0,d>1e-6?dz/n*j:j,.12);if(damage)damageProp(state,p,({2:4,3:11,4:20})[level]*fall);count++;
  }return count;
 }
 export function strikeProps(state,s,origin,dir,contains,clear=()=>true,id='attack'){

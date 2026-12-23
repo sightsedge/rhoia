@@ -1,5 +1,10 @@
 # RHOIA changelog
 
+## 0.0.11d.1 — Sovereignty
+- Historical-proportion 1.65m montantes with articulated silhouette, staggered rear formation and independent floating motion. 0.9m levitation, 55% forward speed and 90°/s yaw, live actor-relative attack trajectories.
+- Dominance: 3m radius, 14 damage per sword, zero windup, 1.15s continuous unfolding sweep and .35s settle. Four commands maximum, alternating directions; one hit per blade. Curved spatial trails follow actual blade geometry.
+- Entry vignette, camera push-in and audio swell; Witness expiry shatters the HUD and swords with a single IV-equivalent pure-force pulse at the Collapse eruption. Ordinary Collapse unchanged.
+
 ## 0.0.11d — Witness & Dominance
 - Strain IV-only Self-Cast transformation; 1s activation, 10s active, 25% movement, direct HP damage at .35 multiplier, immunity to interruption and force, no Arnaga or recovery. Four persistent montantes, four manually initiated alternating grouped sweeps; one hit per blade, no knockback, directional blocks and dodge. Buffer one command during activation or folding.
 - Embellished golden eye Strain diamond, perimeter timer, shattering at Collapse burst; levitation, restrained hand commands, activation camera, heavy sweep sound. Forced ordinary non-damaging Collapse, 30s cooldown from expiry. NPC Arc preserved.

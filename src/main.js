@@ -1,12 +1,12 @@
 import { drawWorld,world } from './world.js';
 import { player,drawAlmar } from './player.js';
 import { keys,release,readInput,resetAnchor,enableMovement } from './input.js';
-import {witnessLift,witnessCollapseProgress} from './witness.js';
+import {witnessLift,witnessCollapseProgress,witnessVignette} from './witness.js';
 import {almarAttackSpec} from './manifestation.js';
 import {movementTrackingAllowed} from './control-math.js';
 import { Renderer,SoftwareRenderer } from './legacy-renderer.js';
 import { BabylonRenderer,loadBabylon,BABYLON_VERSION } from './babylon-renderer.js';
-import { combat,resetCombat,updateCombat,drawEnemies,playerPose,available,tickReflex,nextAttackStage,debugDischarge,canBuffer,tickRecoveryQTE } from './combat.js';
+import { combat,resetCombat,updateCombat,drawEnemies,playerPose,available,tickReflex,nextAttackStage,debugDischarge,canBuffer,tickRecoveryQTE,tickWitnessDispel } from './combat.js';
 import { strainLevel,levelProgress,strainRound } from './combat-math.js';
 import { LEVELS } from './strain-config.js';
 import {ENCOUNTERS} from './enemy-types.js';
@@ -19,8 +19,8 @@ import {simulationScale,advanceCinema,burstSample} from './fluidity.js';
 import { updateReflexUI } from './reflex-input.js';
 import {updateRecoveryUI} from './recovery-input.js';
 import {recoveryScale} from './recovery-math.js';
-import { playSwordImpact,playDischarge,playContraction,playBladeContact,playMakeWay,playDominance } from './sword-audio.js';
-let lastSpeech=null,lastImpact=null,lastDischarge=null,lastSweep=null,lastDominance=null;
+import { playSwordImpact,playDischarge,playContraction,playBladeContact,playMakeWay,playDominance,playWitnessEntry } from './sword-audio.js';
+let lastSpeech=null,lastImpact=null,lastDischarge=null,lastSweep=null,lastDominance=null,lastWitness=null;
 let renderer,cam={x:0,z:0,zoom:1},last=0,elapsed=0,paused=false,ready=false,frames=0,fpsTime=0,dtSum=0;
 const $=s=>document.querySelector(s),buttons=[...document.querySelectorAll('[data-skill]')],empty=new Set();
 const portrait=matchMedia('(orientation: portrait)');
@@ -34,9 +34,11 @@ function syncControls(){
 function orientationChanged(){last=0;syncControls();}
 portrait.addEventListener?.('change',orientationChanged);window.addEventListener('resize',orientationChanged);document.addEventListener('visibilitychange',orientationChanged);
 let encounter='baseline';
-function reset(){stopVoice();lastSpeech=null;lastImpact=null;lastDischarge=null;lastSweep=null;lastDominance=null;keys.clear();resetAnchor();cancelAim();Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0});resetCamera();Object.assign(cam,{x:0,z:0,zoom:1});resetCombat(encounter);$('#colliderToggle').textContent='COLLIDERS OFF';$('#encounterSelect').value=encounter;elapsed=0;paused=false;$('#pauseCover').hidden=true;previousMode='';syncControls();updateHUD();}
+function reset(){stopVoice();lastSpeech=null;lastImpact=null;lastDischarge=null;lastSweep=null;lastDominance=null;lastWitness=null;keys.clear();resetAnchor();cancelAim();Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0});resetCamera();Object.assign(cam,{x:0,z:0,zoom:1});resetCombat(encounter);$('#colliderToggle').textContent='COLLIDERS OFF';$('#encounterSelect').value=encounter;elapsed=0;paused=false;$('#pauseCover').hidden=true;previousMode='';syncControls();updateHUD();}
 function updateHUD(){
  const witness=combat.witness,collapse=witnessCollapseProgress(combat),preShatter=!!combat.witnessEnd&&collapse===0&&!combat.v.dead,ornate=!!witness||preShatter,remaining=witness?.remaining??0;
+ $('#witnessVignette').style.opacity=String(witnessVignette(combat));
+ if(witness&&witness!==lastWitness&&!suspended()){lastWitness=witness;playWitnessEntry();}
  const v=combat.v,level=strainLevel(v),style=LEVELS[level-1],diamond=$('#strainDiamond'),focus=combat.action?.id==='focus'?combat.action:null;
  diamond.dataset.level=String(level);diamond.style.setProperty('--strain-color',style.color);diamond.setAttribute('aria-label','Hold to Refocus, Strain '+style.name+' '+style.roman);
  $('#diamondRoman').textContent=style.roman;$('#diamondProgress').setAttribute('stroke-dasharray',(levelProgress(v)*100).toFixed(2)+' 100');$('#diamondChannel').setAttribute('stroke-dasharray',(focus?100*Math.min(1,(focus.held||0)/focus.duration):0).toFixed(2)+' 100');
@@ -78,6 +80,7 @@ function frame(ms){const raw=last?(ms-last)/1000:0,dt=Math.min(.05,raw);last=ms;
   tickRecoveryQTE(Math.max(0,raw));
   const wasReflex=!!combat.reflex,cinema=combat.dischargeCinema,simDt=combat.witness?dt:dt*recoveryScale(combat.recovery,simulationScale(cinema,wasReflex,REFLEX.slow));elapsed+=simDt;updateCombat(simDt,readInput());
   if(cinema&&combat.dischargeCinema===cinema&&!wasReflex&&!combat.reflex)combat.dischargeCinema=advanceCinema(cinema,raw);
+  tickWitnessDispel();
   if(wasReflex)tickReflex(Math.max(0,raw));
   tickRecoveryQTE(0);
   if(aiming&&(combat.v.dead||aiming.id!=='attack'&&!(available(aiming.id)||canBuffer(aiming.id))))cancelAim();

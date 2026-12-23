@@ -43,7 +43,7 @@ export function updateCamera(dt,player,combat,elapsed){
  if(combat.reflex){const e=combat.reflex.attacker;desired=.65;shake=0;base.x=easeToward(base.x,player.x*.68+e.x*.32,dt,16);base.z=easeToward(base.z,player.z*.68+e.z*.32,dt,16);offset.x=easeToward(offset.x,0,dt,20);offset.z=easeToward(offset.z,0,dt,20);}
  const q=combat.recovery,tracking=q&&(!q.cinema||q.burstAt===null||q.cinema.elapsed+1e-8>=q.burstAt||cinematic!==q.cinema);
  if(tracking){const p=q.phase==='result'||q.phase==='landing'?Math.min(1,q.feedback/RECOVERY_QTE.release):0,f=p*p*(3-2*p);desired=RECOVERY_QTE.zoom+(1-RECOVERY_QTE.zoom)*f;shake=0;base.x=easeToward(base.x,player.x,dt,q.phase==='ease'?5:12);base.z=easeToward(base.z,player.z,dt,q.phase==='ease'?5:12);offset.x=easeToward(offset.x,0,dt,20);offset.z=easeToward(offset.z,0,dt,20);}
- zoom=easeToward(zoom,desired,dt,combat.reflex?18:tracking?(q.phase==='ease'?4.5:8):cinematic&&!cinematic.recoveryHandoff?20:7);
+ zoom=easeToward(zoom,desired,dt,combat.reflex?18:tracking?(q.phase==='ease'?4.5:8):cinematic&&!cinematic.recoveryHandoff?20:combat.witness?.phase==='activation'?15:7);
  const panBlend=combat.reflex?1:tracking||stay?0:1-.8*sample.energy,shakeTime=cinematic&&!combat.reflex?cinematic.elapsed:elapsed;
  return {x:base.x+offset.x*panBlend+Math.sin(shakeTime*65)*shake,z:base.z+offset.z*panBlend+Math.cos(shakeTime*57)*shake,zoom};
 }

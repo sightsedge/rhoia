@@ -4,7 +4,7 @@ import {cinemaSample,burstSample} from './fluidity.js';
 import {enemyAttack} from './instinct-math.js';
 import {almarAttackSpec as attackSpec,manifestationVisuals,projectilePresentation,WEAPON_DIMENSIONS} from './manifestation.js';
 import {SKILLS} from './skills.js';
-import {witnessVisuals,dominanceFrame,witnessCollapseProgress} from './witness.js';
+import {witnessVisuals,montantePoint,witnessCollapseProgress} from './witness.js';
 import {makeWayFrame,makeWayVisuals} from './make-way.js';
 import {stayWindupVisual,javelinVisual,pinnedVisual} from './stay.js';
 import {baRadius,lockRadius,targetAlive,isPropTarget} from './engagement.js';
@@ -38,7 +38,7 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
  }
  for(const e of combat.enemies){if(!e.v||e.hp<=0)continue;aura(e,strainLevel(e.v));if(e.mode==='focus'){ring(e.x,e.z,1,null,'#a8dbb9');ring(e.x,e.z,Math.max(.05,1-e.timer/e.focusDuration),'#a8dbb94a',null);}}
  if(!combat.v.dead&&!combat.witness)aura(player,strainLevel(combat.v),true);
- if(combat.witness){ring(player.x,player.z,.86,null,'#e8c57a',.42);for(let i=0;i<12;i++){const a=i*Math.PI/6+elapsed*.6,r=.75+.12*Math.sin(elapsed*2+i);spark(player.x+Math.cos(a)*r,.48+(i%4)*.48,player.z+Math.sin(a)*r,a,'#efcf8b',.5,.09,.017);}}
+ if(combat.witness){const w=combat.witness;if(w.phase==='activation'){const u=w.activation;ring(player.x,player.z,.55+1.4*u,null,'#fff0bd',.65*Math.sin(Math.PI*u));}ring(player.x,player.z,.86,null,'#e8c57a',.42);for(let i=0;i<12;i++){const a=i*Math.PI/6+elapsed*.6,r=.75+.12*Math.sin(elapsed*2+i);spark(player.x+Math.cos(a)*r,.48+(i%4)*.48,player.z+Math.sin(a)*r,a,'#efcf8b',.5,.09,.017);}}
  const draggingBA=aiming?.id==='attack'&&aiming.dragged;
  const target=draggingBA?attackPreview(aiming.dir).target:combat.selectedTarget;
  if(aiming?.id==='attack'){
@@ -61,7 +61,7 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
 
  for(const f of combat.discharges){if(f.cinematic)continue;const p=1-f.life/f.max,rad=f.radius*(f.level===5?1-.85*p:.2+.8*p),c=f.color,alpha=Math.max(0,1-p);ring(f.x,f.z,rad,f.level===5?null:c+'30',c,alpha);ring(f.x,f.z,Math.max(.1,rad-.3),null,c+'90',alpha);if(f.level!==5)for(let i=0;i<12;i++){const a=i*Math.PI/6;line([f.x,.85,f.z],[f.x+Math.cos(a)*rad,.25+(1-p)*1.1,f.z+Math.sin(a)*rad],c,alpha,.025);}}
  const cinematic=combat.dischargeCinema;
- if(cinematic&&!combat.reflex)for(const b of cinematic.bursts){const q=burstSample(b,cinematic.elapsed);if(!q.active)continue;const loc=b.origin||b.source||player,style=LEVELS[b.level-1],collapse=b.level===5,color=style.color,pre=q.phase==='contract'||q.phase==='suspend',r=collapse?style.radius*(1-q.contract)*.85+.22:pre?style.radius*(1-q.contract)*.72+.28:.28+style.radius*q.eruption,alpha=q.fade*(pre?.8:1);
+ if(cinematic&&!combat.reflex)for(const b of cinematic.bursts){const q=burstSample(b,cinematic.elapsed);if(!q.active)continue;const loc=b.origin||b.source||player,style=b.dispel?{...LEVELS[b.level-1],radius:b.radius,color:'#efcf8b'}:LEVELS[b.level-1],collapse=b.level===5&&!b.dispel,color=style.color,pre=q.phase==='contract'||q.phase==='suspend',r=collapse?style.radius*(1-q.contract)*.85+.22:pre?style.radius*(1-q.contract)*.72+.28:.28+style.radius*q.eruption,alpha=q.fade*(pre?.8:1);
   ring(loc.x,loc.z,r,pre||collapse?null:color+'38',color,alpha);ring(loc.x,loc.z,Math.max(.06,r*.72),null,color+'a0',alpha);
   const count=12+b.level*6;for(let i=0;i<count;i++){const a=i*Math.PI*2/count+q.p*.65,dist=pre?r*(.85+(i%3)*.10):r*(.8+(i%4)*.1),y=.25+(i%5)*.24;spark(loc.x+Math.cos(a)*dist,y,loc.z+Math.sin(a)*dist,pre?a+Math.PI:a,color,alpha,pre?.12:.28*q.fade+.02,pre?.025:.043);}
  }
@@ -91,8 +91,14 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
    line(point(-w.rear,-.024),point(-w.rear,.024),edge,alpha,.026*k);
   }
   if(p.kind==='montante'){
-   polygon([point(a,-w.width),point(b-.25,-w.width),point(b,0),point(b-.25,w.width),point(a,w.width)],c+'c8',edge,alpha);
-   line(point(a),point(b),edge,alpha,.020*k);line(point(a,-.27),point(a,.27),edge,alpha,.048*k);line(point(a-.30,-.16),point(a-.30,.16),c,alpha,.027*k);line(point(-w.rear,-.055),point(-w.rear,.055),edge,alpha,.048*k);
+   const ricasso=.17,guard=0,heel=a+ricasso;
+   polygon([point(heel,-w.width),point(b-.22,-w.width*.68),point(b,0),point(b-.22,w.width*.68),point(heel,w.width)],c+'c8',edge,alpha);
+   polygon([point(heel,0,.026),point(b,0),point(heel,0,-.026)],c+'90',edge,alpha);
+   polygon([point(a,-.027),point(heel,-.034),point(heel,.034),point(a,.027)],c+'a0',edge,alpha);
+   line(point(heel,0,.026),point(b),edge,alpha,.010*k);
+   for(const side of [-1,1]){line(point(guard),point(guard+.015,side*.12),c,alpha,.034*k);line(point(guard+.015,side*.12),point(guard+.055,side*.19),edge,alpha,.026*k);line(point(guard+.055,side*.19),point(guard+.09,side*.21),edge,alpha,.018*k);line(point(heel,side*.032),point(heel+.035,side*.083),edge,alpha,.022*k);line(point(guard+.03,side*.08),point(guard+.13,side*.06),c,alpha,.016*k);line(point(guard+.13,side*.06),point(guard+.03,0),c,alpha,.016*k);}
+   for(let j=0;j<7;j++){const h=-.30+j*.044;line(point(h,-.021),point(h+.019,.021),edge,alpha*.65,.011*k);}
+   polygon([point(-w.rear-.0,0),point(-w.rear+.035,-.047),point(-w.rear+.07,0),point(-w.rear+.035,.047)],c+'c8',edge,alpha);
   }else if(p.kind==='sabre'){
    // Curved edge and short crossguard, not a spear with a long head.
    polygon([point(a,-.045),point(a+.38,.055),point(a+.88,w.width),point(b,0),point(a+.85,-.03),point(a+.32,-.075)],c+'c8',edge,alpha);
@@ -141,9 +147,12 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
  if(combat.witness){
   const a=combat.action;
   for(const p of witnessVisuals(player,combat.witness,a))weapon(p);
-  if(a?.id==='dominance'&&a.t>=a.windup&&a.t<=a.windup+a.spec.sweep){
-   const f=dominanceFrame(a),r=a.spec.range,tail=Math.min(.68,f.phase*Math.PI*2),point=(theta,rad)=>[player.x+Math.sin(theta)*rad,1.24,player.z+Math.cos(theta)*rad];
-   for(const angle of f.angles)for(let i=0;i<14;i++){const u=i/14,v=(i+1)/14,lo=angle-f.sign*tail*(1-u),hi=angle-f.sign*tail*(1-v),inner=x=>r-(.06+1.85*Math.sin(x*Math.PI/2));polygon([point(lo,r),point(hi,r),point(hi,inner(v)),point(lo,inner(u))],'#efcf8b',null,.19*u);line(point(lo,r),point(hi,r),'#fff0bd',.68*u,.035);}
+  if(a?.id==='dominance'&&a.t>0&&a.t<=a.spec.sweep+.08){
+   // A narrow curved ribbon follows the actual blade along the 3D path,
+   // including its vertical descent from the rear formation. No spokes.
+   const end=Math.min(a.t,a.spec.sweep),start=Math.max(0,end-.10),w=WEAPON_DIMENSIONS.montante,fade=1-Math.max(0,a.t-a.spec.sweep)/.08;
+   let before=witnessVisuals(player,combat.witness,a,start);
+   for(let j=1;j<=12;j++){const u=j/12,next=witnessVisuals(player,combat.witness,a,start+(end-start)*u);for(let i=0;i<4;i++){const p=before[i],q=next[i],tip=montantePoint(q,w.front),prior=montantePoint(p,w.front),inner=w.front-.65*u;polygon([prior,tip,montantePoint(q,inner),montantePoint(p,inner)],'#efcf8b',null,.25*u*fade);line(prior,tip,'#fff0bd',.65*u*fade,.025);}before=next;}
   }
  }
  if(combat.witnessEnd){const q=witnessCollapseProgress(combat);if(q<1){for(const [i,p] of combat.witnessEnd.poses.entries()){if(q<=0)weapon(p);else for(let j=0;j<8;j++){const a=i*1.57+j*.7,dist=q*(.6+j*.13),y=p.base[1]+q*(1.2-j*.08)-q*q*1.6;line([p.base[0]+Math.sin(a)*dist,y,p.base[2]+Math.cos(a)*dist],[p.base[0]+Math.sin(a)*dist+.12*Math.cos(a),y+.16,p.base[2]+Math.cos(a)*dist+.12*Math.sin(a)],'#f4d18c',(1-q)*.9,.035);}}}}

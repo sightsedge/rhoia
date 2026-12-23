@@ -1,5 +1,5 @@
 import {ENGAGEMENT,engagementTarget,directionTo,RECOVERY,locked,lockRecovery,tickRecovery,swordContact,canParry,riposteSpec,facingEachOther,directionalTarget,reachableTarget,lockableTarget,ALMAR_LOCK_RADIUS,targetAlive,isPropTarget} from './engagement.js';
-import {WITNESS,newWitness,dominanceFrame,dominanceContact,witnessVisuals} from './witness.js';
+import {WITNESS,newWitness,dominanceSample,dominanceSamples,dominanceContact,witnessVisuals} from './witness.js';
 import {MOVEMENT_EPSILON} from './control-math.js';
 import {BODY_MASS} from './anatomy.js';
 import {enemyCharacterState} from './character-state.js';
@@ -130,7 +130,18 @@ function processDischarge({levels,source}){
    else {source.collapseTime=0;combat.texts.push({target:source,value:'COLLAPSE',life:1,color:s.color});}
    continue;
   }
-  blastProps(world.dynamic,x,z,level,s.radius,clear);
+  applyDischargeForce(source,x,z,level,s);
+  if(own)message('STRAIN '+s.roman+' · DISCHARGE');
+  else combat.texts.push({target:source,value:'DISCHARGE '+s.roman,life:.75,color:s.color});
+ }
+ const s=LEVELS[highest-1];
+ if(own){
+  if(combat.voiceDelay<=0||highest===5){combat.speech={target:player,id:++combat.speechSeq,text:s.lines[(combat.speechSeq-1)%s.lines.length],level:highest,life:2.3};combat.voiceDelay=2.5;}
+  try{navigator.vibrate?.(highest>=4?[35,35,50]:25);}catch{}
+ }else if(source.barkDelay<=0||highest===5){source.speech={target:source,id:++combat.speechSeq,text:s.lines[(combat.speechSeq-1)%s.lines.length],level:highest,life:2.3};source.barkDelay=2.5;}
+}
+function applyDischargeForce(source,x,z,level,s,dispel=false){
+  blastProps(world.dynamic,x,z,level,s.radius,clear,!dispel);
   // Apply momentum, not position. The fixed-step body solver integrates it
   // on subsequent simulation steps. Corpses are movable too.
   const actors=[player,...combat.enemies].filter(a=>a!==source&&(a===player?!combat.witness&&(!combat.v.dead||!!a.physics):a.hp>0||!!a.physics));
@@ -158,14 +169,11 @@ function processDischarge({levels,source}){
     if(wasFocus){a.focusCD=.7;combat.texts.push({target:a,value:'INTERRUPTED',life:.65,color:'#e1c4aa'});}
    }
   }
-  if(own)message('STRAIN '+s.roman+' · DISCHARGE');
-  else combat.texts.push({target:source,value:'DISCHARGE '+s.roman,life:.75,color:s.color});
- }
- const s=LEVELS[highest-1];
- if(own){
-  if(combat.voiceDelay<=0||highest===5){combat.speech={target:player,id:++combat.speechSeq,text:s.lines[(combat.speechSeq-1)%s.lines.length],level:highest,life:2.3};combat.voiceDelay=2.5;}
-  try{navigator.vibrate?.(highest>=4?[35,35,50]:25);}catch{}
- }else if(source.barkDelay<=0||highest===5){source.speech={target:source,id:++combat.speechSeq,text:s.lines[(combat.speechSeq-1)%s.lines.length],level:highest,life:2.3};source.barkDelay=2.5;}
+}
+export function tickWitnessDispel(){
+ const end=combat.witnessEnd;if(!end?.pendingForce)return false;
+ const b=end.burst;if(end.cinema===combat.dischargeCinema&&b&&end.cinema.elapsed+1e-8<b.start+b.duration*.40625)return false;
+ end.pendingForce=false;const o=b?.origin||player;applyDischargeForce(player,o.x,o.z,4,LEVELS[3],true);return true;
 }
 export function debugDischarge(level){
  if(combat.encounter!=='proving'||combat.v.dead||combat.reflex||combat.witness||!Number.isInteger(level)||level<2||level>4)return false;
@@ -648,7 +656,7 @@ function startWitness(){
 function startDominance(){
  const w=combat.witness;if(!w||w.phase!=='active'||w.used>=WITNESS.maxSweeps||combat.action||combat.v.dead||w.remaining<=1e-8)return false;
  const s=SKILLS.dominance,sign=w.used++%2===0?1:-1;w.queued=false;
- combat.action={id:'dominance',spec:s,t:0,windup:s.windup,duration:s.duration,dir:facing(player.yaw),origin:{x:player.x,z:player.z},sign,phase:0,hit:false,sets:Array.from({length:4},()=>new Set())};return true;
+ combat.action={id:'dominance',spec:s,t:0,windup:s.windup,duration:s.duration,dir:facing(player.yaw),origin:{x:player.x,z:player.z},sign,clock:w.clock,hit:false,sets:Array.from({length:4},()=>new Set())};return true;
 }
 function blockDominance(e,a){
  // Existing sword-parry classes can raise a short directional guard; each
@@ -660,12 +668,11 @@ function blockDominance(e,a){
  if(!['guard','commit'].includes(e.mode)||(e.parryCD||0)>0)return false;
  e.mode='parry';e.timer=.18;e.parryCD=2.1;e.committedAttack=null;e.lungeRemaining=0;e.vx=e.vz=0;return true;
 }
-function tickDominance(a){
- if(a.t+1e-8<a.windup||a.phase>=1)return;
- const q=dominanceFrame(a).phase,prev=a.phase;a.phase=q;a.hit=true;
+function tickDominance(a,previous){
+ const samples=dominanceSamples(a,previous);if(!samples.length)return;a.hit=true;
  // Sort in angular order so the leading blade contacts before the rest.
  for(const i of [3,2,1,0])for(const e of combat.enemies){
-  if(e.hp<=0||e.mode==='dodge'||a.sets[i].has(e)||!dominanceContact(a,e,enemyType(e).radius,prev,q,i)||!clear(a.origin.x,a.origin.z,e.x,e.z))continue;
+  if(e.hp<=0||e.mode==='dodge'||a.sets[i].has(e)||!dominanceContact(a,e,enemyType(e).radius,samples,i)||!clear(a.origin.x,a.origin.z,e.x,e.z))continue;
   a.sets[i].add(e);
   if(blockDominance(e,a)){combat.texts.push({target:e,value:'BLOCKED',life:.45,color:'#f0d7a1'});combat.contacts.push({x:e.x,z:e.z,y:1.1,dir:directionTo(a.origin,e),kind:'BLOCKED',life:.20,max:.20});continue;}
   damageEnemy(e,damagePacket(a.spec,1),a.spec.stagger,a.spec.color,'dominance',true);
@@ -677,27 +684,30 @@ function expireWitness(){
  const poses=witnessVisuals(player,w,combat.action);combat.witness=null;combat.action=null;combat.buffer=null;player.vx=player.vz=0;combat.cooldowns.witness=SKILLS.witness.cd;
  // Collapse owns a complete cinematic even if an enemy burst was in progress.
  combat.hitstop=0;combat.dischargeCinema=null;const levels=addStrain(combat.v,400);discharge(levels.length?levels:[5],player);
- combat.witnessEnd={poses,cinema:combat.dischargeCinema,burst:combat.dischargeCinema?.bursts.at(-1)};
+ const burst=combat.dischargeCinema?.bursts.at(-1);if(burst){burst.dispel=true;burst.radius=LEVELS[3].radius;}
+ combat.witnessEnd={poses,cinema:combat.dischargeCinema,burst,pendingForce:true};
 }
 function tickWitness(dt,input){
  const w=combat.witness;combat.hitstop=0;let left=dt;
  // Consume time in exact phase slices so all four buffered attacks fit
  // precisely, even if a render frame straddles a boundary.
  if(w.phase==='activation'){
-  const n=Math.min(left,WITNESS.activation-w.activation);w.activation+=n;left-=n;combat.action.t=w.activation;
+  const n=Math.min(left,WITNESS.activation-w.activation);w.activation+=n;w.clock+=n;left-=n;combat.action.t=w.activation;
   if(w.activation+1e-8<WITNESS.activation)return;
   w.phase='active';combat.action=null;if(w.queued)startDominance();
  }
  while(left>1e-9&&w.remaining>1e-9&&!combat.v.dead){
   const a=combat.action,n=Math.min(left,w.remaining,a?.id==='dominance'?Math.max(0,a.duration-a.t):Infinity);
-  updatePlayer(n,input,{speedScale:WITNESS.speed,valid:reflexSpace,...(a?{lockYaw:Math.atan2(a.dir.x,a.dir.z)}:{})});
-  if(a?.id==='dominance'){a.origin={x:player.x,z:player.z};a.t+=n;tickDominance(a);if(a.t+1e-8>=a.duration){combat.action=null;if(w.queued&&w.remaining-n>1e-8)startDominance();}}
+  const previous=a?.id==='dominance'?dominanceSample(a):null;
+  updatePlayer(n,input,{speedScale:WITNESS.speed,valid:reflexSpace,witness:true});w.clock+=n;
+  if(a?.id==='dominance'){a.origin={x:player.x,z:player.z};a.dir=facing(player.yaw);a.clock=w.clock;a.t+=n;tickDominance(a,previous);if(a.t+1e-8>=a.duration){combat.action=null;if(w.queued&&w.remaining-n>1e-8)startDominance();}}
   w.remaining=Math.max(0,w.remaining-n);left-=n;
   if(n<1e-9&&!a)break;
  }
  if(w.remaining<=1e-8&&!combat.v.dead)expireWitness();
 }
 function updateCombatStep(dt,input){
+ tickWitnessDispel();
  let enemiesUpdated=false;
  if(combat.hitstop>0&&!combat.v.dead&&!combat.reflex&&!combat.witness){combat.hitstop=Math.max(0,combat.hitstop-dt);return;}
  combat.clock+=dt;

@@ -1,7 +1,7 @@
 # RHOIA
 Mobile-first action RPG prototype by Sight's Edge.
 
-Current development build: **0.0.11d** (Witness & Dominance).
+Current development build: **0.0.11d.1** (Sovereignty).
 
 ## Run locally
 Serve the repository root over HTTP, e.g. `python -m http.server 8000`, then open http://localhost:8000. Do not open index.html as a local file: ES modules require HTTP on most browsers.
@@ -59,4 +59,4 @@ Skill II: Make Way (Self-Cast), 55 Arnaga, 15 base damage, 3m radial sweep, 7s c
 
 Responsiveness: remove radial spokes, curved slash ribbons, subtle sweep shake and sound, cancelable self-cast, BA range handoff and stationary-only untargeted attacks, 15% radial joystick dead zone.
 
-Skill III: Witness (Self-Cast, Strain IV only), 1s activation and 10s active, 25% movement speed, incoming HP damage ×.35, superarmor; four persistent montantes. BA becomes Dominance, up to four manual 2.5s alternating commands (.65s unfold/1.2s sweep/.65s fold), each sword deals 10 fixed damage once per target, radius 6m. Forced non-damaging Collapse at expiry; 30s cooldown starts then. Golden eye diamond drains and shatters. NPC Fracture Arc retained.
+Skill III: Witness (Self-Cast, Strain IV only), 1s activation and 10s active, 55% forward-only movement speed and 90°/s yaw, incoming HP damage ×.35, superarmor; four persistent montantes. BA becomes Dominance, up to four manual 1.5s alternating commands (1.15s immediate unfolding sweep/.35s settle), each sword deals 14 fixed damage once per target, radius 3m. Forced non-damaging but force-producing Collapse at expiry; 30s cooldown starts then. Golden eye diamond drains and shatters. NPC Fracture Arc retained.
