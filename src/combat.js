@@ -1,5 +1,5 @@
 import {ENGAGEMENT,engagementTarget,directionTo,RECOVERY,locked,lockRecovery,tickRecovery,swordContact,canParry,riposteSpec,facingEachOther,directionalTarget,reachableTarget,lockableTarget,ALMAR_LOCK_RADIUS,targetAlive,isPropTarget} from './engagement.js';
-import {WITNESS,newWitness,dominanceSample,dominanceSamples,dominanceContact,witnessVisuals} from './witness.js';
+import {WITNESS,newWitness,dominanceSample,dominanceSamples,dominanceHit,witnessVisuals} from './witness.js';
 import {MOVEMENT_EPSILON} from './control-math.js';
 import {BODY_MASS} from './anatomy.js';
 import {enemyCharacterState} from './character-state.js';
@@ -656,7 +656,7 @@ function startWitness(){
 function startDominance(){
  const w=combat.witness;if(!w||w.phase!=='active'||w.used>=WITNESS.maxSweeps||combat.action||combat.v.dead||w.remaining<=1e-8)return false;
  const s=SKILLS.dominance,sign=w.used++%2===0?1:-1;w.queued=false;
- combat.action={id:'dominance',spec:s,t:0,windup:s.windup,duration:s.duration,dir:facing(player.yaw),origin:{x:player.x,z:player.z},sign,clock:w.clock,hit:false,sets:Array.from({length:4},()=>new Set())};return true;
+ combat.action={id:'dominance',spec:s,t:0,windup:s.windup,duration:s.duration,dir:facing(player.yaw),origin:{x:player.x,z:player.z},sign,clock:w.clock,hit:false,trail:[],sets:Array.from({length:4},()=>new Set())};return true;
 }
 function blockDominance(e,a){
  // Existing sword-parry classes can raise a short directional guard; each
@@ -669,12 +669,20 @@ function blockDominance(e,a){
  e.mode='parry';e.timer=.18;e.parryCD=2.1;e.committedAttack=null;e.lungeRemaining=0;e.vx=e.vz=0;return true;
 }
 function tickDominance(a,previous){
- const samples=dominanceSamples(a,previous);if(!samples.length)return;a.hit=true;
- // Sort in angular order so the leading blade contacts before the rest.
- for(const i of [3,2,1,0])for(const e of combat.enemies){
-  if(e.hp<=0||e.mode==='dodge'||a.sets[i].has(e)||!dominanceContact(a,e,enemyType(e).radius,samples,i)||!clear(a.origin.x,a.origin.z,e.x,e.z))continue;
-  a.sets[i].add(e);
-  if(blockDominance(e,a)){combat.texts.push({target:e,value:'BLOCKED',life:.45,color:'#f0d7a1'});combat.contacts.push({x:e.x,z:e.z,y:1.1,dir:directionTo(a.origin,e),kind:'BLOCKED',life:.20,max:.20});continue;}
+ const samples=dominanceSamples(a,previous);
+ // Preserve world-space blade history during live steering.
+ a.trail=[...(a.trail||[]),...(a.trail?.length?samples.slice(1):samples)].filter(p=>p.t>=a.t-.15).slice(-40);
+ if(!samples.length)return;a.hit=true;
+ const hits=[];
+ for(const i of [0,1,2,3])for(const e of combat.enemies){
+  if(e.hp<=0||e.mode==='dodge'||a.sets[i].has(e))continue;
+  const hit=dominanceHit(a,e,enemyType(e).radius,samples,i,clear);if(hit)hits.push({i,e,...hit});
+ }
+ hits.sort((x,y)=>x.t-y.t||x.i-y.i);
+ for(const {i,e,origin} of hits){
+  if(e.hp<=0||e.mode==='dodge'||a.sets[i].has(e))continue;
+  a.sets[i].add(e);const contact={...a,origin};
+  if(blockDominance(e,contact)){combat.texts.push({target:e,value:'BLOCKED',life:.45,color:'#f0d7a1'});combat.contacts.push({x:e.x,z:e.z,y:1.1,dir:directionTo(origin,e),kind:'BLOCKED',life:.20,max:.20});continue;}
   damageEnemy(e,damagePacket(a.spec,1),a.spec.stagger,a.spec.color,'dominance',true);
   if(e.hp>0)e.stagger=Math.max(e.stagger,a.spec.stagger);
  }

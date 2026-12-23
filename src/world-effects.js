@@ -151,8 +151,10 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
    // A narrow curved ribbon follows the actual blade along the 3D path,
    // including its vertical descent from the rear formation. No spokes.
    const end=Math.min(a.t,a.spec.sweep),start=Math.max(0,end-.10),w=WEAPON_DIMENSIONS.montante,fade=1-Math.max(0,a.t-a.spec.sweep)/.08;
-   let before=witnessVisuals(player,combat.witness,a,start);
-   for(let j=1;j<=12;j++){const u=j/12,next=witnessVisuals(player,combat.witness,a,start+(end-start)*u);for(let i=0;i<4;i++){const p=before[i],q=next[i],tip=montantePoint(q,w.front),prior=montantePoint(p,w.front),inner=w.front-.65*u;polygon([prior,tip,montantePoint(q,inner),montantePoint(p,inner)],'#efcf8b',null,.25*u*fade);line(prior,tip,'#fff0bd',.65*u*fade,.025);}before=next;}
+   const frames=a.trail?.length?a.trail.filter(p=>p.t>=start-1e-8):Array.from({length:13},(_,j)=>({t:start+(end-start)*j/12,poses:witnessVisuals(player,combat.witness,a,start+(end-start)*j/12)}));
+   for(let j=1;j<frames.length;j++){const p=frames[j-1],q=frames[j],u=Math.max(0,Math.min(1,(q.t-start)/Math.max(.001,end-start))),inner=w.front-.65*u;
+    for(let i=0;i<4;i++){const old=p.poses[i],next=q.poses[i],tip=montantePoint(next,w.front),prior=montantePoint(old,w.front);polygon([prior,tip,montantePoint(next,inner),montantePoint(old,inner)],'#efcf8b',null,.25*u*fade);line(prior,tip,'#fff0bd',.65*u*fade,.025);}
+   }
   }
  }
  if(combat.witnessEnd){const q=witnessCollapseProgress(combat);if(q<1){for(const [i,p] of combat.witnessEnd.poses.entries()){if(q<=0)weapon(p);else for(let j=0;j<8;j++){const a=i*1.57+j*.7,dist=q*(.6+j*.13),y=p.base[1]+q*(1.2-j*.08)-q*q*1.6;line([p.base[0]+Math.sin(a)*dist,y,p.base[2]+Math.cos(a)*dist],[p.base[0]+Math.sin(a)*dist+.12*Math.cos(a),y+.16,p.base[2]+Math.cos(a)*dist+.12*Math.sin(a)],'#f4d18c',(1-q)*.9,.035);}}}}

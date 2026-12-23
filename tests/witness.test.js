@@ -1,11 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {combat,resetCombat,cast,requestCast,updateCombat,available,canBuffer,clearCombatBuffer,tickWitnessDispel} from '../src/combat.js';
-import {player} from '../src/player.js';
+import {player,updatePlayer} from '../src/player.js';
 import {SKILLS,PLAYER_SKILLS,releaseCast} from '../src/skills.js';
 import {world} from '../src/world.js';
 import {newPropWorld} from '../src/prop-definitions.js';
-import {dominanceFrame,dominanceSample,dominanceSamples,dominanceContact,witnessVisuals,witnessLift,witnessCollapseProgress,witnessMotion,montantePoint,witnessCamera,witnessVignette} from '../src/witness.js';
+import {dominanceFrame,dominanceSample,dominanceSamples,dominanceContact,dominanceHit,witnessVisuals,witnessLift,witnessCollapseProgress,witnessMotion,montantePoint,witnessCamera,witnessVignette} from '../src/witness.js';
 import {almarAttackSpec,WEAPON_DIMENSIONS} from '../src/manifestation.js';
 import {PLAYER_MAX_SPEED,enemyAttack} from '../src/instinct-math.js';
 const f={x:0,z:1},idle={x:0,y:0},near=(a,b,e=1e-7)=>assert.ok(Math.abs(a-b)<e,a+' != '+b);
@@ -28,3 +28,7 @@ test('ordinary Collapse remains nonrepulsive',()=>{const e=setup(1.2);combat.v.s
 test('entry camera and vignette rise and release',()=>{setup(7);combat.v.strain=320;cast('witness',null);step(.5);near(witnessLift(combat),.45);assert.ok(witnessVignette(combat)>.8);near(witnessCamera(player,combat).zoom,.61);step(.5);assert.equal(witnessCamera(player,combat),null);near(witnessVignette(combat),.12);});
 test('pause clears buffer; reset clears transformation; collapse shatter clock matches eruption',()=>{setup();combat.v.strain=320;cast('witness',null);requestCast('attack',null,idle);clearCombatBuffer();step(1);assert.equal(combat.action,null);step(10);const end=combat.witnessEnd,b=end.burst;assert.equal(witnessCollapseProgress(combat),0);end.cinema.elapsed=b.start+b.duration*.40625+.21;near(witnessCollapseProgress(combat),.5);near(witnessLift(combat),.45);resetCombat();assert.equal(combat.witness,null);assert.equal(combat.witnessEnd,null);});
 test('ordinary BA, Stay and Make Way remain intact',()=>{for(let i=1;i<=3;i++){const e=setup(3.2);combat.combo=i-1;combat.comboTimer=1;assert.ok(cast('attack',f));step(almarAttackSpec(i).duration+.2);assert.equal(e.hp,95-[18,22,28][i-1]);}const e=setup(2.5);cast('stay',null);step(1.1);assert.ok(e.pin);cast('makeWay',null);step(.52);assert.equal(e.hp,56);assert.ok(!e.pin&&e.physics);});
+
+test('moving sword contacts use the sampled origin, not end-of-frame line of sight',()=>{const a={id:'dominance',spec:SKILLS.dominance,origin:{x:.08,z:.04},dir:{x:Math.sin(.07),z:Math.cos(.07)},sign:1,windup:0,duration:1.5,t:.63,clock:1.05},prev=dominanceSample(a,.58,{x:0,z:0},f,1),frames=dominanceSamples(a,prev),tip=montantePoint(frames.at(-1).poses[0],WEAPON_DIMENSIONS.montante.front),e={x:tip[0],z:tip[2]};const hit=dominanceHit(a,e,.3,frames,0);assert.ok(hit);assert.equal(dominanceHit(a,e,.3,frames,0,()=>false),null);assert.ok(dominanceHit(a,e,.3,frames,0,x=>x<a.origin.x));});
+test('historical trail samples remain in world space while actor turns',()=>{setup(7);activate();cast('attack',null);step(.4,{x:1,y:0});const a=combat.action,first=a.trail.at(-1),snapshot=JSON.stringify(first);step(.025,{x:1,y:0});assert.ok(a.trail.includes(first));assert.equal(JSON.stringify(first),snapshot);assert.ok(a.trail.at(-1).yaw>first.yaw);const current=witnessVisuals(player,combat.witness,a);for(let i=0;i<4;i++)current[i].base.forEach((v,j)=>near(v,a.trail.at(-1).poses[i].base[j]));});
+test('forward movement stops at combined-axis collision without sideways sliding',()=>{setup(7);player.yaw=Math.PI/4;player.vx=player.vz=1;updatePlayer(.1,{x:0,y:1},{witness:true,speedScale:.55,valid:(x,z)=>x<.045});near(player.x,player.z);assert.ok(player.x<.045);near(Math.hypot(player.vx,player.vz),0);});

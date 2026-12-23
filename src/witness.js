@@ -53,16 +53,18 @@ export function dominanceSamples(a,previous){
 // Ground-projected cutting sector follows the actual blade tip between
 // substeps. Each sword keeps its own hit set. The sector includes the inner
 // space to avoid a point-blank dead zone; reach varies while unfolding.
-export function dominanceContact(a,e,r,samples,i){
+export function dominanceHit(a,e,r,samples,i,clear=()=>true){
  for(let j=1;j<samples.length;j++){
   const p=samples[j-1],q=samples[j],u=montantePoint(p.poses[i],WEAPON_DIMENSIONS.montante.front),v=montantePoint(q.poses[i],WEAPON_DIMENSIONS.montante.front);
-  const x=e.x-(p.origin.x+q.origin.x)/2,z=e.z-(p.origin.z+q.origin.z)/2,d=Math.hypot(x,z);
+  const origin={x:(p.origin.x+q.origin.x)/2,z:(p.origin.z+q.origin.z)/2},x=e.x-origin.x,z=e.z-origin.z,d=Math.hypot(x,z);
   const reach=Math.min(a.spec.range,Math.max(Math.hypot(u[0]-p.origin.x,u[2]-p.origin.z),Math.hypot(v[0]-q.origin.x,v[2]-q.origin.z)));
-  if(d>reach+r+1e-8)continue;if(d<=r)return true;
+  if(d>reach+r+1e-8)continue;
+  if(d<=r){if(clear(origin.x,origin.z,e.x,e.z))return {origin,t:(p.t+q.t)/2};continue;}
   const start=Math.atan2(u[0]-p.origin.x,u[2]-p.origin.z),end=delta(Math.atan2(v[0]-q.origin.x,v[2]-q.origin.z),start),angle=delta(Math.atan2(x,z),start),pad=Math.asin(Math.min(1,r/d));
-  if(angle>=Math.min(0,end)-pad-1e-8&&angle<=Math.max(0,end)+pad+1e-8)return true;
- }return false;
+  if(angle>=Math.min(0,end)-pad-1e-8&&angle<=Math.max(0,end)+pad+1e-8&&clear(origin.x,origin.z,e.x,e.z))return {origin,t:(p.t+q.t)/2};
+ }return null;
 }
+export function dominanceContact(a,e,r,samples,i){return !!dominanceHit(a,e,r,samples,i);}
 export function witnessCollapseProgress(combat){
  const end=combat.witnessEnd;if(!end)return 1;
  if(combat.dischargeCinema!==end.cinema||!end.burst)return 1;

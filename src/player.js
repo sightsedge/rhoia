@@ -18,7 +18,7 @@ function updatePlayer(dt,input,options={}){
  Object.assign(player,next);
  const ox=player.x,oz=player.z,nx=ox+player.vx*dt,nz=oz+player.vz*dt;
  const pass=options.valid||valid;
- if(options.witness){if(pass(nx,nz)){player.x=nx;player.z=nz;}else player.vx=player.vz=0;}
+ if(options.witness){const count=Math.max(1,Math.ceil(Math.hypot(nx-ox,nz-oz)/.045));for(let i=1;i<=count;i++){const x=ox+(nx-ox)*i/count,z=oz+(nz-oz)*i/count;if(!pass(x,z)){player.vx=player.vz=0;break;}player.x=x;player.z=z;}}
  else {if(pass(nx,oz))player.x=nx;else player.vx=0;if(pass(player.x,nz))player.z=nz;else player.vz=0;}
  const moved=Math.hypot(player.x-ox,player.z-oz);player.distance+=moved;player.phase+=moved*8;return moved;
 }
