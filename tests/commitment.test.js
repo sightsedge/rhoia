@@ -11,7 +11,25 @@ function setup(z=7){Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distan
 function step(t,input=idle,hz=120){for(let i=0;i<Math.round(t*hz);i++)updateCombat(1/hz,input);}
 function stage(i,dir=f){combat.combo=i-1;combat.comboTimer=1;assert.ok(cast('attack',dir));}
 test('unified 3.2m attack range and every stage lands at its exact boundary',()=>{for(let i=1;i<=3;i++){const e=setup(3.2);assert.equal(ALMAR_BA_RADIUS,3.2);assert.equal(player.baRadius,3.2);assert.equal(almarAttackSpec(i).range,3.2);assert.equal(highlightTarget(f),e);assert.ok(selectTarget(e));stage(i,null);step(almarAttackSpec(i).duration+.15);assert.equal(e.hp,95-[18,22,28][i-1]);assert.equal(combat.v.strain,[3,5,8][i-1]);}const e=setup(3.2);selectTarget(e);e.z=6.001;step(.025);assert.equal(combat.selectedTarget,null);});
-test('held joystick is locked and resumes after stationary Reave',()=>{for(let i=1;i<=3;i++){setup();player.vx=2;player.vz=1;stage(i);assert.equal(player.vx,0);assert.equal(player.vz,0);step(almarAttackSpec(i).windup*.6,{x:1,y:0});near(player.x,0);near(player.z,0);}setup();stage(2);step(1,{x:1,y:0});near(player.x,0);near(player.z,0);step(.25,{x:1,y:0});assert.ok(player.x>.01);});
+test('targeted attacks stop momentum and held movement resumes after Reave',()=>{
+ for(let i=1;i<=3;i++){
+  const enemy=setup(2);
+  player.vx=2;player.vz=1;
+  stage(i,null);
+  assert.equal(combat.action.target,enemy);
+  assert.equal(combat.action.combo,i);
+  assert.equal(player.vx,0);assert.equal(player.vz,0);
+  step(almarAttackSpec(i).windup*.6,{x:1,y:0});
+  near(player.x,0);near(player.z,0);
+ }
+ setup(2);stage(2,null);
+ const held={x:1,y:0};
+ step(almarAttackSpec(2).duration-.05,held);
+ near(player.x,0);near(player.z,0);
+ step(.25,held);
+ assert.equal(combat.action,null);
+ assert.ok(player.x>.01);
+});
 test('authored movement exact at 30/60/120 fps',()=>{for(const hz of [30,60,120])for(const i of [1,2,3]){setup();stage(i);step(almarAttackSpec(i).duration+.1,idle,hz);near(player.z,[0,0,-.8][i-1],1e-6);near(player.x,0);}});
 test('Impale launches at the pre-leap origin and stays level',()=>{setup();stage(3);step(.77);assert.equal(combat.projectiles.length,3);for(const p of combat.projectiles){near(p.x,0);near(p.z,0);assert.equal(projectilePresentation(p).base[1],WEAPON_RELEASE_HEIGHT);}step(.4);near(player.z,-.8);});
 test('all stages follow an eligible moving lock during windup',()=>{for(let i=1;i<=3;i++){const e=setup(2.8);selectTarget(e);stage(i,null);step(.23);e.x=1.65;e.z=2.45;step(1.25);assert.equal(e.hp,95-[18,22,28][i-1]);}});
