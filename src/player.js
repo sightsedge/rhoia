@@ -22,7 +22,8 @@ function updatePlayer(dt,input,options={}){
  else {if(pass(nx,oz))player.x=nx;else player.vx=0;if(pass(player.x,nz))player.z=nz;else player.vz=0;}
  const moved=Math.hypot(player.x-ox,player.z-oz);player.distance+=moved;player.phase+=moved*8;return moved;
 }
-function drawAlmar(r,t,pose=null,condition={level:1,flash:0}){
+function drawAlmar(r,t,pose=null,condition={level:1,flash:0},actor=player){
+ const player=actor;
  player.manifestationHand=null;
  if(r.drawCharacter?.(player,'almar',playerCharacterState(player,pose,condition,t),t)){r.draw(obj('disc',player.x,.025,player.z,.91,.018,.67,'#242e28',player.yaw));return;}
  if(player.physics?.points){drawPhysicsProxy(r,player,'almar');return;}

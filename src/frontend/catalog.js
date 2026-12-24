@@ -1,0 +1,53 @@
+import { ENCOUNTERS } from '../enemy-types.js';
+import { CHARACTER_ROLES } from '../character-state.js';
+import { PROVING_LAYOUT } from '../prop-definitions.js';
+export const stages = [
+  {
+    key: 'character',
+    name: 'Practitioner',
+    items: [
+      {
+        id: 'almar',
+        label: CHARACTER_ROLES.almar.model,
+        description: 'Pierce · Reave · Impale',
+      },
+    ],
+  },
+  {
+    key: 'arena',
+    name: 'Arena',
+    items: [
+      {
+        id: 'baseline',
+        label: 'Original Arena',
+        description: 'Open floor · Stone pillars',
+      },
+      {
+        id: 'proving',
+        label: 'The Proving Grounds',
+        description: PROVING_LAYOUT.length + ' reactive props · Stone pillars',
+      },
+    ],
+  },
+  {
+    key: 'encounter',
+    name: 'Encounter',
+    items: Object.entries(ENCOUNTERS).map(([id, s]) => ({
+      id,
+      // Two legacy encounter names describe their default map instead of the lineup.
+      label:
+        { baseline: 'Three Swordsmen', proving: 'Four Archetypes' }[id] ??
+        s.label,
+      description:
+        id === 'proving'
+          ? 'Vanguard · Swordsman · Skirmisher · Practitioner'
+          : s.description,
+    })),
+  },
+];
+export function newSelection() {
+  return Object.fromEntries(stages.map((s) => [s.key, s.items[0].id]));
+}
+export function choice(stage, config) {
+  return stage.items.find((i) => i.id === config[stage.key]);
+}

@@ -1,3 +1,4 @@
+import { menuScene } from './frontend/preview.js';
 import {identity} from './frontend/identity.js';
 import { drawWorld,world } from './world.js';
 import { player,drawAlmar } from './player.js';
@@ -34,8 +35,8 @@ function syncControls(){
 }
 function orientationChanged(){last=0;menuDirty=true;syncControls();}
 portrait.addEventListener?.('change',orientationChanged);window.addEventListener('resize',orientationChanged);document.addEventListener('visibilitychange',orientationChanged);
-let encounter='baseline';
-function reset(){stopVoice();lastSpeech=null;lastImpact=null;lastDischarge=null;lastSweep=null;lastDominance=null;lastWitness=null;keys.clear();resetAnchor();cancelAim();Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0});resetCamera();Object.assign(cam,{x:0,z:0,zoom:1});resetCombat(encounter);$('#colliderToggle').textContent='COLLIDERS OFF';$('#encounterSelect').value=encounter;elapsed=0;paused=false;$('#pauseCover').hidden=true;previousMode='';syncControls();updateHUD();}
+let encounter='baseline', arena='baseline';
+function reset(){stopVoice();lastSpeech=null;lastImpact=null;lastDischarge=null;lastSweep=null;lastDominance=null;lastWitness=null;keys.clear();resetAnchor();cancelAim();Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0});resetCamera();Object.assign(cam,{x:0,z:0,zoom:1});resetCombat(encounter,arena);$('#colliderToggle').textContent='COLLIDERS OFF';$('#encounterSelect').value=encounter;elapsed=0;paused=false;$('#pauseCover').hidden=true;previousMode='';syncControls();updateHUD();}
 function updateHUD(){
  const witness=combat.witness,collapse=witnessCollapseProgress(combat),preShatter=!!combat.witnessEnd&&collapse===0&&!combat.v.dead,ornate=!!witness||preShatter,remaining=witness?.remaining??0;
  $('#witnessVignette').style.opacity=String(witnessVignette(combat));
@@ -51,8 +52,8 @@ function updateHUD(){
  for(const [i,p] of [...document.querySelectorAll('#witnessShards path')].entries()){const a=i*Math.PI/4,d=collapse*36;p.setAttribute('transform','translate('+Math.sin(a)*d+' '+(-Math.cos(a)*d)+') rotate('+(i*45+collapse*(i%2?45:-45))+' 50 50)');p.style.opacity=String(1-collapse);}
  if(ornate){diamond.style.setProperty('--strain-color','#efcf8b');diamond.setAttribute('aria-label','Witness '+remaining.toFixed(1)+' seconds remaining');$('#strainText').textContent='WITNESS · '+remaining.toFixed(1)+'s'+(witness&&witness.clock-witness.extensionAt<.8?'  +2s':'');$('#strainText').style.color='#efcf8b';}
  $('#hpRow').hidden=!witness&&!v.collapsed&&!v.dead&&combat.hpReveal<=0;$('#hpText').textContent='HP '+Math.floor(v.hp)+' / 100';$('#hpFill').style.width=v.hp+'%';
- $('#mission').textContent=combat.kills+' / '+combat.enemies.length+(combat.encounter==='proving'?' · PROPS '+world.dynamic.broken+'/'+world.dynamic.props.length:'');
- $('#physicsTools').hidden=combat.encounter!=='proving';const banner=v.dead?'ALMAR HAS FALLEN':combat.cleared&&combat.messageTime>0?'ENCOUNTER CLEARED':combat.grace>0?'PREPARE YOURSELF':'';$('#progress').textContent=banner;$('#progress').hidden=!banner;
+ $('#mission').textContent=combat.kills+' / '+combat.enemies.length+(combat.arena==='proving'?' · PROPS '+world.dynamic.broken+'/'+world.dynamic.props.length:'');
+ $('#physicsTools').hidden=combat.arena!=='proving';const banner=v.dead?'ALMAR HAS FALLEN':combat.cleared&&combat.messageTime>0?'ENCOUNTER CLEARED':combat.grace>0?'PREPARE YOURSELF':'';$('#progress').textContent=banner;$('#progress').hidden=!banner;
  $('#combatMessage').textContent=!v.dead&&!combat.cleared&&combat.messageTime>0&&combat.message.includes('INTERRUPTED')?combat.message:'';
  const speech=combat.speech;
  if(speech&&speech.life>0&&speech!==lastSpeech&&!suspended()){lastSpeech=speech;speakLine(speech.text,speech.level);}
@@ -68,7 +69,7 @@ function updateHUD(){
  for(const b of buttons){const id=b.dataset.skill,cd=combat.cooldowns[id]||0;b.classList.toggle('unavailable',!(available(id)||canBuffer(id)));b.querySelector('.cooldown').textContent=cd>.1?cd<1?cd.toFixed(1):String(Math.ceil(cd)):'';}
 }
 for(const [id,s] of Object.entries(ENCOUNTERS)){const option=document.createElement('option');option.value=id;option.textContent=s.label+' — '+s.description;$('#encounterSelect').append(option);}
-$('#loadEncounter').addEventListener('click',()=>{encounter=$('#encounterSelect').value;reset();});
+$('#loadEncounter').addEventListener('click',()=>{encounter=$('#encounterSelect').value;arena=encounter==='proving'?'proving':'baseline';reset();});
 $('#reset').addEventListener('click',reset);
 $('#pause').addEventListener('click',()=>{if(!ready||portrait.matches)return;paused=!paused;$('#pauseCover').hidden=!paused;keys.clear();release();last=0;syncControls();});
 $('#resume').addEventListener('click',()=>$('#pause').click());
@@ -78,7 +79,8 @@ $('#full').addEventListener('click',async()=>{try{if(document.fullscreenElement)
 function render(){renderer.begin(cam);drawWorld(renderer,elapsed,empty,false);drawEnemies(renderer,elapsed);drawAlmar(renderer,elapsed,playerPose(),{level:strainLevel(combat.v),flash:combat.flash,dead:combat.v.dead,stagger:combat.playerStagger,witness:combat.witness,witnessLift:witnessLift(combat)});if(renderer.effects)renderer.effects.collect(sink=>drawWorldEffects(sink,elapsed));renderer.end?.();if(ready&&renderer.characterStatus)setRenderer('BABYLON '+BABYLON_VERSION+' · '+renderer.characterStatus(player));drawOverlay(cam,!!renderer.software,elapsed,a=>renderer.characterHeight?.(a),!!renderer.effects);}
 function frame(ms){const raw=last?(ms-last)/1000:0,dt=Math.min(.05,raw);last=ms;
  if(inMenu){
-  if(menuDirty&&!portrait.matches&&!document.hidden){renderMenu();menuDirty=false;}
+  const animate=menu.animated&&!reducedMotion.matches&&ms-lastPreview>=50;
+  if((menuDirty||animate)&&!portrait.matches&&!document.hidden){renderMenu(ms);menuDirty=false;lastPreview=ms;}
   requestAnimationFrame(frame);return;
  }
  if(!suspended()){
@@ -103,10 +105,15 @@ async function boot(){
   $('#notice').textContent='';ready=true;reset();menuDirty=true;requestAnimationFrame(frame);return true;
  }catch(error){$('#notice').textContent='Unable to start 3D: '+error.message;$('#notice').classList.add('error');return false;}
 }
-function renderMenu(){
- renderer.begin({x:0,z:0,zoom:1,menuFrame:{eye:[8,3.6,8],target:[-3,1,-3],fov:.69}});
- drawWorld(renderer,0,empty,false);
- renderer.end?.();
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let menu=menuScene('boot'),lastPreview=0,waitingForSkins;
+function renderMenu(ms=0){
+ menu.draw(renderer,reducedMotion.matches?0:ms/1000);
+ // Newly cloned skins may finish compiling after the first static frame.
+ if(menu.animated&&reducedMotion.matches&&menu!==waitingForSkins&&renderer.scene){
+  const pending=waitingForSkins=menu;
+  renderer.scene.executeWhenReady(()=>{if(menu===pending)menuDirty=true;});
+ }
 }
 function setMenu(open){
  inMenu=open;last=0;menuDirty=true;
@@ -115,11 +122,11 @@ function setMenu(open){
 }
 identity({
  ready:boot(),
- preview(){menuDirty=true;},
+ preview(screen,config){menu=menuScene(screen,config);menuDirty=true;},
  start(config){
   setMenu(false);
   if(!ready)return;
-  encounter=config.encounter;
+  encounter=config.encounter;arena=config.arena;
   reset();
  },
  exit(){

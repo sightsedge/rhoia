@@ -1,5 +1,9 @@
 # RHOIA changelog
 
+## 0.0.12b — Free Play
+- Choose Almar, one of two arena layouts and one of eight existing lineups. Inspect the live models, edit the review, then launch with the gong transition. Pause can return to the main menu.
+- Arena selection controls props and the physics tools independently of the lineup. The original pause picker retains the bundled encounter presets.
+
 ## 0.0.12a — Identity
 - SES V4, ARNAGA reveal, circular menu, Settings and Credits. Local Cinzel and The Weight of Knowledge, separate persistent levels for music and effects. Free Play opens the baseline encounter at this checkpoint.
 

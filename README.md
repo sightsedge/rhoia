@@ -1,7 +1,13 @@
 # RHOIA
 Mobile-first action RPG prototype by Sight's Edge.
 
-Current development build: **0.0.11d.3** (Sovereignty).
+Current development build: **0.0.12b** (Identity & Free Play).
+
+Tap to begin in landscape. After the studio splash and title, swipe to move through the menu, tap a neighboring row to focus it, or tap the center to confirm. Arrow keys, Enter and Escape also work. Audio settings persist on the device. A browser that blocks music at startup can resume it on the next tap.
+
+Free Play pairs Almar with either the original stone arena or its reactive Proving Grounds layout and any registered enemy lineup. Three Swordsmen and Four Archetypes are the display names for the original baseline and proving presets. Tap an item on Review Encounter to change it. Restart keeps the chosen configuration. The pause picker still loads the original presets with their default layouts. Main Menu returns to the last Free Play choices.
+
+The identity artwork, SES V4, Cinzel, menu effects and a browser-compatible MP3 of the supplied theme are under `assets/identity/`. The existing engine and loader use their original CDNs. The menu and combat share one renderer and use separate actors. The menu suspends simulation and releases gameplay input. The frontend emits `arnaga:launch` with `{character, arena, encounter}` IDs after a successful handoff.
 
 ## Run locally
 Serve the repository root over HTTP, e.g. `python -m http.server 8000`, then open http://localhost:8000. Do not open index.html as a local file: ES modules require HTTP on most browsers.

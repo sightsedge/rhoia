@@ -16,7 +16,7 @@ export class Wheel {
     element.replaceChildren(...this.nodes);
     let drag = null;
     element.onpointerdown = (e) => {
-      if (!e.isPrimary || e.button !== 0 || drag) return;
+      if (!e.isPrimary || e.button !== 0 || drag || this.moving) return;
       e.preventDefault();
       element.setPointerCapture(e.pointerId);
       drag = {
@@ -81,6 +81,7 @@ export class Wheel {
     if (n < 2 || this.moving) return;
     this.index = (this.index + d + n) % n;
     const keyboard = this.element.contains(document.activeElement);
+    if (keyboard) document.activeElement.blur();
     const recycled = this.nodes.find((row) => +row.dataset.pos === -2 * d);
     for (const row of this.nodes) {
       if (row === recycled) continue;

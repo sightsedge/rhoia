@@ -102,7 +102,7 @@ body.front {
   object-fit: contain;
   opacity: 0.19;
   pointer-events: none;
-  transition: opacity 0.4s;
+  transition: opacity 0.31s;
 }
 #frontend[data-screen='title'] #shade {
   background: radial-gradient(ellipse at 50% 45%, #17140996, #080808ed);
@@ -200,7 +200,7 @@ body.front {
   left: var(--left);
   top: 27%;
   width: 45%;
-  height: max(144px, min(54vh, calc(73% - 48px - var(--bottom))));
+  height: max(145px, min(54vh, calc(73% - 48px - var(--bottom))));
   overflow: hidden;
   touch-action: none;
 }
@@ -390,4 +390,134 @@ body.front {
   padding: 10px;
   background: #080808;
   color: #efcf8b;
+}
+#frontend[data-screen='select'] #diagram {
+  opacity: 0;
+}
+#frontend[data-screen='select'] #shade {
+  background:
+    linear-gradient(90deg, #080808ee 0%, #080808c9 39%, transparent 68%),
+    linear-gradient(transparent 55%, #080808d8 80%);
+}
+#steps {
+  position: absolute;
+  right: var(--right);
+  top: 8%;
+  color: var(--brass);
+  font: 500 clamp(12px, 1.6vw, 19px) var(--display);
+  letter-spacing: 0.16em;
+}
+#frontend #select-wheel .slot {
+  font-size: clamp(13px, min(2.1vw, 4.8vh), 24px);
+  letter-spacing: 0;
+}
+#frontend #select-wheel .slot[data-pos='0'] {
+  font-size: clamp(15px, min(2.72vw, 6.2vh), 32px);
+}
+#preview {
+  position: absolute;
+  left: 52%;
+  right: 6%;
+  top: 66%;
+  text-align: center;
+  text-shadow: 0 1px 5px black;
+}
+#frontend #preview h2 {
+  font-size: min(2.65vw, 5.4vh, 32px);
+}
+#frontend #preview p {
+  margin: 0.3em 0;
+  font-size: clamp(10px, 1.48vw, 17px);
+}
+#frontend[data-screen='review'] #shade {
+  background: #080808ba;
+}
+#frontend[data-screen='review'] #diagram {
+  opacity: 0.08;
+}
+#review-items {
+  position: absolute;
+  inset: 27% var(--right) 21% var(--left);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2.4%;
+}
+#frontend #review-items button {
+  padding: 3vh 1vw;
+  text-align: left;
+  border-block: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  letter-spacing: 0;
+  background: #08080848;
+}
+#review-items span {
+  color: var(--brass);
+  font-size: clamp(10px, 1.4vw, 16px);
+  letter-spacing: 0.12em;
+}
+#review-items strong {
+  font: 500 min(2.65vw, 5.75vh, 32px)/1.14 var(--display);
+  margin-top: 2vh;
+}
+#frontend #review-items p {
+  font: clamp(10px, min(1.55vw, 3.5vh), 17px) system-ui;
+  line-height: 1.25;
+  margin: 1vh 0;
+}
+#review-items span:last-child {
+  margin-top: auto;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 2px;
+}
+@media (max-height: 320px) {
+  #frontend #review-items button {
+    padding: 1vh 1vw;
+  }
+  #review-items strong {
+    margin-top: 1vh;
+  }
+}
+
+#frontend[data-screen='select'] #shade:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 73% 42%, #b99d681e, transparent 46%);
+}
+#frontend #select[data-stage='arena'] #preview {
+  background: radial-gradient(ellipse, #08080895, transparent 75%);
+}
+#frontend #preview p {
+  line-height: 1.22;
+}
+
+@media (max-height: 330px) {
+  #frontend #preview p {
+    font-size: 10px;
+  }
+  #frontend #preview h2 {
+    margin: 0;
+  }
+  #preview {
+    top: 63%;
+  }
+  #frontend footer span {
+    letter-spacing: 0.065em;
+  }
+}
+
+#curtain {
+  display: grid;
+  place-items: center;
+  color: var(--brass);
+  font: 500 16px var(--display);
+  letter-spacing: 0.12em;
+}
+#pause {
+  font-family: Cinzel, Georgia, serif;
+}
+
+#frontend.changing-title #diagram {
+  opacity: 0;
 }

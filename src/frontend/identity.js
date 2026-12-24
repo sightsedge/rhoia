@@ -1,3 +1,4 @@
+import { freePlay } from './free-play.js';
 import { Wheel } from './wheel.js';
 import { bindVolumes, cue, fadeMusic, levels, music, unlock } from './audio.js';
 const $ = (id) => document.getElementById(id);
@@ -36,24 +37,22 @@ export function identity({ ready, start, exit, preview }) {
     },
     () => {
       if (busy) return;
-      if (main.index === 0)
-        launch({
-          character: 'almar',
-          arena: 'baseline',
-          encounter: 'baseline',
-        });
-      else {
-        cue('confirm');
-        show(['', 'settings', 'credits'][main.index]);
-      }
+      cue('confirm');
+      if (main.index === 0) play.open(0);
+      else show(['', 'settings', 'credits'][main.index]);
     },
   );
   describe(0);
+  const play = freePlay({ show, launch, preview });
   async function show(id, prepare) {
     if (busy) return;
     busy = true;
     const previous = $(current);
     root.inert = true;
+    if (current === 'title' || id === 'title') {
+      root.classList.remove('reveal');
+      root.classList.add('changing-title');
+    }
     if (current !== 'combat' && previous && !previous.hidden) {
       await animate(
         previous,
@@ -65,9 +64,10 @@ export function identity({ ready, start, exit, preview }) {
     root.classList.remove('reveal');
     current = id;
     root.dataset.screen = id;
+    root.classList.remove('changing-title');
     activeWheel = id === 'main' ? main : null;
-    prepare?.();
-    preview(id);
+    if (id !== 'select') preview(id);
+    if (prepare) activeWheel = prepare();
     const next = $(id);
     next.hidden = false;
     await animate(
@@ -88,6 +88,7 @@ export function identity({ ready, start, exit, preview }) {
   function back() {
     if (busy || current === 'title' || current === 'boot') return;
     cue('return');
+    if (current === 'select' || current === 'review') return play.back(current);
     show(current === 'main' ? 'title' : 'main');
   }
   for (const b of root.querySelectorAll('[data-back]')) b.onclick = back;
@@ -162,7 +163,11 @@ export function identity({ ready, start, exit, preview }) {
     fadeMusic(reduced.matches ? 0 : 0.85);
     await animate(curtain, [{ opacity: 0 }, { opacity: 1 }], 900);
     music(false);
-    if (!(await ready)) {
+    const waiting = setTimeout(() => ($('loadingArena').hidden = false), 350);
+    const available = await ready;
+    clearTimeout(waiting);
+    $('loadingArena').hidden = true;
+    if (!available) {
       busy = false;
       root.inert = false;
       curtain.hidden = true;
@@ -193,6 +198,7 @@ export function identity({ ready, start, exit, preview }) {
   }
   $('toMenu').onclick = () => leave('main');
   window.ARNAGAFrontend = {
+    getConfig: play.getConfig,
     showMenu: () => leave('main'),
     showTitle: () => leave('title'),
   };

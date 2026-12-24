@@ -21,8 +21,10 @@ const theme = new Audio(new URL('theme.mp3', base));
 theme.loop = true;
 theme.preload = 'auto';
 function setLevels() {
-  if (musicBus) musicBus.gain.value = levels.music;
-  else theme.volume = levels.music;
+  if (musicBus) {
+    musicBus.gain.cancelScheduledValues(0);
+    musicBus.gain.setValueAtTime(levels.music, context.currentTime);
+  } else theme.volume = levels.music;
   if (effectsBus) effectsBus.gain.value = levels.effects;
 }
 export function unlock() {
