@@ -55,7 +55,7 @@ export class BabylonRenderer {
   begin(cam){
     const w=Math.max(1,this.canvas.clientWidth),h=Math.max(1,this.canvas.clientHeight);
     if(w!==this.width||h!==this.height){this.width=w;this.height=h;this.engine.resize();}
-    const frame=cameraFrame(cam,w/h);
+    const frame=cam.menuFrame??cameraFrame(cam,w/h);
     this.camera.fov=frame.fov;
     this.camera.position.set(...frame.eye);
     this.camera.setTarget(new this.B.Vector3(...frame.target));

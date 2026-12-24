@@ -1,5 +1,8 @@
 # RHOIA changelog
 
+## 0.0.12a — Identity
+- SES V4, ARNAGA reveal, circular menu, Settings and Credits. Local Cinzel and The Weight of Knowledge, separate persistent levels for music and effects. Free Play opens the baseline encounter at this checkpoint.
+
 ## 0.0.11d.3 — Sovereignty
 - Unlimited manual Dominance commands within Witness; qualifying player kills of Arnaga users extend remaining time by 2s each, uncapped. Timer HUD and gold extension feedback.
 - 3Hz low-amplitude camera oscillation during each Dominance cast; subtle body-following champagne aura throughout Witness. Continuous sword trajectory unchanged.
