@@ -1,11 +1,13 @@
 // Temporary device-generated voice, not recorded Almar dialogue.
 let enabled=true,armed=false;
 const b=document.querySelector('#voice');
+try { enabled = localStorage.getItem('arnaga.voice') !== 'off'; } catch {}
 function available(){return 'speechSynthesis' in window&&typeof SpeechSynthesisUtterance==='function';}
-function update(){b.textContent=available()?(enabled?'VOICE ON':'VOICE OFF'):'VOICE N/A';b.setAttribute('aria-pressed',String(enabled&&available()));}
+function update(){b.disabled=!available();b.textContent=available()?(enabled?'On':'Off'):'N/A';b.setAttribute('aria-pressed',String(enabled&&available()));}
 function arm(){armed=true;document.removeEventListener('pointerdown',arm,true);}
 document.addEventListener('pointerdown',arm,true);
-b.addEventListener('click',()=>{enabled=!enabled;if(!enabled)stopVoice();update();});
+b.addEventListener('click',()=>{enabled=!enabled;if(!enabled)stopVoice();update();
+ try { localStorage.setItem('arnaga.voice', enabled?'on':'off'); } catch {}});
 export function stopVoice(){if(available())window.speechSynthesis.cancel();}
 export function speakLine(line,level){
  if(!armed||!enabled||!available())return;

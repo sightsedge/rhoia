@@ -14,6 +14,9 @@ export class Wheel {
       return row;
     });
     element.replaceChildren(...this.nodes);
+    // A compatibility click after a touch release could activate a newly
+    // opened dialog behind the finger. Pointer events handle taps directly.
+    element.ontouchstart = (event) => event.preventDefault();
     let drag = null;
     element.onpointerdown = (e) => {
       if (!e.isPrimary || e.button !== 0 || drag || this.moving) return;
@@ -67,18 +70,31 @@ export class Wheel {
     row.style.setProperty('--pos', p);
     row.tabIndex = p === 0 ? 0 : -1;
     row.setAttribute('aria-hidden', Math.abs(p) > 1 || (n === 1 && p !== 0));
-    const label = this.labels[(this.index + p + 2 * n) % n];
-    if (row.textContent !== label) row.textContent = label;
+    row.setAttribute('aria-current', String(p === 0));
+    const item = this.labels[(this.index + p + 2 * n) % n];
+    const label = typeof item === 'string' ? item : item.label;
+    if (row.dataset.label === label) return;
+    row.dataset.label = label;
+    row.textContent = label;
+    if (item.badge) {
+      const badge = document.createElement('small');
+      badge.textContent = item.badge;
+      row.append(badge);
+    }
+  }
+  reset() {
+    this.index = 0;
+    this.nodes.forEach((row, i) => this.paint(row, i - 2));
   }
   pick(row) {
-    if (this.moving) return;
+    if (this.moving || this.element.closest('[inert]')) return;
     const p = Number(row.dataset.pos);
     if (!p) this.confirm();
     else if (Math.abs(p) === 1) this.step(p);
   }
   step(d) {
     const n = this.labels.length;
-    if (n < 2 || this.moving) return;
+    if (n < 2 || this.moving || this.element.closest('[inert]')) return;
     this.index = (this.index + d + n) % n;
     const keyboard = this.element.contains(document.activeElement);
     if (keyboard) document.activeElement.blur();

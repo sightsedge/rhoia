@@ -64,6 +64,10 @@ export function music(on) {
     unlock();
   } else theme.pause();
 }
+export function resetMusic() {
+  music(false);
+  theme.currentTime = 0;
+}
 export function fadeMusic(seconds) {
   if (!musicBus) return;
   const t = context.currentTime;
@@ -99,10 +103,14 @@ export function bindVolumes() {
     const input = document.getElementById(key);
     input.value = Math.round(levels[key] * 100);
     const output = input.nextElementSibling;
-    output.value = input.value + '%';
+    const paint = () => {
+      output.value = input.value + '%';
+      input.style.setProperty('--fill', output.value);
+    };
+    paint();
     input.oninput = () => {
       levels[key] = input.valueAsNumber / 100;
-      output.value = input.value + '%';
+      paint();
       setLevels();
       try {
         localStorage.setItem('arnaga.' + key, String(levels[key]));

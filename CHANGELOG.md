@@ -1,5 +1,12 @@
 # RHOIA changelog
 
+## 0.0.12c — Title, main menu and pause
+
+- The hand-drawn diagram and ARNAGA lettering enter and withdraw separately over the Campaign castle. The diagram idles behind the carousel. Each selection has its own landscape or interior.
+- Campaign opens a development notice. Confirming Quit returns to the screen before the studio splash, clears Free Play choices and preserves audio settings.
+- Pause keeps the encounter frozen while you browse illustrated combos, skills, movement, recovery and shared Settings. Debug groups the encounter presets, restart, fullscreen, diagnostics and Proving Grounds tools.
+- Leaving an encounter now asks for confirmation and restores Free Play focus. Back returns to the same pause menu.
+
 ## 0.0.12b — Free Play
 - Choose Almar, one of two arena layouts and one of eight existing lineups. Inspect the live models, edit the review, then launch with the gong transition. Pause can return to the main menu.
 - Arena selection controls props and the physics tools independently of the lineup. The original pause picker retains the bundled encounter presets.

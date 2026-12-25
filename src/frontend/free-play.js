@@ -75,5 +75,10 @@ export function freePlay({ show, launch, preview }) {
   }
   $('select-next').onclick = advance;
   $('launch').onclick = () => launch(getConfig());
-  return { open, back, getConfig };
+  function reset() {
+    Object.assign(config, newSelection());
+    index = 0;
+    editing = false;
+  }
+  return { open, back, getConfig, reset };
 }

@@ -1,6 +1,15 @@
 import { ENCOUNTERS } from '../enemy-types.js';
 import { CHARACTER_ROLES } from '../character-state.js';
 import { PROVING_LAYOUT } from '../prop-definitions.js';
+
+export const menuItems = [
+  { label: 'Campaign', badge: 'Coming Soon', scene: 'campaign' },
+  { label: 'Free Play', scene: 'free' },
+  { label: 'Settings', scene: 'settings' },
+  { label: 'Credits', scene: 'credits' },
+  { label: 'Quit', scene: 'quit' },
+];
+
 export const stages = [
   {
     key: 'character',

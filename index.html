@@ -1,5 +1,5 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#101916"><title>A Rhoian Account · ARNAGA 0.0.12b</title><style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101916;color:#e1d9c4;font-family:system-ui,-apple-system,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}body{position:fixed;inset:0}#scene{position:absolute;inset:0;width:100%;height:100%;display:block}.hud{position:absolute;pointer-events:none;z-index:1}#identity{top:max(14px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));text-shadow:0 2px 6px #0d1511}h1{font:600 clamp(23px,4.3vw,38px)/1 Georgia,serif;letter-spacing:.26em;margin:0 0 6px;color:#e8dec4}small{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:#c0b599}#missionBox{top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);text-align:center;max-width:40%;text-shadow:0 2px 5px #0b100d}#mission{font-size:11px;color:#d8d1bd;line-height:1.35}#progress{font-size:10px;color:#c9b37e;letter-spacing:.15em}.pips{display:flex;justify-content:center;gap:7px;margin:5px 0}.pip{width:7px;height:7px;transform:rotate(45deg);background:#76684d;border:1px solid #d5bc82}.pip.done{background:#86bf9a;border-color:#b9e0b9}#buttons{right:max(12px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));display:flex;gap:5px;pointer-events:auto}button{font:600 9px system-ui;letter-spacing:.10em;background:#101915dc;border:1px solid #777962;color:#dcd0ac;border-radius:5px;padding:10px 9px;touch-action:manipulation;cursor:pointer}button:active{background:#565641}#moveZone{position:absolute;z-index:2;left:0;top:25%;width:55%;bottom:0;touch-action:none;pointer-events:auto}#stick{position:absolute;z-index:3;left:max(24px,env(safe-area-inset-left));bottom:max(23px,env(safe-area-inset-bottom));width:clamp(120px,32vh,180px);aspect-ratio:1;border-radius:50%;background:#111b17a8;border:1px solid #b2b29a77;display:grid;place-items:center;touch-action:none;pointer-events:none;opacity:.62}#stick.anchored{left:var(--stick-x);top:var(--stick-y);bottom:auto;transform:translate(-50%,-50%)}#stick.active{opacity:1}#stick::before{content:'';position:absolute;inset:14%;border:1px solid #a9a58a44;border-radius:50%}#knob{width:43%;aspect-ratio:1;border-radius:50%;background:#c6bea444;border:1px solid #dbd1b3b0;box-shadow:0 3px 10px #060e0a99;pointer-events:none}#stats{right:max(18px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));text-align:right;text-shadow:0 2px 5px #000}#stats strong{font-size:18px;font-weight:400;color:#e2d6b8}#fps{font-size:10px;color:#a7b2a0}#notice{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);font-size:12px;text-align:center;color:#e4d5b2;pointer-events:none}.error{top:42%;bottom:auto;background:#151b18;padding:18px;border:1px solid #ad7367;width:80%;max-width:380px}#pauseCover{position:absolute;inset:0;background:#0c1410bf;display:grid;place-content:center;z-index:4;text-align:center}#pauseCover[hidden]{display:none}#pauseCover h2{font:400 32px Georgia;letter-spacing:.16em}#rotate{display:none}@media(orientation:portrait){#rotate{display:block;position:absolute;left:50%;bottom:21px;transform:translateX(-50%);font-size:9px;letter-spacing:.09em;text-align:center;color:#d4c4a5;max-width:42%}#missionBox{top:74px;max-width:75%;width:80%}#stick{width:clamp(120px,26vw,150px)}#buttons{gap:3px}button{padding:10px 7px}}@media(max-height:350px){#identity{top:9px}#buttons{top:8px}#missionBox{top:8px}#stick{bottom:22px}h1{font-size:22px}} 
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#101916"><title>A Rhoian Account · ARNAGA 0.0.12c</title><style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101916;color:#e1d9c4;font-family:system-ui,-apple-system,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}body{position:fixed;inset:0}#scene{position:absolute;inset:0;width:100%;height:100%;display:block}.hud{position:absolute;pointer-events:none;z-index:1}#identity{top:max(14px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));text-shadow:0 2px 6px #0d1511}h1{font:600 clamp(23px,4.3vw,38px)/1 Georgia,serif;letter-spacing:.26em;margin:0 0 6px;color:#e8dec4}small{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:#c0b599}#missionBox{top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);text-align:center;max-width:40%;text-shadow:0 2px 5px #0b100d}#mission{font-size:11px;color:#d8d1bd;line-height:1.35}#progress{font-size:10px;color:#c9b37e;letter-spacing:.15em}.pips{display:flex;justify-content:center;gap:7px;margin:5px 0}.pip{width:7px;height:7px;transform:rotate(45deg);background:#76684d;border:1px solid #d5bc82}.pip.done{background:#86bf9a;border-color:#b9e0b9}#buttons{right:max(12px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));display:flex;gap:5px;pointer-events:auto}button{font:600 9px system-ui;letter-spacing:.10em;background:#101915dc;border:1px solid #777962;color:#dcd0ac;border-radius:5px;padding:10px 9px;touch-action:manipulation;cursor:pointer}button:active{background:#565641}#moveZone{position:absolute;z-index:2;left:0;top:25%;width:55%;bottom:0;touch-action:none;pointer-events:auto}#stick{position:absolute;z-index:3;left:max(24px,env(safe-area-inset-left));bottom:max(23px,env(safe-area-inset-bottom));width:clamp(120px,32vh,180px);aspect-ratio:1;border-radius:50%;background:#111b17a8;border:1px solid #b2b29a77;display:grid;place-items:center;touch-action:none;pointer-events:none;opacity:.62}#stick.anchored{left:var(--stick-x);top:var(--stick-y);bottom:auto;transform:translate(-50%,-50%)}#stick.active{opacity:1}#stick::before{content:'';position:absolute;inset:14%;border:1px solid #a9a58a44;border-radius:50%}#knob{width:43%;aspect-ratio:1;border-radius:50%;background:#c6bea444;border:1px solid #dbd1b3b0;box-shadow:0 3px 10px #060e0a99;pointer-events:none}#stats{right:max(18px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));text-align:right;text-shadow:0 2px 5px #000}#stats strong{font-size:18px;font-weight:400;color:#e2d6b8}#fps{font-size:10px;color:#a7b2a0}#notice{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);font-size:12px;text-align:center;color:#e4d5b2;pointer-events:none}.error{top:42%;bottom:auto;background:#151b18;padding:18px;border:1px solid #ad7367;width:80%;max-width:380px}#rotate{display:none}@media(orientation:portrait){#rotate{display:block;position:absolute;left:50%;bottom:21px;transform:translateX(-50%);font-size:9px;letter-spacing:.09em;text-align:center;color:#d4c4a5;max-width:42%}#missionBox{top:74px;max-width:75%;width:80%}#stick{width:clamp(120px,26vw,150px)}#buttons{gap:3px}button{padding:10px 7px}}@media(max-height:350px){#identity{top:9px}#buttons{top:8px}#missionBox{top:8px}#stick{bottom:22px}h1{font-size:22px}}
 
 #combatOverlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
 #vitals{top:clamp(70px,19vh,100px);left:max(16px,env(safe-area-inset-left));width:clamp(110px,21vw,175px);font-size:10px;letter-spacing:.08em;text-shadow:0 1px 4px #000}
@@ -23,7 +23,7 @@
 #cancelAim{position:absolute;right:max(24px,env(safe-area-inset-right));top:24%;width:clamp(48px,14vh,72px);aspect-ratio:1;border:1px solid #e6a79e;border-radius:50%;background:#472720c9;color:#ffcfbf;z-index:4;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:30px;line-height:1;pointer-events:none}
 #cancelAim small{font-size:8px;margin-top:3px;color:inherit}#cancelAim.over{background:#9a3f32}#aimTip{position:absolute;top:17%;left:50%;transform:translateX(-50%);z-index:4;color:#d4f3ed;font-size:11px;text-shadow:0 2px 4px #000;pointer-events:none;text-align:center}
 #aimStick[hidden],#cancelAim[hidden],#aimTip[hidden],#hpRow[hidden]{display:none}
-#pauseCover{z-index:6}#notice{z-index:5}
+#notice{z-index:5}
 @media(orientation:portrait){#skillCluster{--s:45px;width:180px;height:155px}#vitals{top:110px}#aimTip{top:24%}}
 
 #vitals{top:clamp(65px,19vh,105px);left:max(16px,env(safe-area-inset-left));width:clamp(90px,14vw,120px);z-index:4;display:flex;flex-direction:column;align-items:center;gap:2px}
@@ -54,7 +54,7 @@
 /* Gameplay HUD — developer diagnostics and settings live only in pause. */
 #moveZone{width:50%}#panZone{position:absolute;z-index:2;left:50%;right:0;top:0;height:var(--pan-height,0px);bottom:auto;touch-action:none}
 #buttons{z-index:4;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right))}
-#pause{width:44px;height:44px;border-radius:9px;padding:0;font-size:19px;font-weight:600}
+#pause{width:48px;height:48px;border-radius:9px;padding:0;font-size:19px;font-weight:600}
 #vitals{top:max(10px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));width:clamp(82px,12vw,110px)}
 #strainDiamond{width:clamp(76px,24vh,100px);height:clamp(76px,24vh,100px)}
 #combatMessage{max-width:105px;min-height:0}
@@ -71,15 +71,6 @@
 #skillCluster button[data-skill=witness]{right:0;bottom:calc(1.28*var(--s) + var(--g))}
 #skillCluster button[data-skill=dodge]{right:calc(1.28*var(--s) + var(--g));bottom:calc(.14*var(--s));width:var(--s);height:var(--s)}
 #aimTip{top:14%;font-size:10px}#cancelAim{top:16%}
-#pauseCover{z-index:8;background:#0b1511e8;padding:12px;overflow:auto;place-items:center;place-content:normal}
-#pausePanel{width:min(440px,94vw);margin:auto;padding:12px 18px;text-align:center}
-#pausePanel h1{font-size:clamp(28px,9vh,54px);margin:0 0 8px;letter-spacing:.28em}
-#pausePanel h2{font:500 13px system-ui;letter-spacing:.23em;margin:12px 0;color:#c9bd9e}
-#pauseStats{font-size:10px;color:#999e8d;letter-spacing:.08em;margin-top:8px}
-#pauseActions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#pauseActions button{min-height:43px;padding:8px;font-size:10px}
-#pauseActions #resume{background:#4e5847;border-color:#c5b68f}
-#controlsHint{font-size:10px;line-height:1.6;color:#aaa990;margin-top:11px}
 @media(orientation:portrait){#skillCluster{--s:clamp(47px,14vw,61px);--g:7px}#vitals{top:max(10px,env(safe-area-inset-top))}#missionBox{top:14px;max-width:38%;width:auto}#aimTip{top:20%}}
 
 #rotate{display:none;position:fixed;inset:0;transform:none;z-index:30;max-width:none;width:100%;height:100%;background:#101916;place-content:center;justify-items:center;gap:16px;text-align:center;font:600 13px system-ui;letter-spacing:.14em;color:#e5d8ba;touch-action:none}
@@ -98,12 +89,9 @@
 #reflexTimer{display:block;width:100%;height:100%;background:#e4d6a6}
 body.reflexActive #skillCluster,body.reflexActive #stick,body.reflexActive #vitals{opacity:.28}
 body.reflexActive #buttons{z-index:7}
-#pauseCover{z-index:12}
 
 #attackStage{position:absolute;top:9%;right:13%;font:600 clamp(9px,2.7vh,13px) Georgia,serif;color:#e6cc9d;letter-spacing:.02em}
 #skillCluster button[data-stage="3"]{border-color:#e6bf7b;box-shadow:0 0 12px #d8ae6750}
-#pauseActions #sfx{grid-column:1/-1}
-#encounterPicker{display:grid;grid-template-columns:1fr auto;gap:5px;margin:8px 0 12px;text-align:left}#encounterPicker label{grid-column:1/-1;font:600 9px system-ui;letter-spacing:.18em;color:#bdb092}#encounterSelect{min-width:0;background:#18251d;color:#e5d8ba;border:1px solid #777962;border-radius:5px;font:11px system-ui;padding:7px;min-height:36px}#loadEncounter{padding:7px;min-height:36px}#pausePanel h2{margin:7px 0}#pausePanel h1{margin-bottom:4px}
 #skillCluster button.riposte{border:2px solid #e8c980;box-shadow:0 0 15px #e8c98066}
 /* Composure: enlarge the touch control and animate beyond the thumb. */
 #vitals{top:max(22px,env(safe-area-inset-top));left:max(19px,env(safe-area-inset-left));width:clamp(109px,17vw,144px);gap:5px}
@@ -161,56 +149,276 @@ body.recoveryActive #stick,body.recoveryActive #vitals{opacity:.42}
 #witnessVignette{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0;background:radial-gradient(ellipse at 50% 48%,transparent 18%,#16150c44 50%,#060805e8 100%);}
 </style><link rel="stylesheet" href="./src/frontend/identity.css">
 <link rel="preload" href="./assets/identity/cinzel.woff2" as="font" type="font/woff2" crossorigin>
-</head><body class="front"><canvas id="scene" aria-label="Rhoia 3D arena"></canvas><div id="gameplay" inert><div id="witnessVignette" aria-hidden="true"></div><div id="missionBox" class="hud"><div id="mission">0 / 3</div><div id="progress" hidden></div></div><div id="buttons" class="hud"><button id="pause" aria-label="Pause game">II</button></div><div id="panZone" aria-label="Drag to look around"></div><div id="moveZone" aria-label="Touch and drag to move"></div><div id="stick" aria-hidden="true"><div id="knob"></div></div><div id="vitals" class="hud"><button id="strainDiamond" data-skill="focus" type="button" aria-label="Refocus, Strain level I"><svg viewBox="0 0 100 100" aria-hidden="true"><g id="refocusRings"><path d="M50 -9L109 50L50 109L-9 50Z"/><path d="M50 -19L119 50L50 119L-19 50Z"/></g><path class="diamondBase" d="M50 5L95 50L50 95L5 50Z"/><path class="diamondInner" d="M50 13L87 50L50 87L13 50Z"/><path id="diamondProgress" d="M50 5L95 50L50 95L5 50Z" pathLength="100" stroke-dasharray="0 100"/><path id="diamondChannel" d="M50 16L84 50L50 84L16 50Z" pathLength="100" stroke-dasharray="0 100"/><path id="diamondCracks" d="M43 12L56 33L43 51L59 66L46 87M12 47L31 57L43 51L71 34L83 42"/><g id="witnessDecor"><path d="M50 -7L107 50L50 107L-7 50Z" stroke-dasharray="2 4"/><path d="M50 17L83 50L50 83L17 50Z"/><g transform="rotate(0 50 50)"><path d="M40 5L50 -6L60 5M45 -1L50 -12L55 -1M36 13L29 20M64 13L71 20"/></g><g transform="rotate(90 50 50)"><path d="M40 5L50 -6L60 5M45 -1L50 -12L55 -1M36 13L29 20M64 13L71 20"/></g><g transform="rotate(180 50 50)"><path d="M40 5L50 -6L60 5M45 -1L50 -12L55 -1M36 13L29 20M64 13L71 20"/></g><g transform="rotate(270 50 50)"><path d="M40 5L50 -6L60 5M45 -1L50 -12L55 -1M36 13L29 20M64 13L71 20"/></g></g><path id="witnessProgress" d="M50 5L95 50L50 95L5 50Z" pathLength="100" stroke-dasharray="100 100"/><g id="witnessEye"><path d="M25 50Q50 24 75 50Q50 76 25 50Z"/><circle cx="50" cy="50" r="10"/><path d="M50 41L54 50L50 59L46 50Z" fill="#ffe1a0"/><path d="M50 24V31M36 29L40 35M64 29L60 35"/></g><path id="witnessFractures" d="M50 5L47 17L55 28L49 36M95 50L81 46L74 54M50 95L53 83L47 77M5 50L18 55L25 49"/><g id="witnessShards"><path d="M47 5L51 -3L54 8L49 13Z" transform="rotate(0 50 50)" data-angle="0"/><path d="M47 5L51 -3L54 8L49 13Z" transform="rotate(45 50 50)" data-angle="45"/><path d="M47 5L51 -3L54 8L49 13Z" transform="rotate(90 50 50)" data-angle="90"/><path d="M47 5L51 -3L54 8L49 13Z" transform="rotate(135 50 50)" data-angle="135"/><path d="M47 5L51 -3L54 8L49 13Z" transform="rotate(180 50 50)" data-angle="180"/><path d="M47 5L51 -3L54 8L49 13Z" transform="rotate(225 50 50)" data-angle="225"/><path d="M47 5L51 -3L54 8L49 13Z" transform="rotate(270 50 50)" data-angle="270"/><path d="M47 5L51 -3L54 8L49 13Z" transform="rotate(315 50 50)" data-angle="315"/></g><text id="diamondRoman" x="50" y="54">I</text><text id="diamondLabel" class="diamondLabel" x="50" y="67" style="font-size:4.7px">HOLD TO REFOCUS</text></svg><span class="cooldown"></span></button><div id="strainText">STABLE</div><div id="hpRow" hidden><span id="hpText">HP 100 / 100</span><div class="meter"><i id="hpFill"></i></div></div><div id="combatMessage" aria-live="polite"></div></div><canvas id="combatOverlay" aria-hidden="true"></canvas><div id="skillCluster" aria-label="Combat controls"><button type="button" data-skill="attack" aria-label="ATTACK"><span id="attackStage" aria-hidden="true">I</span><b>⚔</b><small>PIERCE</small><span class="cooldown"></span></button><button type="button" data-skill="stay" aria-label="Stay · Auto Lock · 25 Arnaga"><b>I</b><small>STAY</small><span class="cooldown"></span></button><button type="button" data-skill="makeWay" aria-label="Make Way · Self-Cast · 55 Arnaga"><b>II</b><small>MAKE WAY</small><span class="cooldown"></span></button><button type="button" data-skill="witness" aria-label="Witness · Strain IV"><b>III</b><small>WITNESS</small><span class="cooldown"></span></button><button type="button" data-skill="dodge" aria-label="DODGE"><b>↝</b><small>DODGE</small><span class="cooldown"></span></button></div><div id="aimStick" hidden><i></i></div><div id="cancelAim" hidden>×<small>CANCEL</small></div><div id="aimTip" hidden></div><div id="notice" role="status">Initializing 3D…</div><div id="reflexCover" hidden aria-label="Arnaga Reflex swipe area"><div id="reflexSwipeZone" aria-label="Swipe with right thumb"></div><div id="reflexPrompt" hidden><small>ARNAGA REFLEX</small><div id="reflexArrow"></div><div id="reflexLabel"></div><div id="reflexTrack"><i id="reflexTimer"></i></div></div></div><div id="recoveryCover" hidden data-result="pending" aria-label="Ragdoll Recovery"><div id="recoveryStatus">WATCH THE PATTERN</div><svg id="recoveryTrace" viewBox="-5 -5 110 110" aria-label="Trace pattern"><path class="recoveryFrame" d="M50 10L90 50L50 90L10 50Z"/><path class="recoveryInner" d="M50 17L83 50L50 83L17 50Z"/><polyline points=""/><g data-corner="0"><circle class="recoveryHit" cx="50" cy="10" r="14"/><circle class="recoveryNode" cx="50" cy="10" r="8.5"/><text x="50" y="12.6"></text></g><g data-corner="1"><circle class="recoveryHit" cx="90" cy="50" r="14"/><circle class="recoveryNode" cx="90" cy="50" r="8.5"/><text x="90" y="52.6"></text></g><g data-corner="2"><circle class="recoveryHit" cx="50" cy="90" r="14"/><circle class="recoveryNode" cx="50" cy="90" r="8.5"/><text x="50" y="92.6"></text></g><g data-corner="3"><circle class="recoveryHit" cx="10" cy="50" r="14"/><circle class="recoveryNode" cx="10" cy="50" r="8.5"/><text x="10" y="52.6"></text></g></svg><div id="recoveryTrack"><i id="recoveryTimer"></i></div></div><div id="pauseCover" hidden><div id="pausePanel"><h1>ARNAGA</h1><small>0.0.12b · Free Play</small><div id="pauseStats"><span id="rendererName">ENGINE LOADING</span> · <span id="fps">— FPS</span></div><h2>PAUSED</h2><div id="encounterPicker"><label for="encounterSelect">ENCOUNTER</label><select id="encounterSelect" aria-label="Select encounter"></select><button id="loadEncounter">START ENCOUNTER</button></div><div id="physicsTools" hidden style="margin:8px 0"><small>PROVING GROUNDS · DEBUG</small><div style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin-top:5px"><button data-blast="2">BLAST II</button><button data-blast="3">BLAST III</button><button data-blast="4">BLAST IV</button><button id="colliderToggle">COLLIDERS OFF</button></div></div><div id="pauseActions"><button id="resume">RESUME</button><button id="reset">RESTART ENCOUNTER</button><button id="voice" aria-pressed="true" aria-label="Toggle provisional spoken voice">VOICE ON</button><button id="full" aria-label="Fullscreen">FULLSCREEN</button><button id="toMenu">MAIN MENU</button><button id="sfx" aria-pressed="true" aria-label="Toggle sword impact sounds">SFX ON</button></div><div id="controlsHint">Left: move · Upper right: drag to look<br>Drag Attack to select · Drag Stay to lock · Release Make Way / Witness · Hold diamond to Refocus one level</div></div></div></div>
+<link rel="preload" href="./assets/identity/scenes/campaign.webp" as="image" fetchpriority="high">
+</head><body class="front"><canvas id="scene" aria-label="Rhoia 3D arena"></canvas><div id="gameplay" inert><div id="witnessVignette" aria-hidden="true"></div><div id="missionBox" class="hud"><div id="mission">0 / 3</div><div id="progress" hidden></div></div><div id="buttons" class="hud"><button id="pause" aria-label="Pause game" aria-haspopup="dialog">II</button></div><div id="panZone" aria-label="Drag to look around"></div><div id="moveZone" aria-label="Touch and drag to move"></div><div id="stick" aria-hidden="true"><div id="knob"></div></div><div id="vitals" class="hud"><button id="strainDiamond" data-skill="focus" type="button" aria-label="Refocus, Strain level I"><svg viewBox="0 0 100 100" aria-hidden="true"><g id="refocusRings"><path d="M50 -9L109 50L50 109L-9 50Z"/><path d="M50 -19L119 50L50 119L-19 50Z"/></g><path class="diamondBase" d="M50 5L95 50L50 95L5 50Z"/><path class="diamondInner" d="M50 13L87 50L50 87L13 50Z"/><path id="diamondProgress" d="M50 5L95 50L50 95L5 50Z" pathLength="100" stroke-dasharray="0 100"/><path id="diamondChannel" d="M50 16L84 50L50 84L16 50Z" pathLength="100" stroke-dasharray="0 100"/><path id="diamondCracks" d="M43 12L56 33L43 51L59 66L46 87M12 47L31 57L43 51L71 34L83 42"/><g id="witnessDecor"><path d="M50 -7L107 50L50 107L-7 50Z" stroke-dasharray="2 4"/><path d="M50 17L83 50L50 83L17 50Z"/><g transform="rotate(0 50 50)"><path d="M40 5L50 -6L60 5M45 -1L50 -12L55 -1M36 13L29 20M64 13L71 20"/></g><g transform="rotate(90 50 50)"><path d="M40 5L50 -6L60 5M45 -1L50 -12L55 -1M36 13L29 20M64 13L71 20"/></g><g transform="rotate(180 50 50)"><path d="M40 5L50 -6L60 5M45 -1L50 -12L55 -1M36 13L29 20M64 13L71 20"/></g><g transform="rotate(270 50 50)"><path d="M40 5L50 -6L60 5M45 -1L50 -12L55 -1M36 13L29 20M64 13L71 20"/></g></g><path id="witnessProgress" d="M50 5L95 50L50 95L5 50Z" pathLength="100" stroke-dasharray="100 100"/><g id="witnessEye"><path d="M25 50Q50 24 75 50Q50 76 25 50Z"/><circle cx="50" cy="50" r="10"/><path d="M50 41L54 50L50 59L46 50Z" fill="#ffe1a0"/><path d="M50 24V31M36 29L40 35M64 29L60 35"/></g><path id="witnessFractures" d="M50 5L47 17L55 28L49 36M95 50L81 46L74 54M50 95L53 83L47 77M5 50L18 55L25 49"/><g id="witnessShards"><path d="M47 5L51 -3L54 8L49 13Z" transform="rotate(0 50 50)" data-angle="0"/><path d="M47 5L51 -3L54 8L49 13Z" transform="rotate(45 50 50)" data-angle="45"/><path d="M47 5L51 -3L54 8L49 13Z" transform="rotate(90 50 50)" data-angle="90"/><path d="M47 5L51 -3L54 8L49 13Z" transform="rotate(135 50 50)" data-angle="135"/><path d="M47 5L51 -3L54 8L49 13Z" transform="rotate(180 50 50)" data-angle="180"/><path d="M47 5L51 -3L54 8L49 13Z" transform="rotate(225 50 50)" data-angle="225"/><path d="M47 5L51 -3L54 8L49 13Z" transform="rotate(270 50 50)" data-angle="270"/><path d="M47 5L51 -3L54 8L49 13Z" transform="rotate(315 50 50)" data-angle="315"/></g><text id="diamondRoman" x="50" y="54">I</text><text id="diamondLabel" class="diamondLabel" x="50" y="67" style="font-size:4.7px">HOLD TO REFOCUS</text></svg><span class="cooldown"></span></button><div id="strainText">STABLE</div><div id="hpRow" hidden><span id="hpText">HP 100 / 100</span><div class="meter"><i id="hpFill"></i></div></div><div id="combatMessage" aria-live="polite"></div></div><canvas id="combatOverlay" aria-hidden="true"></canvas><div id="skillCluster" aria-label="Combat controls"><button type="button" data-skill="attack" aria-label="ATTACK"><span id="attackStage" aria-hidden="true">I</span><b>⚔</b><small>PIERCE</small><span class="cooldown"></span></button><button type="button" data-skill="stay" aria-label="Stay · Auto Lock · 25 Arnaga"><b>I</b><small>STAY</small><span class="cooldown"></span></button><button type="button" data-skill="makeWay" aria-label="Make Way · Self-Cast · 55 Arnaga"><b>II</b><small>MAKE WAY</small><span class="cooldown"></span></button><button type="button" data-skill="witness" aria-label="Witness · Strain IV"><b>III</b><small>WITNESS</small><span class="cooldown"></span></button><button type="button" data-skill="dodge" aria-label="DODGE"><b>↝</b><small>DODGE</small><span class="cooldown"></span></button></div><div id="aimStick" hidden><i></i></div><div id="cancelAim" hidden>×<small>CANCEL</small></div><div id="aimTip" hidden></div><div id="notice" role="status">Initializing 3D…</div><div id="reflexCover" hidden aria-label="Arnaga Reflex swipe area"><div id="reflexSwipeZone" aria-label="Swipe with right thumb"></div><div id="reflexPrompt" hidden><small>ARNAGA REFLEX</small><div id="reflexArrow"></div><div id="reflexLabel"></div><div id="reflexTrack"><i id="reflexTimer"></i></div></div></div><div id="recoveryCover" hidden data-result="pending" aria-label="Ragdoll Recovery"><div id="recoveryStatus">WATCH THE PATTERN</div><svg id="recoveryTrace" viewBox="-5 -5 110 110" aria-label="Trace pattern"><path class="recoveryFrame" d="M50 10L90 50L50 90L10 50Z"/><path class="recoveryInner" d="M50 17L83 50L50 83L17 50Z"/><polyline points=""/><g data-corner="0"><circle class="recoveryHit" cx="50" cy="10" r="14"/><circle class="recoveryNode" cx="50" cy="10" r="8.5"/><text x="50" y="12.6"></text></g><g data-corner="1"><circle class="recoveryHit" cx="90" cy="50" r="14"/><circle class="recoveryNode" cx="90" cy="50" r="8.5"/><text x="90" y="52.6"></text></g><g data-corner="2"><circle class="recoveryHit" cx="50" cy="90" r="14"/><circle class="recoveryNode" cx="50" cy="90" r="8.5"/><text x="50" y="92.6"></text></g><g data-corner="3"><circle class="recoveryHit" cx="10" cy="50" r="14"/><circle class="recoveryNode" cx="10" cy="50" r="8.5"/><text x="10" y="52.6"></text></g></svg><div id="recoveryTrack"><i id="recoveryTimer"></i></div></div></div>
 <div id="rotate" role="status"><div class="rotateSymbol">↻</div><h1>ARNAGA</h1><div>ROTATE YOUR DEVICE</div><small>Landscape only · Gameplay paused</small></div>
 <main id="frontend" data-screen="boot">
-  <div id="shade"></div>
-  <img id="diagram" src="./assets/identity/arnaga-diagram.svg" alt="">
-  <section id="title" hidden>
-    <img class="logo" src="./assets/identity/arnaga-wordmark.svg" alt="A Rhoian Account: Arnaga">
-    <button id="enter">Tap to Enter</button>
-  </section>
-  <section id="main" hidden>
-    <img class="logo" src="./assets/identity/arnaga-wordmark.svg" alt="A Rhoian Account: Arnaga">
-    <div class="wheel" id="main-wheel" aria-label="Main menu" role="group"></div>
-    <div class="context" aria-live="polite">
-      <h2 id="main-name"></h2><p id="main-desc"></p>
+  <div id="scenery" aria-hidden="true">
+    <div id="paintings">
+      <img
+        alt=""
+        class="scape on"
+        data-pic="campaign"
+        src="./assets/identity/scenes/campaign.webp"
+        fetchpriority="high"
+      />
     </div>
-    <footer><span>Swipe to browse · Tap to select</span><button data-back>Return</button></footer>
+    <div id="veil"></div>
+  </div>
+  <div id="shade"></div>
+  <section class="screen" id="title" hidden aria-label="A Rhoian Account · Arnaga">
+    <div class="sigil" aria-hidden="true"><img src="./assets/identity/arnaga-diagram.svg" alt="" /></div>
+    <div class="name"><img src="./assets/identity/arnaga-wordmark.svg" alt="A Rhoian Account · Arnaga" /></div>
+    <button id="enter"><span class="cue">Tap to Enter</span></button>
+  </section>
+  <section id="main" class="screen" hidden aria-label="Main menu">
+    <div class="name" aria-label="A Rhoian Account · Arnaga">
+      <img src="./assets/identity/arnaga-wordmark.svg" alt="A Rhoian Account · Arnaga" />
+    </div>
+    <div id="cursor"><img src="./assets/identity/selection.svg" alt="" /></div>
+    <div id="main-wheel" role="group" aria-label="Main menu"></div>
   </section>
   <section id="select" hidden>
-    <header>Free Play<h1 id="select-title"></h1></header>
+    <header>
+      Free Play
+      <h1 id="select-title"></h1>
+    </header>
     <span id="steps"></span>
     <div class="wheel" id="select-wheel" aria-labelledby="select-title" role="group"></div>
-    <div id="preview" aria-live="polite"><h2 id="option-name"></h2><p id="option-desc"></p></div>
-    <footer><button data-back>Return</button><span>Swipe · Tap to select</span><button class="primary" id="select-next">Next</button></footer>
+    <div id="preview" aria-live="polite">
+      <h2 id="option-name"></h2>
+      <p id="option-desc"></p>
+    </div>
+    <footer>
+      <button data-back>Return</button>
+      <span>Swipe · Tap to select</span>
+      <button class="primary" id="select-next">Next</button>
+    </footer>
   </section>
   <section id="review" hidden>
-    <header>Free Play<h1>Review Encounter</h1></header>
+    <header>
+      Free Play
+      <h1>Review Encounter</h1>
+    </header>
     <div id="review-items"></div>
-    <footer><button data-back>Return</button><button class="primary" id="launch">Begin Encounter</button></footer>
+    <footer>
+      <button data-back>Return</button>
+      <button class="primary" id="launch">Begin Encounter</button>
+    </footer>
   </section>
-  <section id="settings" hidden>
-    <header>Main Menu<h1>Settings</h1></header>
-    <div class="levels">
-      <label>Music<input id="music" type="range" min="0" max="100"><output for="music"></output></label>
-      <label>Sound Effects<input id="effects" type="range" min="0" max="100"><output for="effects"></output></label>
+  <section id="settings" class="screen sub" hidden>
+    <h1>Settings</h1>
+    <img class="fleur" src="./assets/identity/divider.svg" alt="" />
+    <div id="fullMix">
+      <div id="mix">
+        <label for="music">
+          <span>Music</span>
+          <input id="music" type="range" min="0" max="100" />
+          <output for="music">55%</output>
+        </label>
+        <label for="effects">
+          <span>Sound Effects</span>
+          <input id="effects" type="range" min="0" max="100" />
+          <output for="effects">80%</output>
+        </label>
+        <div class="settings-row">
+          <span>Voice</span>
+          <button aria-label="Voice" aria-pressed="true" id="voice">On</button>
+        </div>
+      </div>
     </div>
-    <footer><button data-back>Return</button></footer>
+    <button class="gold" data-back>Back</button>
   </section>
-  <section id="credits" hidden>
-    <header>Main Menu<h1>Credits</h1></header>
-    <div class="credits">
-      <h2>Sight’s Edge Softworks</h2>
-      <p>Main theme · The Weight of Knowledge</p>
-      <p>Enemy models · Kay Lousberg (KayKit)</p>
-      <p>Cinzel · The Cinzel Project Authors</p>
+  <section id="credits" class="screen sub" hidden>
+    <h1>Credits</h1>
+    <img class="fleur" src="./assets/identity/divider.svg" alt="" />
+    <div id="creditBody">
+      <p>
+        <small>Studio</small>
+        Sight’s Edge Softworks
+      </p>
+      <p>
+        <small>Main theme</small>
+        The Weight of Knowledge
+      </p>
+      <p>
+        <small>Enemy models</small>
+        Kay Lousberg · KayKit
+      </p>
+      <p>
+        <small>Cinzel</small>
+        The Cinzel Project Authors
+      </p>
     </div>
-    <footer><button data-back>Return</button></footer>
+    <button class="gold" data-back>Back</button>
   </section>
-  <iframe id="splash" title="Sight’s Edge Softworks" src="./assets/identity/SES_splash_v4.html" allow="autoplay" tabindex="-1" hidden></iframe>
+  <iframe
+    id="splash"
+    title="Sight’s Edge Softworks"
+    src="./assets/identity/SES_splash_v4.html"
+    allow="autoplay"
+    tabindex="-1"
+    hidden
+  ></iframe>
   <section id="boot"><button id="start" disabled>Tap to Begin</button></section>
   <div id="frontError" role="alert" hidden>Unable to load the arena. Reload to retry.</div>
   <div id="curtain" hidden><span id="loadingArena" role="status" hidden>Loading arena…</span></div>
 </main>
+<div id="pauseCover" hidden>
+  <div id="band" role="dialog" aria-modal="true">
+    <section class="layer" id="soon" hidden>
+      <h1>Campaign</h1>
+      <img class="fleur" src="./assets/identity/divider.svg" alt="" />
+      <p>The campaign is in development and coming soon.</p>
+      <div class="actions"><button class="gold" data-do="back">Back</button></div>
+    </section>
+    <section class="layer" id="quit" hidden>
+      <h1>Quit?</h1>
+      <img class="fleur" src="./assets/identity/divider.svg" alt="" />
+      <p>Return to the opening screen?</p>
+      <div class="actions">
+        <button class="gold" data-do="back">Back</button>
+        <button id="confirmQuit" data-do="quit">Quit</button>
+      </div>
+    </section>
+    <section class="layer" id="pausePanel" hidden>
+      <h1>PAUSED</h1>
+      <img class="fleur" src="./assets/identity/divider.svg" alt="" />
+      <div class="actions">
+        <button class="gold" id="resume" data-do="back">Resume</button>
+        <button id="showControls" data-do="controls">Controls</button>
+        <button id="pauseSettings" data-do="options">Settings</button>
+        <button id="leaveEncounter" data-do="leave">Main Menu</button>
+      </div>
+      <button id="debugOpen" data-do="debug">Debug</button>
+    </section>
+    <section class="layer" id="leave" hidden>
+      <h1>Leave Encounter?</h1>
+      <img class="fleur" src="./assets/identity/divider.svg" alt="" />
+      <p>Returning to the main menu will end this encounter.</p>
+      <div class="actions">
+        <button class="gold" data-do="back">Back</button>
+        <button id="toMenu" data-do="home">Main Menu</button>
+      </div>
+    </section>
+    <section class="layer" id="controls" hidden>
+      <h1 class="compact">Controls</h1>
+      <div role="tablist" id="tabs" aria-label="Controls">
+        <button id="tab-combo" aria-controls="combo" role="tab" aria-selected="true">Combos</button>
+        <button id="tab-skills" aria-controls="skills" role="tab" aria-selected="false">Skills</button>
+        <button id="tab-move" aria-controls="move" role="tab" aria-selected="false">Movement</button>
+        <button id="tab-recover" aria-controls="recover" role="tab" aria-selected="false">Recovery</button>
+      </div>
+      <div id="helpPages">
+        <div id="combo" role="tabpanel" aria-labelledby="tab-combo">
+          <div id="chain">
+            <div>
+              <img src="./assets/identity/pierce.svg" alt="" />
+              <strong></strong>
+              <small>
+                Thrust ·
+                <span></span>
+                Arnaga
+              </small>
+            </div>
+            <i></i>
+            <div>
+              <img src="./assets/identity/reave.svg" alt="" />
+              <strong></strong>
+              <small>
+                Sweep ·
+                <span></span>
+                Arnaga
+              </small>
+            </div>
+            <i></i>
+            <div>
+              <img src="./assets/identity/impale.svg" alt="" />
+              <strong></strong>
+              <small>
+                Volley ·
+                <span></span>
+                Arnaga
+              </small>
+            </div>
+          </div>
+          <p>
+            Tap Attack for each strike. Follow up within
+            <span id="comboWindow"></span>
+            seconds of the last move ending.
+          </p>
+        </div>
+        <dl id="skills" role="tabpanel" aria-labelledby="tab-skills" hidden>
+          <dt>I · Stay</dt>
+          <dd>
+            Drag to lock on. Release to pin the target for
+            <span id="pinTime"></span>
+            seconds.
+          </dd>
+          <dt>II · Make Way</dt>
+          <dd>Release to sweep nearby enemies away.</dd>
+          <dt>III · Witness</dt>
+          <dd>At Strain IV, release to enter Witness.</dd>
+          <dt>Dominance</dt>
+          <dd>During Witness, tap Attack to cast Dominance. Repeat until Witness ends.</dd>
+        </dl>
+        <dl id="move" role="tabpanel" aria-labelledby="tab-move" hidden>
+          <dt>Move</dt>
+          <dd>Drag on the left to move. Drag above the skills on the right to look around.</dd>
+          <dt>Attack</dt>
+          <dd>Tap to strike a nearby enemy or drag to select a target. Release to pursue.</dd>
+          <dt>Dodge</dt>
+          <dd>Drag Dodge in the direction you want to go, then release.</dd>
+          <dt>Cancel</dt>
+          <dd>Drag to the × and release to cancel an aimed action.</dd>
+        </dl>
+        <dl id="recover" role="tabpanel" aria-labelledby="tab-recover" hidden>
+          <dt>Refocus</dt>
+          <dd>Hold the Strain diamond for 1 second to drop one level. Hold for 2 seconds in Collapse.</dd>
+          <dt>Reflex</dt>
+          <dd>When the arrow appears, swipe in the indicated direction on the right.</dd>
+          <dt>Recovery</dt>
+          <dd>
+            Trace the four corners of the diamond in order, in one continuous swipe within
+            <span id="recoveryTime"></span>
+            seconds.
+          </dd>
+        </dl>
+      </div>
+      <button class="gold" data-do="back">Back</button>
+    </section>
+    <section class="layer" id="options" hidden>
+      <h1 class="compact">Settings</h1>
+      <img class="fleur" src="./assets/identity/divider.svg" alt="" />
+      <div id="pauseMix"></div>
+      <button class="gold" data-do="back">Back</button>
+    </section>
+    <section class="layer" id="debug" hidden>
+      <h1 class="compact">Debug</h1>
+      <p class="fine" id="pauseStats">
+        0.0.12c ·
+        <span id="rendererName">Engine loading</span>
+        ·
+        <span id="fps">— FPS</span>
+      </p>
+      <div id="presets">
+        <select aria-label="Select encounter" id="encounterSelect"></select>
+        <button id="loadEncounter">Start Encounter</button>
+      </div>
+      <div id="debugacts">
+        <button id="reset">Restart Encounter</button>
+        <button id="full">Fullscreen</button>
+      </div>
+      <div id="physicsTools" hidden>
+        <button data-blast="2">Blast II</button>
+        <button data-blast="3">Blast III</button>
+        <button data-blast="4">Blast IV</button>
+        <button id="colliderToggle">Colliders Off</button>
+      </div>
+      <p id="debugNotice" role="status" hidden></p>
+      <button class="gold" data-do="back">Back</button>
+    </section>
+  </div>
+</div>
+<div id="blackout" hidden></div>
 <script type="module" src="./src/main.js"></script></body></html>

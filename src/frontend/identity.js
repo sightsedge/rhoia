@@ -1,21 +1,27 @@
+import { artwork } from './artwork.js';
+import { menuItems } from './catalog.js';
+import { panels } from './panels.js';
 import { freePlay } from './free-play.js';
 import { Wheel } from './wheel.js';
-import { bindVolumes, cue, fadeMusic, levels, music, unlock } from './audio.js';
+import {
+  bindVolumes,
+  cue,
+  fadeMusic,
+  levels,
+  music,
+  resetMusic,
+  unlock,
+} from './audio.js';
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const portrait = matchMedia('(orientation: portrait)');
-const names = ['Free Play', 'Settings', 'Credits'];
-const descriptions = [
-  'Choose a practitioner, arena and encounter.',
-  'Adjust music and sound effects.',
-  'An account by Sight’s Edge Softworks.',
-];
+const scenes = menuItems.map((item) => item.scene);
 
 async function animate(el, frames, duration, easing = 'ease-in') {
   if (reduced.matches) return;
   await el.animate(frames, { duration, easing }).finished.catch(() => {});
 }
-export function identity({ ready, start, exit, preview }) {
+export function identity({ ready, start, exit, preview, resume, vitals }) {
   const root = $('frontend'),
     curtain = $('curtain'),
     splash = $('splash');
@@ -23,84 +29,120 @@ export function identity({ ready, start, exit, preview }) {
     busy = false,
     activeWheel;
   bindVolumes();
-  function describe(i) {
-    $('main-name').textContent = names[i];
-    $('main-desc').textContent = descriptions[i];
-  }
+  const art = artwork();
+  const windows = panels({ resume, vitals, quit, leave: () => leave('main') });
+  const play = freePlay({ show, launch, preview });
+  const focusMain = (i) => {
+    art.focus(scenes[i], [scenes.at(i - 1), scenes[(i + 1) % scenes.length]]);
+  };
   const main = new Wheel(
     $('main-wheel'),
-    names,
+    menuItems,
     0,
     (i) => {
       cue('focus');
-      describe(i);
+      focusMain(i);
+      const cursor = $('cursor');
+      cursor.classList.remove('hit');
+      void cursor.offsetWidth;
+      cursor.classList.add('hit');
     },
     () => {
-      if (busy) return;
+      if (busy || windows.active() || portrait.matches) return;
       cue('confirm');
-      if (main.index === 0) play.open(0);
-      else show(['', 'settings', 'credits'][main.index]);
+      const scene = scenes[main.index];
+      if (scene === 'campaign') windows.show('soon');
+      else if (scene === 'quit') windows.show('quit');
+      else if (scene === 'free') play.open(0);
+      else show(scene);
     },
   );
-  describe(0);
-  const play = freePlay({ show, launch, preview });
+
+  function quit() {
+    clearTimeout(splashTimer);
+    splash.contentWindow.SESplash?.cancel();
+    resetMusic();
+    play.reset();
+    $('main').hidden = true;
+    $('frontError').hidden = true;
+    main.reset();
+    art.focus('campaign');
+    activeWheel = null;
+    current = root.dataset.screen = 'boot';
+    $('boot').hidden = false;
+    $('start').focus({ preventScroll: true });
+  }
+
   async function show(id, prepare) {
-    if (busy) return;
+    if (busy || windows.active()) return;
     busy = true;
     const previous = $(current);
     root.inert = true;
-    if (current === 'title' || id === 'title') {
-      root.classList.remove('reveal');
-      root.classList.add('changing-title');
+    if (current === 'title') await art.depart();
+    else if (current !== 'combat' && previous && !previous.hidden) {
+      await animate(previous, [{ opacity: 1 }, { opacity: 0 }], 240);
     }
-    if (current !== 'combat' && previous && !previous.hidden) {
-      await animate(
-        previous,
-        [{ opacity: 1 }, { opacity: 0, filter: 'blur(3px)' }],
-        320,
-      );
-      previous.hidden = true;
-    }
-    root.classList.remove('reveal');
-    current = id;
-    root.dataset.screen = id;
-    root.classList.remove('changing-title');
+    if (previous) previous.hidden = true;
+    current = root.dataset.screen = id;
     activeWheel = id === 'main' ? main : null;
     if (id !== 'select') preview(id);
     if (prepare) activeWheel = prepare();
+    if (id === 'main') focusMain(main.index);
+    art.compose(id);
     const next = $(id);
     next.hidden = false;
-    await animate(
-      next,
-      [
-        { opacity: 0, transform: 'translateY(7px)' },
-        { opacity: 1, transform: 'none' },
-      ],
-      550,
-      'cubic-bezier(.22,.75,.25,1)',
-    );
+    if (id !== 'main' && id !== 'title') {
+      await animate(
+        next,
+        [
+          { opacity: 0, transform: 'translateY(7px)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        360,
+        'cubic-bezier(.22,.75,.25,1)',
+      );
+    }
     busy = false;
     root.inert = false;
-    next
-      .querySelector('[tabindex="0"],input,button:not([tabindex])')
-      ?.focus({ preventScroll: true });
+    const target =
+      activeWheel?.element.querySelector('[data-pos="0"]') ||
+      next.querySelector('input,button');
+    target?.focus({ preventScroll: true });
   }
   function back() {
-    if (busy || current === 'title' || current === 'boot') return;
+    if (busy || windows.active()) return;
+    if (current === 'main') return windows.show('quit');
+    if (current === 'title' || current === 'boot') return;
     cue('return');
     if (current === 'select' || current === 'review') return play.back(current);
-    show(current === 'main' ? 'title' : 'main');
+    show('main');
   }
   for (const b of root.querySelectorAll('[data-back]')) b.onclick = back;
-  $('enter').onclick = () => {
-    if (!busy) {
-      cue('confirm');
-      show('main');
-    }
+  $('title').onclick = () => {
+    if (busy || portrait.matches || art.skipReveal()) return;
+    cue('confirm');
+    show('main');
   };
+  document.addEventListener(
+    'pointerdown',
+    () => document.body.classList.remove('keys'),
+    true,
+  );
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key === 'Tab' || e.key.startsWith('Arrow'))
+        document.body.classList.add('keys');
+      if (e.repeat && ['Enter', ' ', 'Escape'].includes(e.key))
+        e.preventDefault();
+    },
+    true,
+  );
   document.addEventListener('keydown', (e) => {
     if (
       root.hidden ||
+      windows.active() ||
+      e.defaultPrevented ||
       busy ||
       portrait.matches ||
       (e.target.matches('input') && e.key !== 'Escape')
@@ -119,12 +161,14 @@ export function identity({ ready, start, exit, preview }) {
       activeWheel.step(e.key === 'ArrowUp' ? -1 : 1);
     }
   });
+  let splashTimer;
   function reveal() {
     if (current !== 'splash') return;
     splash.contentWindow.SESplash?.cancel();
     splash.hidden = true;
     current = root.dataset.screen = 'title';
-    root.classList.add('reveal');
+    clearTimeout(splashTimer);
+    art.compose('title');
     $('title').hidden = false;
     preview('title');
     music(true);
@@ -139,7 +183,7 @@ export function identity({ ready, start, exit, preview }) {
     $('boot').hidden = true;
     splash.hidden = false;
     current = root.dataset.screen = 'splash';
-    setTimeout(reveal, 5500);
+    splashTimer = setTimeout(reveal, 5500);
     try {
       splash.contentDocument.querySelector('audio').volume = levels.effects;
       splash.contentWindow.SESplash.play({
@@ -188,18 +232,26 @@ export function identity({ ready, start, exit, preview }) {
   }
   async function leave(id) {
     if (busy || current === 'boot' || current === 'splash') return;
+    windows.close();
     if (current === 'combat') {
-      cue('return');
       exit();
       root.hidden = false;
       music(true);
     }
     if (current !== id) await show(id);
   }
-  $('toMenu').onclick = () => leave('main');
   window.ARNAGAFrontend = {
     getConfig: play.getConfig,
     showMenu: () => leave('main'),
     showTitle: () => leave('title'),
+  };
+  return {
+    pause() {
+      if (busy || current !== 'combat' || windows.active() || portrait.matches)
+        return false;
+      windows.show('pausePanel');
+      return true;
+    },
+    close: windows.close,
   };
 }
