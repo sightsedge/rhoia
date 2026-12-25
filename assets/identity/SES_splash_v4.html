@@ -34,6 +34,7 @@ function render(t){
   let o=ease((t-.55)/.55),g=40*ease((t-1.65)/.19);
   $('brand').setAttribute('opacity',ease(t/.45)*(1-ease((t-3.55)/.5)));
   $('wordmark').setAttribute('opacity',ease((t-1.92)/.45));draw(o,g);
+  $('gaze').querySelector('path').setAttribute('opacity',1-ease((t-3.55)/.12));
   
   
 }
@@ -53,8 +54,9 @@ function play({silent=muted,onComplete}={}){
   }
   if(promise&&typeof promise.then==='function')promise.then(()=>begin(true)).catch(()=>begin(false));else begin(false);
 }
-function still(){cancel();draw(1,40);$('brand').setAttribute('opacity',1);$('wordmark').setAttribute('opacity',1);}
+function still(){cancel();render(2.4);$('brand').setAttribute('opacity',1);$('wordmark').setAttribute('opacity',1);}
 // Integration entry point for the game: SESplash.play({silent:true,onComplete:nextScreen});
-window.SESplash={play,still,cancel,duration};draw(0,0);
+// ARNAGA drives the eye from its theme clock. Other games can still use play().
+window.SESplash={play,still,cancel,duration,render};draw(0,0);
 })();
 </script></body></html>

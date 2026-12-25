@@ -1,5 +1,11 @@
 # RHOIA changelog
 
+## 0.0.12d — Homeward
+
+- Tap to Begin requests fullscreen and starts The Weight of Knowledge under the studio eye. The diamond becomes the diagram’s heart. ARNAGA resolves at 7.52 seconds, followed by an optional second pulse at 14.6 seconds.
+- The Journey and The Arena replace Campaign and Free Play. Choose Battleground sets the arena layout.
+- Quit asks “Homeward? Shall we leave Rhoia for now?” Back remains the default. The browser prototype returns to Tap to Begin on confirmation.
+
 ## 0.0.12c — Title, main menu and pause
 
 - The hand-drawn diagram and ARNAGA lettering enter and withdraw separately over the Campaign castle. The diagram idles behind the carousel. Each selection has its own landscape or interior.

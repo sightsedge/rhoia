@@ -1,7 +1,7 @@
 import { stages } from './catalog.js';
 
 // Temporary developer tools. The picker retains the original paired presets.
-// Restart uses the active Free Play layout, independent of picker changes.
+// Restart uses the active battleground, independent of picker changes.
 export function bindDebug({ load, restart, discharge, toggleColliders }) {
   const panel = document.getElementById('debug');
   const picker = document.getElementById('encounterSelect');

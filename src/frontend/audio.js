@@ -36,7 +36,7 @@ export function unlock() {
       musicBus = context.createGain();
       musicBus.connect(context.destination);
       context.createMediaElementSource(theme).connect(musicBus);
-      for (const id of ['focus', 'return', 'confirm', 'begin', 'reveal']) {
+      for (const id of ['focus', 'return', 'confirm', 'begin']) {
         fetch(new URL(id + '.wav', base))
           .then((r) => r.arrayBuffer())
           .then((b) => context.decodeAudioData(b))
@@ -64,6 +64,9 @@ export function music(on) {
     unlock();
   } else theme.pause();
 }
+export function musicTime() {
+  return theme.currentTime;
+}
 export function resetMusic() {
   music(false);
   theme.currentTime = 0;
@@ -85,7 +88,6 @@ export function cue(id) {
     return: 0.78,
     confirm: 0.83,
     begin: 1,
-    reveal: 1,
   }[id];
   source.connect(gain).connect(effectsBus);
   if (id === 'focus') {

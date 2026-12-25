@@ -3,8 +3,8 @@ import { CHARACTER_ROLES } from '../character-state.js';
 import { PROVING_LAYOUT } from '../prop-definitions.js';
 
 export const menuItems = [
-  { label: 'Campaign', badge: 'Coming Soon', scene: 'campaign' },
-  { label: 'Free Play', scene: 'free' },
+  { label: 'The Journey', badge: 'Coming Soon', scene: 'campaign' },
+  { label: 'The Arena', scene: 'free' },
   { label: 'Settings', scene: 'settings' },
   { label: 'Credits', scene: 'credits' },
   { label: 'Quit', scene: 'quit' },
@@ -24,7 +24,7 @@ export const stages = [
   },
   {
     key: 'arena',
-    name: 'Arena',
+    name: 'Battleground',
     items: [
       {
         id: 'baseline',

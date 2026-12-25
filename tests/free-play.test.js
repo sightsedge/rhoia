@@ -7,7 +7,7 @@ import { ENCOUNTERS } from '../src/enemy-types.js';
 import { PROVING_LAYOUT } from '../src/prop-definitions.js';
 import { menuScene } from '../src/frontend/preview.js';
 
-test('Free Play exposes real lineups and one playable practitioner', () => {
+test('The Arena exposes real lineups and one playable practitioner', () => {
   assert.deepEqual(
     stages[0].items.map((i) => i.id),
     ['almar'],

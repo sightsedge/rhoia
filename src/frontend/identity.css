@@ -42,6 +42,10 @@ body.front {
 #frontend {
   z-index: 18;
 }
+/* Fade up from the studio's black, keeping the 3D preview covered. */
+#frontend:is([data-screen='splash'], [data-screen='title']) {
+  background: #080808;
+}
 :where(#frontend, #pauseCover) * {
   margin: 0;
 }
@@ -77,7 +81,8 @@ body.front {
 #pauseCover[hidden] {
   display: none !important;
 }
-#frontend > :is(section, iframe),
+#frontend > section,
+#splash,
 #scenery,
 #paintings,
 .scape,
@@ -111,6 +116,7 @@ body.front {
 #frontend:not(:is([data-screen='select'], [data-screen='review'])) #shade,
 #frontend:not(
     :is(
+      [data-screen='splash'],
       [data-screen='title'],
       [data-screen='main'],
       [data-screen='settings'],
@@ -188,22 +194,11 @@ body.front {
     linear-gradient(0deg, #07080557, transparent 33%);
   opacity: 1;
 }
-#frontend[data-screen='title'] #veil::before {
+#frontend:is([data-screen='splash'], [data-screen='title']) #veil::before {
   opacity: 1;
 }
-#frontend[data-screen='title'] #veil::after {
+#frontend:is([data-screen='splash'], [data-screen='title']) #veil::after {
   opacity: 0;
-}
-#frontend[data-screen='title'] #paintings {
-  animation: dawn 2.4s ease-out both;
-}
-@keyframes dawn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
 }
 #title {
   display: grid;
@@ -212,12 +207,22 @@ body.front {
   padding: 0;
   cursor: pointer;
 }
-#title .sigil {
+#title.drawing .cue {
+  animation: none;
+}
+#title .sigil,
+#openingFx {
   position: absolute;
   top: 46%;
   left: 50%;
   width: min(81vh, 58vw);
   transform: translate(-50%, -50%);
+}
+#openingFx {
+  height: min(81vh, 58vw);
+  overflow: visible;
+}
+#title .sigil {
   opacity: 0.32;
 }
 .sigil :is(svg, img),
@@ -246,13 +251,12 @@ body.front {
   align-items: center;
   color: var(--white);
   text-shadow: 0 3px 5px #000;
-  animation: prompt 840ms var(--curve) 2470ms both;
 }
 #enter .cue {
   display: flex;
   align-items: center;
   gap: 1.1em;
-  animation: breathe 5.6s ease-in-out 3350ms infinite;
+  animation: breathe 5.6s ease-in-out infinite;
 }
 #enter .cue:before,
 #enter .cue:after {
@@ -267,16 +271,6 @@ body.front {
 #title.depart img,
 #title.depart #enter {
   animation: depart 0.16s ease-in both;
-}
-@keyframes prompt {
-  from {
-    opacity: 0;
-    filter: blur(3px);
-  }
-  to {
-    opacity: 1;
-    filter: none;
-  }
 }
 @keyframes breathe {
   0%,
@@ -357,7 +351,7 @@ body.front {
   top: 58.8%;
   transform: translateY(-50%);
   left: var(--gap);
-  width: 45vw;
+  width: 48vw;
   height: calc(3 * var(--pitch));
 }
 #main-wheel {
@@ -377,7 +371,7 @@ body.front {
     transparent 98%
   );
   left: calc(var(--gap) - 3vw);
-  width: 48vw;
+  width: 51vw;
 }
 #cursor::before,
 #cursor::after {
@@ -934,19 +928,30 @@ button.gold::after {
     letter-spacing: 0.085em;
   }
 }
+/* Keep the full availability label readable on short phone screens. */
+@media (max-width: 700px) {
+  #main .slot {
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 0;
+    font-size: 3vw;
+  }
+  #main .slot[data-pos='0'] {
+    font-size: min(4vw, 23px);
+  }
+  #main .slot small {
+    font-size: clamp(10px, 1.7vw, 12px);
+    padding: 0;
+  }
+  #main .slot small::before {
+    content: none;
+  }
+}
 @media (max-width: 640px) {
   #pausePanel .actions button {
     font-size: 2.48vw;
     padding-inline: 1em;
-  }
-  #main .slot small {
-    font-size: 1.58vw;
-  }
-  #main .slot small:before {
-    margin-right: 0.5em;
-  }
-  #main .slot[data-pos='0'] {
-    font-size: 3.9vw;
   }
   #tabs {
     gap: 1.65vw;
@@ -1165,7 +1170,7 @@ button.gold,
     gap: 0.6vh;
   }
 }
-/* Free Play uses the 3D canvas for its previews. */
+/* The Arena uses the 3D canvas for its previews. */
 #frontend {
   --ivory: #f3f0e7;
   --line: #a4937066;

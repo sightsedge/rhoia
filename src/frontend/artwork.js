@@ -11,7 +11,6 @@ export function artwork() {
   const campaign = paintings.firstElementChild;
   const images = new Map([['campaign', campaign]]);
   let requested = 'campaign';
-  let started = 0;
 
   // Internal SVG files only. Static images remain visible if a request fails.
   async function loadVector(holder, asset) {
@@ -73,28 +72,15 @@ export function artwork() {
     if (screen === 'title') {
       title.prepend(sigil);
       title.classList.remove('depart');
-      for (const svg of title.querySelectorAll('svg')) svg.dataset.phase = 'in';
+      for (const svg of title.querySelectorAll('.rho-name, .rho-orbit'))
+        svg.dataset.phase = 'idle';
       focus('campaign', ['free', 'quit']);
-      started = performance.now();
     } else if (screen === 'main') {
       main.prepend(sigil);
       if (sigil.querySelector('svg'))
         sigil.querySelector('svg').dataset.phase = 'idle';
       main.classList.add('rising');
     }
-  }
-
-  function skipReveal() {
-    if (reduced.matches || performance.now() - started >= 2500) return false;
-    for (const animation of [
-      ...title.getAnimations({ subtree: true }),
-      ...paintings.getAnimations(),
-    ]) {
-      if (animation.effect.getTiming().iterations !== Infinity)
-        animation.finish();
-    }
-    started = -Infinity;
-    return true;
   }
 
   async function depart() {
@@ -104,8 +90,9 @@ export function artwork() {
       getComputedStyle(document.getElementById('enter')).opacity,
     );
     title.classList.add('depart');
-    for (const svg of title.querySelectorAll('svg')) svg.dataset.phase = 'out';
+    for (const svg of title.querySelectorAll('.rho-name, .rho-orbit'))
+      svg.dataset.phase = 'out';
     await new Promise((resolve) => setTimeout(resolve, 575));
   }
-  return { compose, focus, skipReveal, depart };
+  return { compose, focus, depart };
 }

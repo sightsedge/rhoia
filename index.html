@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#101916"><title>A Rhoian Account · ARNAGA 0.0.12c</title><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#101916"><title>A Rhoian Account · ARNAGA 0.0.12d</title><style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101916;color:#e1d9c4;font-family:system-ui,-apple-system,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}body{position:fixed;inset:0}#scene{position:absolute;inset:0;width:100%;height:100%;display:block}.hud{position:absolute;pointer-events:none;z-index:1}#identity{top:max(14px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));text-shadow:0 2px 6px #0d1511}h1{font:600 clamp(23px,4.3vw,38px)/1 Georgia,serif;letter-spacing:.26em;margin:0 0 6px;color:#e8dec4}small{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:#c0b599}#missionBox{top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);text-align:center;max-width:40%;text-shadow:0 2px 5px #0b100d}#mission{font-size:11px;color:#d8d1bd;line-height:1.35}#progress{font-size:10px;color:#c9b37e;letter-spacing:.15em}.pips{display:flex;justify-content:center;gap:7px;margin:5px 0}.pip{width:7px;height:7px;transform:rotate(45deg);background:#76684d;border:1px solid #d5bc82}.pip.done{background:#86bf9a;border-color:#b9e0b9}#buttons{right:max(12px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));display:flex;gap:5px;pointer-events:auto}button{font:600 9px system-ui;letter-spacing:.10em;background:#101915dc;border:1px solid #777962;color:#dcd0ac;border-radius:5px;padding:10px 9px;touch-action:manipulation;cursor:pointer}button:active{background:#565641}#moveZone{position:absolute;z-index:2;left:0;top:25%;width:55%;bottom:0;touch-action:none;pointer-events:auto}#stick{position:absolute;z-index:3;left:max(24px,env(safe-area-inset-left));bottom:max(23px,env(safe-area-inset-bottom));width:clamp(120px,32vh,180px);aspect-ratio:1;border-radius:50%;background:#111b17a8;border:1px solid #b2b29a77;display:grid;place-items:center;touch-action:none;pointer-events:none;opacity:.62}#stick.anchored{left:var(--stick-x);top:var(--stick-y);bottom:auto;transform:translate(-50%,-50%)}#stick.active{opacity:1}#stick::before{content:'';position:absolute;inset:14%;border:1px solid #a9a58a44;border-radius:50%}#knob{width:43%;aspect-ratio:1;border-radius:50%;background:#c6bea444;border:1px solid #dbd1b3b0;box-shadow:0 3px 10px #060e0a99;pointer-events:none}#stats{right:max(18px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));text-align:right;text-shadow:0 2px 5px #000}#stats strong{font-size:18px;font-weight:400;color:#e2d6b8}#fps{font-size:10px;color:#a7b2a0}#notice{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);font-size:12px;text-align:center;color:#e4d5b2;pointer-events:none}.error{top:42%;bottom:auto;background:#151b18;padding:18px;border:1px solid #ad7367;width:80%;max-width:380px}#rotate{display:none}@media(orientation:portrait){#rotate{display:block;position:absolute;left:50%;bottom:21px;transform:translateX(-50%);font-size:9px;letter-spacing:.09em;text-align:center;color:#d4c4a5;max-width:42%}#missionBox{top:74px;max-width:75%;width:80%}#stick{width:clamp(120px,26vw,150px)}#buttons{gap:3px}button{padding:10px 7px}}@media(max-height:350px){#identity{top:9px}#buttons{top:8px}#missionBox{top:8px}#stick{bottom:22px}h1{font-size:22px}}
 
 #combatOverlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
@@ -167,7 +167,33 @@ body.recoveryActive #stick,body.recoveryActive #vitals{opacity:.42}
   </div>
   <div id="shade"></div>
   <section class="screen" id="title" hidden aria-label="A Rhoian Account · Arnaga">
+    <iframe
+      id="splash"
+      title="Sight’s Edge Softworks"
+      src="./assets/identity/SES_splash_v4.html?v=12d"
+      aria-hidden="true"
+      tabindex="-1"
+      hidden
+    ></iframe>
     <div class="sigil" aria-hidden="true"><img src="./assets/identity/arnaga-diagram.svg" alt="" /></div>
+    <svg id="openingFx" viewBox="0 0 1000 1000" aria-hidden="true" hidden>
+      <defs>
+        <radialGradient id="heartLight">
+          <stop stop-color="#fff1bf" stop-opacity=".55" />
+          <stop offset=".12" stop-color="#f9ca7b" stop-opacity=".26" />
+          <stop offset=".4" stop-color="#ebad4f" stop-opacity=".095" />
+          <stop offset="1" stop-color="#f4c483" stop-opacity="0" />
+        </radialGradient>
+      </defs>
+      <circle id="heartGlow" fill="url(#heartLight)" />
+      <circle id="heartRipple" cx="500" cy="396" stroke="#f0cf8a" stroke-width="2" fill="none" />
+      <circle id="heartStar" cx="500" cy="396" r="11" fill="#ffe6a8" />
+      <path id="openingPupil" d="M0 -1L1 0L0 1L-1 0Z" />
+      <g id="ringLight" fill="none" stroke="#ffdfa0" stroke-width="3" stroke-dasharray=".064 1.02">
+        <path d="M500 50A450 450 0 0 1 500 950" pathLength="1" />
+        <path d="M500 50A450 450 0 0 0 500 950" pathLength="1" />
+      </g>
+    </svg>
     <div class="name"><img src="./assets/identity/arnaga-wordmark.svg" alt="A Rhoian Account · Arnaga" /></div>
     <button id="enter"><span class="cue">Tap to Enter</span></button>
   </section>
@@ -180,7 +206,7 @@ body.recoveryActive #stick,body.recoveryActive #vitals{opacity:.42}
   </section>
   <section id="select" hidden>
     <header>
-      Free Play
+      The Arena
       <h1 id="select-title"></h1>
     </header>
     <span id="steps"></span>
@@ -197,7 +223,7 @@ body.recoveryActive #stick,body.recoveryActive #vitals{opacity:.42}
   </section>
   <section id="review" hidden>
     <header>
-      Free Play
+      The Arena
       <h1>Review Encounter</h1>
     </header>
     <div id="review-items"></div>
@@ -252,14 +278,6 @@ body.recoveryActive #stick,body.recoveryActive #vitals{opacity:.42}
     </div>
     <button class="gold" data-back>Back</button>
   </section>
-  <iframe
-    id="splash"
-    title="Sight’s Edge Softworks"
-    src="./assets/identity/SES_splash_v4.html"
-    allow="autoplay"
-    tabindex="-1"
-    hidden
-  ></iframe>
   <section id="boot"><button id="start" disabled>Tap to Begin</button></section>
   <div id="frontError" role="alert" hidden>Unable to load the arena. Reload to retry.</div>
   <div id="curtain" hidden><span id="loadingArena" role="status" hidden>Loading arena…</span></div>
@@ -267,15 +285,15 @@ body.recoveryActive #stick,body.recoveryActive #vitals{opacity:.42}
 <div id="pauseCover" hidden>
   <div id="band" role="dialog" aria-modal="true">
     <section class="layer" id="soon" hidden>
-      <h1>Campaign</h1>
+      <h1>The Journey</h1>
       <img class="fleur" src="./assets/identity/divider.svg" alt="" />
-      <p>The campaign is in development and coming soon.</p>
+      <p>Almar’s story is still being written.<br />Coming soon.</p>
       <div class="actions"><button class="gold" data-do="back">Back</button></div>
     </section>
     <section class="layer" id="quit" hidden>
-      <h1>Quit?</h1>
+      <h1>Homeward?</h1>
       <img class="fleur" src="./assets/identity/divider.svg" alt="" />
-      <p>Return to the opening screen?</p>
+      <p>Shall we leave Rhoia for now?</p>
       <div class="actions">
         <button class="gold" data-do="back">Back</button>
         <button id="confirmQuit" data-do="quit">Quit</button>
@@ -396,7 +414,7 @@ body.recoveryActive #stick,body.recoveryActive #vitals{opacity:.42}
     <section class="layer" id="debug" hidden>
       <h1 class="compact">Debug</h1>
       <p class="fine" id="pauseStats">
-        0.0.12c ·
+        0.0.12d ·
         <span id="rendererName">Engine loading</span>
         ·
         <span id="fps">— FPS</span>

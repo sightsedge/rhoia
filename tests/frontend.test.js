@@ -64,7 +64,7 @@ function carousel(t, items = menuItems) {
   return { element, wheel, row, pointer, events };
 }
 
-test('main menu wraps both ways and Quit reset restores the Campaign badge', async (t) => {
+test('main menu wraps both ways and Quit reset restores the Coming Soon badge', async (t) => {
   const { wheel, row, events } = carousel(t);
   for (const d of [-1, -1, -1, -1, -1, 1]) {
     wheel.step(d);
@@ -80,11 +80,11 @@ test('main menu wraps both ways and Quit reset restores the Campaign badge', asy
     );
     assert.deepEqual(
       wheel.nodes.filter((r) => r.badge).map((r) => r.text),
-      ['Campaign'],
+      ['The Journey'],
     );
   }
   assert.deepEqual(events, [4, 3, 2, 1, 0, 1]);
-  assert.equal(row(0).text, 'Free Play');
+  assert.equal(row(0).text, 'The Arena');
   wheel.reset();
   assert.equal(row(-1).text, 'Quit');
   assert.equal(row(0).badge, 'Coming Soon');

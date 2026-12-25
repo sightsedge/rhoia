@@ -1,3 +1,4 @@
+import { opening, beginFullscreen } from './opening.js';
 import { artwork } from './artwork.js';
 import { menuItems } from './catalog.js';
 import { panels } from './panels.js';
@@ -7,10 +8,9 @@ import {
   bindVolumes,
   cue,
   fadeMusic,
-  levels,
+  musicTime,
   music,
   resetMusic,
-  unlock,
 } from './audio.js';
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -59,8 +59,7 @@ export function identity({ ready, start, exit, preview, resume, vitals }) {
   );
 
   function quit() {
-    clearTimeout(splashTimer);
-    splash.contentWindow.SESplash?.cancel();
+    intro.finish();
     resetMusic();
     play.reset();
     $('main').hidden = true;
@@ -78,8 +77,10 @@ export function identity({ ready, start, exit, preview, resume, vitals }) {
     busy = true;
     const previous = $(current);
     root.inert = true;
-    if (current === 'title') await art.depart();
-    else if (current !== 'combat' && previous && !previous.hidden) {
+    if (current === 'title') {
+      intro.finish();
+      await art.depart();
+    } else if (current !== 'combat' && previous && !previous.hidden) {
       await animate(previous, [{ opacity: 1 }, { opacity: 0 }], 240);
     }
     if (previous) previous.hidden = true;
@@ -112,14 +113,15 @@ export function identity({ ready, start, exit, preview, resume, vitals }) {
   function back() {
     if (busy || windows.active()) return;
     if (current === 'main') return windows.show('quit');
-    if (current === 'title' || current === 'boot') return;
+    if (current === 'title' || current === 'boot' || current === 'splash')
+      return;
     cue('return');
     if (current === 'select' || current === 'review') return play.back(current);
     show('main');
   }
   for (const b of root.querySelectorAll('[data-back]')) b.onclick = back;
   $('title').onclick = () => {
-    if (busy || portrait.matches || art.skipReveal()) return;
+    if (busy || portrait.matches || intro.skip()) return;
     cue('confirm');
     show('main');
   };
@@ -161,38 +163,27 @@ export function identity({ ready, start, exit, preview, resume, vitals }) {
       activeWheel.step(e.key === 'ArrowUp' ? -1 : 1);
     }
   });
-  let splashTimer;
-  function reveal() {
-    if (current !== 'splash') return;
-    splash.contentWindow.SESplash?.cancel();
-    splash.hidden = true;
-    current = root.dataset.screen = 'title';
-    clearTimeout(splashTimer);
+  const intro = opening({
+    musicTime,
+    reduced,
+    onTitle() {
+      current = root.dataset.screen = 'title';
+      $('enter').focus({ preventScroll: true });
+    },
+  });
+  $('start').onclick = () => {
+    if (busy || portrait.matches || current !== 'boot') return;
+    // Both operations belong to the same user gesture. Never wait for one
+    // promise before starting the other.
+    music(true);
+    void beginFullscreen(document);
+    $('boot').hidden = true;
+    current = root.dataset.screen = 'splash';
     art.compose('title');
     $('title').hidden = false;
     preview('title');
-    music(true);
-    cue('reveal');
+    intro.play();
     $('enter').focus({ preventScroll: true });
-    busy = false;
-  }
-  $('start').onclick = () => {
-    if (busy || portrait.matches) return;
-    busy = true;
-    unlock();
-    $('boot').hidden = true;
-    splash.hidden = false;
-    current = root.dataset.screen = 'splash';
-    splashTimer = setTimeout(reveal, 5500);
-    try {
-      splash.contentDocument.querySelector('audio').volume = levels.effects;
-      splash.contentWindow.SESplash.play({
-        silent: levels.effects === 0,
-        onComplete: reveal,
-      });
-    } catch {
-      reveal();
-    }
   };
   const loaded = () => ($('start').disabled = false);
   splash.onload = loaded;

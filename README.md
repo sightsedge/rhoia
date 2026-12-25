@@ -1,11 +1,13 @@
 # RHOIA
 Mobile-first action RPG prototype by Sight's Edge.
 
-Current development build **0.0.12c**
+Current development build **0.0.12d**
 
-Tap to begin in landscape. After the studio splash, tap during the title reveal to finish it early, then tap to enter. Swipe vertically or tap a neighboring row to focus it. Tap the center to confirm. Arrow keys, Enter and Escape also work. Campaign opens a coming-soon notice. Quit returns to Tap to Begin and resets the Free Play choices. Music, sound effects and voice settings persist on the device.
+In landscape, Tap to Begin requests fullscreen and starts *The Weight of Knowledge*. If fullscreen is unavailable, play continues in the browser window. Tap during the studio splash or title reveal to finish it early. Tap again to enter. Reduced motion skips the opening animation.
 
-Free Play pairs Almar with either the original stone arena or its reactive Proving Grounds layout and any registered enemy lineup. Three Swordsmen and Four Archetypes are the display names for the original baseline and proving presets. Tap an item on Review Encounter to change it. Returning to Main Menu keeps the last Free Play choices.
+Swipe vertically or tap a neighboring row to focus it. Tap the center to confirm. Arrow keys, Enter and Escape also work. The Journey opens a coming-soon notice. Confirming Quit in the browser returns to Tap to Begin and clears the current Arena choices. Music, sound effects and voice settings persist on the device.
+
+The Arena pairs Almar with either the original stone arena or The Proving Grounds and any registered enemy lineup. Choose Battleground sets the layout independently of the encounter. Tap an item on Review Encounter to change it. Returning to Main Menu keeps the last selections.
 
 Pause freezes the encounter while browsing Controls, Settings and Debug. Controls shows Almar’s attack chain, skills, movement and recovery. Both Settings screens share the same controls. Debug holds the active renderer, frame rate, fullscreen, encounter picker and restart. Start Encounter loads a preset with its default layout. Restart keeps the current lineup and arena. The Proving Grounds also enables collider and Discharge tools.
 
@@ -18,7 +20,7 @@ Landscape only: portrait and backgrounding pause gameplay; landscape resumes unl
 
 ## Source
 - src/main.js handles startup, the game loop and HUD
-- src/frontend/ holds the title, menu artwork, Free Play, audio and pause panels
+- src/frontend/ holds the title, menu artwork, The Arena, audio and pause panels
 - src/skills.js: provisional ability and sword sequence definitions
 - src/swordsmanship.js: shared attack geometry, legacy NPC sword specs and attack animation
 - src/manifestation.js: Almar-specific weapon specs, projectile sweep and rendering anchors
