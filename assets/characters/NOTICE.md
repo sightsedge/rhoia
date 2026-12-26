@@ -7,9 +7,17 @@ License: https://creativecommons.org/publicdomain/zero/1.0/
 
 The original GLB files are identified by their source blob SHA in manifest.json. The converted, self-contained glTF assets retain their rig, material atlas and selected animation clips, omit unused accessories and remove root translation from animation tracks so the combat simulation remains authoritative. They are placeholders and not original Rhoian character designs.
 
-## Almar (original prototype)
+## Almar animation set
 
-Almar.glb is an original Sight's Edge Softworks procedural character built from the approved 174 cm concept. Geometry and skin are retained from Almar v0.1, with 23 new provisional gameplay clips keyed on all 25 joints. Three skinned meshes (body, scarf and weapon), 20,954 triangles. Vertical ground compensation is authored in the root track; horizontal movement remains gameplay-driven. Source generator and clip builder live in tools/almar/. The three KayKit assets remain provisional enemy rigs, not original character designs.
+The game uses a compact version of the project's Almar animation set. His 1.74 m rig has 52 character joints, 29 secondary motion joints, two meshes, 26,846 triangles and 49 clips. The hair uses an alpha cutout. The original proportions are preserved.
+
+The game's Almar.glb contains revised Dodge and Dominance tracks. Preserve those ten actions when working from older animation exports. Frame 1 of each directional dodge has the same planted stance. Both Dominance clips begin and end with the same raised left hand, which the game layers over Witness. Run `python3 tools/almar/pack_animation_set.py /path/to/Almar_Animation_Set.glb` with the revised export to rebuild the game copy and manifest. The packer checks each constant track against its bind transform before removing it. Run `node --test tests/almar-asset.test.js` to verify the action poses.
+
+The authored clips are sampled from the combat clock. Distance drives the walking and brisk strides. The two-second moving Collapse channel adds only upper-body motion. The live solver drives the hair, scarf and tunic after the main pose. World displacement, levitation, blade contact and ragdoll motion remain with the game. The following notes describe earlier assets and calibration.
+
+## Almar (retired procedural prototype)
+
+The first Almar.glb was an original Sight's Edge Softworks procedural character built from the approved 174 cm concept. Geometry and skin are retained from Almar v0.1, with 23 new provisional gameplay clips keyed on all 25 joints. Three skinned meshes (body, scarf and weapon), 20,954 triangles. Vertical ground compensation is authored in the root track; horizontal movement remains gameplay-driven. Source generator and clip builder live in tools/almar/. The three KayKit assets remain provisional enemy rigs, not original character designs.
 
 ## 0.0.9a — presentation calibration
 

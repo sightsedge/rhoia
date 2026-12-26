@@ -1,7 +1,6 @@
 import {martialPose,stayPose,makeWayPose,witnessPose} from './martial-motion.js';
 import {ALMAR_BA_RADIUS} from './manifestation.js';
 import {ALMAR_LOCK_RADIUS} from './engagement.js';
-import {playerCharacterState} from './character-state.js';
 import {drawPhysicsProxy} from './physics-proxy.js';
 import {witnessMotion} from './witness.js';
 import { motionStep,PLAYER_MAX_SPEED } from './instinct-math.js';
@@ -25,7 +24,7 @@ function updatePlayer(dt,input,options={}){
 function drawAlmar(r,t,pose=null,condition={level:1,flash:0},actor=player){
  const player=actor;
  player.manifestationHand=null;
- if(r.drawCharacter?.(player,'almar',playerCharacterState(player,pose,condition,t),t)){r.draw(obj('disc',player.x,.025,player.z,.91,.018,.67,'#242e28',player.yaw));return;}
+ if(r.drawCharacter?.(player,'almar',{pose,condition},t)){r.draw(obj('disc',player.x,.025,player.z,.91,.018,.67,'#242e28',player.yaw));return;}
  if(player.physics?.points){drawPhysicsProxy(r,player,'almar');return;}
  player.rigPose=null;player.manifestationHand=null;
  const martial=condition.witness?witnessPose(pose):pose?.id==='makeWay'?makeWayPose(pose.t,pose.windup,pose.duration,pose.key?.spec?.sweep):pose?.id==='stay'?stayPose(pose.t,pose.windup,pose.duration):pose?.id==='attack'?martialPose(pose.combo,pose.t,pose.windup,pose.duration,pose.key?.spec?.impactTime,pose.key?.travelActual):null;

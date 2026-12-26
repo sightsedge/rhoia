@@ -10,7 +10,7 @@ export function enableSkills(value){enabled=value;if(!value){cancelAim();clearCo
 function overCancel(x,y){const b=cancel.getBoundingClientRect();return x>=b.left-12&&x<=b.right+12&&y>=b.top-12&&y<=b.bottom+12;}
 function update(e){
  const a=aiming;if(!a)return;const dx=e.clientX-a.x,dy=e.clientY-a.y,d=Math.hypot(dx,dy),cap=a.radius;
- if(d>7){a.dragged=true;if(SKILLS[a.id]?.targeting!=='self')a.dir=screenDirection(dx,dy)||a.dir;}else if(a.dragged&&SKILLS[a.id]?.targeting!=='self'){a.dir=screenDirection(dx,dy)||a.dir;}
+ if(d>7){a.dragged=true;if(SKILLS[a.id]?.targeting!=='self')a.dir=screenDirection(dx,dy)||a.dir;}else if(a.dragged&&a.id!=='dodge'&&SKILLS[a.id]?.targeting!=='self'){a.dir=screenDirection(dx,dy)||a.dir;}
  if(a.id==='attack'&&a.dragged)a.highlight=highlightTarget(a.dir);
  if(a.id==='stay')a.highlight=stayPreview(a.dragged?a.dir:null).target;
  a.cancel=overCancel(e.clientX,e.clientY);
@@ -28,7 +28,9 @@ for(const button of buttons){const slot=button.dataset.skill;
   if(!releaseCast(id)){requestCast(id,null,readInput());return;}
   const b=button.getBoundingClientRect();
   const radius=Math.max(30,b.width*.68);
-  aiming={id,pointer:e.pointerId,button,x:e.clientX,y:e.clientY,radius,dir:id==='dodge'?(screenDirection(readInput().x,readInput().y)||null):aimDirection(id),dragged:false,cancel:false,stage:id==='attack'?nextAttackStage():0};
+  // Until a drag sets an explicit direction, the preview and release both
+  // use the live movement stick, falling back to the actor's facing.
+  aiming={id,pointer:e.pointerId,button,x:e.clientX,y:e.clientY,radius,dir:id==='dodge'?null:aimDirection(id),dragged:false,cancel:false,stage:id==='attack'?nextAttackStage():0};
   if(id==='attack')setAttackAiming(true);
   stick.style.left=e.clientX+'px';stick.style.top=e.clientY+'px';stick.style.width=radius*2+'px';stick.style.setProperty('--dx','0px');stick.style.setProperty('--dy','0px');
   stick.hidden=id==='attack'||id==='stay'||SKILLS[id]?.targeting==='self';cancel.hidden=false;tip.hidden=false;tip.textContent=id==='attack'?'Drag to select target':id==='stay'?'Lock enemy · Release to throw':'Release to cast · Drag to × to cancel';button.classList.add('aiming');button.setPointerCapture(e.pointerId);

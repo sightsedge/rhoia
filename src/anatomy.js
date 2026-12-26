@@ -3,13 +3,13 @@
 export const BODY_MASS={almar:65,swordsman:85,vanguard:120,skirmisher:58,practitioner:75};
 export const BODY_HEIGHT={almar:1.74,swordsman:1.80,vanguard:2,skirmisher:1.65,practitioner:1.82};
 export const ANATOMY={
- pelvis:['Pelvis','hips'],spine:['Spine','spine'],chest:['Chest','chest'],head:['Head','head'],
- shoulderL:['UpperArm_L','upperarm.l'],elbowL:['Forearm_L','lowerarm.l'],handL:['Hand_L','hand.l'],
- shoulderR:['UpperArm_R','upperarm.r'],elbowR:['Forearm_R','lowerarm.r'],handR:['Hand_R','hand.r'],
- hipL:['Thigh_L','upperleg.l'],kneeL:['Shin_L','lowerleg.l'],ankleL:['Foot_L','foot.l'],toeL:['Toe_L','toes.l'],
- hipR:['Thigh_R','upperleg.r'],kneeR:['Shin_R','lowerleg.r'],ankleR:['Foot_R','foot.r'],toeR:['Toe_R','toes.r']
+ pelvis:['Pelvis','hips','mixamorig:Hips'],spine:['Spine','spine','mixamorig:Spine'],chest:['Chest','chest','mixamorig:Spine2'],head:['Head','head','mixamorig:Head'],
+ shoulderL:['UpperArm_L','upperarm.l','mixamorig:LeftArm'],elbowL:['Forearm_L','lowerarm.l','mixamorig:LeftForeArm'],handL:['Hand_L','hand.l','mixamorig:LeftHand'],
+ shoulderR:['UpperArm_R','upperarm.r','mixamorig:RightArm'],elbowR:['Forearm_R','lowerarm.r','mixamorig:RightForeArm'],handR:['Hand_R','hand.r','mixamorig:RightHand'],
+ hipL:['Thigh_L','upperleg.l','mixamorig:LeftUpLeg'],kneeL:['Shin_L','lowerleg.l','mixamorig:LeftLeg'],ankleL:['Foot_L','foot.l','mixamorig:LeftFoot'],toeL:['Toe_L','toes.l','mixamorig:LeftToeBase'],
+ hipR:['Thigh_R','upperleg.r','mixamorig:RightUpLeg'],kneeR:['Shin_R','lowerleg.r','mixamorig:RightLeg'],ankleR:['Foot_R','foot.r','mixamorig:RightFoot'],toeR:['Toe_R','toes.r','mixamorig:RightToeBase']
 };
-export const ATTACHMENTS={root:['Root','root'],neck:['Neck','neck'],weaponR:['handslot.r','Hand_R','hand.r'],weaponL:['handslot.l','Hand_L','hand.l'],scarf:['Scarf_01'],cape:['chest','Chest']};
+export const ATTACHMENTS={root:['Root','root'],neck:['Neck','neck','mixamorig:Neck'],weaponR:['handslot.r','Hand_R','hand.r','mixamorig:RightHand'],weaponL:['handslot.l','Hand_L','hand.l','mixamorig:LeftHand'],scarf:['Scarf_01','SM_Scarf_Outer_01'],cape:['chest','Chest']};
 export const JOINTS=[...Object.keys(ANATOMY),'headTip'];
 export const SEGMENTS=[
  ['pelvis','spine'],['spine','chest'],['chest','head'],['head','headTip'],

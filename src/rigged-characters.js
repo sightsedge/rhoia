@@ -1,6 +1,7 @@
 import {martialQuaternion} from './martial-motion.js';
 import {manifestationMeshHidden} from './manifestation.js';
-import {CHARACTER_ROLES} from './character-state.js';
+import {createAlmarAnimator} from './almar-animation.js';
+import {CHARACTER_ROLES,playerCharacterState} from './character-state.js';
 import {headProportion,assetClip,gaitProfile,stepGait,selectGait,blendSpan} from './character-motion.js';
 import {bindAnatomicalRig,captureRigPose,renderRagdoll,addPhysicsTracks,resetLocalPose,captureLocalPose,blendLocalPose,footHeight,groundLift,sampleLocalPose,renderRestrained} from './rig-physics.js';
 const LOADER_VERSION='8.47.2';
@@ -17,7 +18,7 @@ export async function loadGltfPlugin(B){
  });
 }
 const REQUIRED=['Idle','Walking_A','Running_A','1H_Melee_Attack_Chop','Dodge_Forward','Hit_A','Death_A','Spellcast_Long'];
-const nameMatches=(name,token)=>name===token||name.endsWith('|'+token)||name.endsWith(' '+token)||name.endsWith(token);
+const nameMatches=(name,token)=>name===token||name.endsWith('|'+token)||name.endsWith(' '+token);
 function timeout(promise,ms){
  return new Promise((resolve,reject)=>{let done=false;const timer=setTimeout(()=>{done=true;reject(new Error('Character loading timed out'));},ms);
   promise.then(value=>{if(done){value?.dispose?.();return;}done=true;clearTimeout(timer);resolve(value);},error=>{if(!done){done=true;clearTimeout(timer);reject(error);}});
@@ -36,7 +37,8 @@ export class RiggedCharacters{
     let container;
     try{
      container=await timeout(B.SceneLoader.LoadAssetContainerAsync(assetBase.href,spec.file,this.scene),18000);
-     if(!container.skeletons?.length||!REQUIRED.every(clip=>container.animationGroups?.some(a=>nameMatches(a.name,clip))))throw Error('Missing skeleton or required clips');
+     const required=spec.animationSet?spec.clips:REQUIRED;
+     if(!container.skeletons?.length||!required.every(clip=>container.animationGroups?.some(a=>nameMatches(a.name,clip))))throw Error('Missing skeleton or required clips');
      this.assets.set(name,{container,spec});
     }catch(error){container?.dispose?.();this.errors.push(name+': '+error.message);console.warn('Character asset unavailable',name,error);}
    }));
@@ -57,13 +59,14 @@ export class RiggedCharacters{
    const groups=new Map();
    for(const name of asset.spec.clips){const group=entry.animationGroups.find(a=>nameMatches(a.name,name));if(group){group.stop();groups.set(name,group);}}
    if(!groups.has('Idle')||!entry.skeletons.length)throw Error('Could not clone character rig');
+   const authored=role==='almar'&&!!asset.spec.animationSet;
    const materials=new Set();
    // Linked glTF joint nodes drive the skin and any rigid head accessories.
-   const headBone=entry.skeletons.flatMap(s=>s.bones).find(b=>b.name.split('|').at(-1).toLowerCase()==='head');
-   const headNode=headBone?.getTransformNode?.()||root.getDescendants(false).find(n=>n.name.split('|').at(-1).toLowerCase()==='head'&&n.scaling);
-   const proportion=headProportion(model,asset.spec,style),headRest=headNode?.scaling?.clone?.();
+   const headBone=!authored&&entry.skeletons.flatMap(s=>s.bones).find(b=>b.name.split('|').at(-1).toLowerCase()==='head');
+   const headNode=headBone?.getTransformNode?.()||!authored&&root.getDescendants(false).find(n=>n.name.split('|').at(-1).toLowerCase()==='head'&&n.scaling);
+   const proportion=authored?{bodyScale:scale,headScale:1}:headProportion(model,asset.spec,style),headRest=headNode?.scaling?.clone?.();
    if(headRest){scale=proportion.bodyScale;root.scaling.setAll(scale);}
-   else this.errors.push(role+': head joint unavailable for proportion correction');
+   else if(!authored)this.errors.push(role+': head joint unavailable for proportion correction');
    for(const mesh of root.getChildMeshes(false)){
     mesh.isPickable=false;
     // Skinned bounds from the rest pose can become stale in procedural
@@ -75,7 +78,14 @@ export class RiggedCharacters{
     if(name.includes('_Cape'))mesh.setEnabled(style.cape);
     if(mesh.material)materials.add(mesh.material);
    }
-   for(const mat of materials){if(mat.albedoColor)mat.albedoColor=new B.Color3(...style.tint);else if(mat.diffuseColor)mat.diffuseColor=new B.Color3(...style.tint);}
+   for(const mat of materials){
+    if(authored){
+     // The arena has no environment map. Return a little colour to the
+     // shaded tunic and face, using the existing textures and cutout.
+     if(mat.albedoTexture){mat.directIntensity=1.55;mat.emissiveTexture=mat.albedoTexture;mat.emissiveColor=new B.Color3(.24,.24,.24);}
+     continue;
+    }
+    if(mat.albedoColor)mat.albedoColor=new B.Color3(...style.tint);else if(mat.diffuseColor)mat.diffuseColor=new B.Color3(...style.tint);}
    // Every property is captured once; clips that omit a track return to
    // the cloned rest pose rather than inheriting a stale combat rotation.
    const poseTracks=[],seenTracks=new Map();
@@ -89,12 +99,15 @@ export class RiggedCharacters{
     clip:null,key:null,since:0,lastTime:0,seen:true,blend:null,blendTime:0,gait:null,logicalGait:'',staggerStart:0,staggerLast:0,visualYaw:null};
    item.anatomy=bindAnatomicalRig(B,root,entry,role);if(!item.anatomy){this.errors.push(role+': incomplete anatomical mapping');if(role==='almar')throw Error('Custom Almar requires mapped joints for Martial Form');}addPhysicsTracks(item);
    root.position.y=-asset.spec.minY*scale;item.groundReference=footHeight(item);item.physicsOwned=false;
+   if(authored)item.almar=createAlmarAnimator(B,item);
    this.instances.set(actor,item);return item;
   }catch(error){entry?.dispose?.();root?.dispose?.();this.errors.push(role+': '+error.message);this.failedModels.add(role+':'+model);console.warn('Rig clone unavailable',error);if(style.fallback&&model!==style.fallback)return this.create(actor,role);this.failedActors.add(actor);return null;}
  }
  draw(actor,role,state,time){
   const item=this.instances.get(actor)||this.create(actor,role);if(!item)return false;
   item.seen=true;
+  if(item.almar)return item.almar.draw(actor,state,time);
+  if(role==='almar'&&state.condition)state=playerCharacterState(actor,state.pose,state.condition,time);
   // The outgoing rendered pose is still intact here. Capture it only on a
   // transition; the incoming pose is rebuilt from immutable rest tracks.
   if(state.martial&&(item.model!=='Almar'||!item.anatomy))state={...state.martialFallback,lean:0};

@@ -34,7 +34,7 @@ function spawnEncounter(){
 }
 export function resetCombat(encounter='baseline',arena=encounter){
  player.baRadius=ALMAR_BA_RADIUS;player.lockRadius=ALMAR_LOCK_RADIUS;player.manifestationHand=null;player.physics=null;player.rigPose=null;player.attackLock=0;player.recoil=null;player.pendingDischarge=null;
- Object.assign(combat,{encounter:Object.hasOwn(ENCOUNTERS,encounter)?encounter:'baseline',v:newVitals(100),cooldowns:Object.fromEntries(Object.keys(PLAYER_SKILLS).map(k=>[k,0])),action:null,witness:null,witnessEnd:null,pursuit:null,enemies:[],projectiles:[],javelins:[],stayImpact:null,manifestationFade:null,effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,playerStagger:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,recovery:null,reflexTrail:null,hpReveal:0,attackSerial:0});Object.assign(combat,{engaged:null,selectedTarget:null,clock:0,riposte:null,riposteUntil:0,buffer:null,contacts:[],tacticalAt:0,tacticalCenter:null});combat.arena=arena==='proving'?'proving':'baseline';resetProps(combat.arena);spawnEncounter();
+ Object.assign(combat,{reaction:null,encounter:Object.hasOwn(ENCOUNTERS,encounter)?encounter:'baseline',v:newVitals(100),cooldowns:Object.fromEntries(Object.keys(PLAYER_SKILLS).map(k=>[k,0])),action:null,witness:null,witnessEnd:null,pursuit:null,enemies:[],projectiles:[],javelins:[],stayImpact:null,manifestationFade:null,effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,playerStagger:0,combo:0,comboTimer:0,attackAiming:false,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,recovery:null,reflexTrail:null,hpReveal:0,attackSerial:0});Object.assign(combat,{engaged:null,selectedTarget:null,clock:0,riposte:null,riposteUntil:0,buffer:null,contacts:[],tacticalAt:0,tacticalCenter:null});combat.arena=arena==='proving'?'proving':'baseline';resetProps(combat.arena);spawnEncounter();
 }
 function message(s){combat.message=s;combat.messageTime=1.7;}
 function clear(x,z,tx,tz){const dx=tx-x,dz=tz-z,d=Math.hypot(dx,dz),n=Math.ceil(d/.2);for(let i=1;i<n;i++)if(!valid(x+dx*i/n,z+dz*i/n,.03))return false;return true;}
@@ -181,6 +181,7 @@ export function debugDischarge(level){
 }
 function propContains(s,o,d,p,r){return s.shape==='corridor'?Math.hypot(p.x-o.x,p.z-o.z)<=s.range+r&&(p.x-o.x)*d.x+(p.z-o.z)*d.z>=-r&&Math.abs((p.x-o.x)*d.z-(p.z-o.z)*d.x)<=s.radius+r:shapeHit(s,o.x,o.z,d,p.x,p.z,r);}
 function bladeContact(e,kind){
+ combat.reaction={at:combat.clock,parry:true};
  const d=directionTo(player,e);combat.contacts.push({x:(player.x+e.x)/2,z:(player.z+e.z)/2,y:1.0,dir:d,kind,life:.25,max:.25});combat.swordImpact={stage:2,count:1,metal:true};combat.hitstop=Math.max(combat.hitstop,.075);
  combat.texts.push({target:e,value:kind,life:.65,color:'#f0d7a1'});
  try{navigator.vibrate?.(22);}catch{}
@@ -286,7 +287,8 @@ export function cast(id,dir,input={x:0,y:0},lockedTarget=null){
  if(!dir)dir=id==='dodge'?(screenDirection(input.x,input.y)||facing(player.yaw)):id==='focus'?facing(player.yaw):aimDirection(id);
  const length=Math.hypot(dir.x,dir.z);if(!length)return false;dir={x:dir.x/length,z:dir.z/length};
  const visualYaw=player.yaw;
- if(id!=='focus')setFacing(dir);
+ // An aimed dodge displaces Almar in world space without turning his stance.
+ if(id!=='focus'&&id!=='dodge')setFacing(dir);
  if(id!=='attack'&&id!=='dodge')resetCombo();
  const focusTime=v.collapsed?2:1,level=strainLevel(v),power=s.strain?arnagaPower(level):1,recovery=s.strain&&id!=='attack'?[1,1.05,1.12,1.25][level-1]:1;
  combat.action={id,dir,visualYaw,t:0,power,spec:s,riposte:!!riposte,duration:id==='focus'?focusTime:s.windup+(s.duration-s.windup)*recovery,windup:id==='focus'?focusTime:s.windup,hit:false,origin:{x:player.x,z:player.z},combo:riposte?1:stage,collapsed:v.collapsed,target:stay?stay.target:auto?preview?.target:null,stepLeft:0,travelActual:0};
@@ -304,6 +306,7 @@ function hitPlayer(packet,e){
  if(combat.action?.id==='focus'){combat.refocusInterrupt=.45;message('REFOCUS INTERRUPTED');}
  stopPursuit();combat.action=null;combat.buffer=null;resetCombo();combat.playerStagger=Math.max(combat.playerStagger,.22);
  discharge(levels);
+ combat.reaction={at:combat.clock,dir:directionTo(player,e)};
  if(!was&&v.collapsed)message('ARNAGA COLLAPSE');
  damageText(player,result.kind,result.amount);
  if(v.dead){combat.action=null;const dx=player.x-e.x,dz=player.z-e.z,n=Math.hypot(dx,dz)||1;startDeath(player,'almar',{x:dx/n,z:dz/n});message('ALMAR HAS FALLEN');}
@@ -345,6 +348,7 @@ export function resolveReflex(direction){
   try{navigator.vibrate?.(22);}catch{}
  }else{
   if(wasFocus)combat.refocusInterrupt=.45;
+  combat.reaction={at:combat.clock,dir:directionTo(player,e)};
   const amount=Math.min(combat.v.hp,q.damage);directHP(combat.v,amount);if(amount>0)combat.playerStagger=Math.max(combat.playerStagger,.22);combat.hpReveal=3;
   damageText(player,'hp',amount);
   if(combat.v.dead){const dx=player.x-e.x,dz=player.z-e.z,n=Math.hypot(dx,dz)||1;startDeath(player,'almar',{x:dx/n,z:dz/n});}
@@ -734,7 +738,14 @@ function updateCombatStep(dt,input){
  if(combat.recovery||physicsBusy(player)||combat.playerStagger>0||locked(player)&&a?.id!=='reflex'){stopPursuit();if(a){combat.action=null;resetCombo();}combat.buffer=null;if(locked(player))releaseTarget();combat.playerStagger=Math.max(0,combat.playerStagger-dt);player.vx=player.vz=0;}
  else if(a){
   a.t+=dt;
-  if(a.id==='dodge'||a.id==='reflex'){setFacing(a.dir);player.distance+=sweptMove(player,a.dir,(a.id==='reflex'?a.distance:SKILLS.dodge.range)*Math.min(dt,Math.max(0,a.duration-(a.t-dt)))/a.duration,a.id==='reflex'?reflexSpace:valid);}
+  if(a.id==='dodge'){
+   // Sample cumulative travel so push-off and braking are independent of frame rate.
+   const travel=t=>{const u=Math.max(0,Math.min(1,t/a.duration));return u*u*(3-2*u);};
+   player.distance+=sweptMove(player,a.dir,a.spec.range*(travel(a.t)-travel(a.t-dt)),valid);
+  }else if(a.id==='reflex'){
+   setFacing(a.dir);
+   player.distance+=sweptMove(player,a.dir,a.distance*Math.min(dt,Math.max(0,a.duration-(a.t-dt)))/a.duration,reflexSpace);
+  }
   else if(a.id==='focus'){const m=combat.v.collapsed?.35:.5;updatePlayer(dt,{x:input.x*m,y:input.y*m});if(channelRefocus(combat.v,a,dt)){combat.action=null;message('REFOCUSED');}}
   else if(a.id==='attack'){
    player.vx=player.vz=0;

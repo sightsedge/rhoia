@@ -88,7 +88,22 @@ const debug=bindDebug({
   if(paused&&debugDischarge(level)){frontend.close();setPaused(false);}
  }
 });
-function render(){renderer.begin(cam);drawWorld(renderer,elapsed,empty,false);drawEnemies(renderer,elapsed);drawAlmar(renderer,elapsed,playerPose(),{level:strainLevel(combat.v),flash:combat.flash,dead:combat.v.dead,stagger:combat.playerStagger,witness:combat.witness,witnessLift:witnessLift(combat)});if(renderer.effects)renderer.effects.collect(sink=>drawWorldEffects(sink,elapsed));renderer.end?.();if(ready&&renderer.characterStatus)setRenderer('BABYLON '+BABYLON_VERSION+' · '+renderer.characterStatus(player));drawOverlay(cam,!!renderer.software,elapsed,a=>renderer.characterHeight?.(a),!!renderer.effects);}
+function playerPresentation(){
+ const cinema=combat.dischargeCinema;
+ const burst=cinema?.bursts.findLast(b=>b.start<=cinema.elapsed);
+ const local=burst?.source===player ? burstSample(burst,cinema.elapsed) : null;
+ const input=readInput();
+ return {
+  level:strainLevel(combat.v),flash:combat.flash,dead:combat.v.dead,stagger:combat.playerStagger,
+  witness:combat.witness,witnessLift:witnessLift(combat),
+  landing:combat.witnessEnd?.cinema===cinema && cinema ? witnessCollapseProgress(combat) : null,
+  discharge:local?.active ? local.p : null, reflex:combat.reflex,
+  reaction:combat.reaction, aimingStay:aiming?.id==='stay'&&!aiming.cancel,
+  aimingDodge:aiming?.id==='dodge'&&!aiming.cancel ? aiming : null,
+  moveInput:Math.hypot(input.x,input.y)>.015,clock:combat.clock
+ };
+}
+function render(){renderer.begin(cam);drawWorld(renderer,elapsed,empty,false);drawEnemies(renderer,elapsed);drawAlmar(renderer,elapsed,playerPose(),playerPresentation());if(renderer.effects)renderer.effects.collect(sink=>drawWorldEffects(sink,elapsed));renderer.end?.();if(ready&&renderer.characterStatus)setRenderer('BABYLON '+BABYLON_VERSION+' · '+renderer.characterStatus(player));drawOverlay(cam,!!renderer.software,elapsed,a=>renderer.characterHeight?.(a),!!renderer.effects);}
 function frame(ms){const raw=last?(ms-last)/1000:0,dt=Math.min(.05,raw);last=ms;
  if(inMenu){
   const animate=menu.animated&&!reducedMotion.matches&&ms-lastPreview>=50;
