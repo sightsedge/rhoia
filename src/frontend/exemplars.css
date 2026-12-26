@@ -1,0 +1,363 @@
+/* The painted first step shares the Arena header and navigation. */
+#select[data-stage='character'] {
+  isolation: isolate;
+  background:
+    linear-gradient(90deg, #070e0eee, #071011bd 35%, #08131347 67%, #11141344),
+    url('../../assets/identity/scenes/free.webp') 54% center / cover #101718;
+}
+#select[data-stage='character'] header span,
+#select[data-stage='character'] footer span {
+  display: none;
+}
+#select[data-stage='character'] header,
+#select[data-stage='character'] #steps {
+  z-index: 1;
+  text-shadow: 0 2px 5px #000;
+}
+#select[data-stage='character'] #steps {
+  color: #f5dfb5;
+}
+#exemplars {
+  --unit: min(1vw, 1.85vh);
+}
+#exemplars::before {
+  content: '';
+  position: absolute;
+  width: min(49vw, 90vh);
+  aspect-ratio: 1;
+  top: 46%;
+  left: 29%;
+  transform: translate(-50%, -50%);
+  background: url('../../assets/identity/arnaga-diagram.svg') center/contain
+    no-repeat;
+  opacity: 0.12;
+}
+#portraits {
+  position: absolute;
+  inset: 0 0 0 49%;
+  pointer-events: none;
+}
+#portraits img {
+  position: absolute;
+  width: min(96%, 90vh);
+  left: 50%;
+  transform: translateX(-50%);
+  top: 3%;
+  mask-image: linear-gradient(90deg, transparent, #000 13%);
+  animation: portrait-in 0.32s var(--curve);
+}
+#portraits .silhouette {
+  width: min(88%, 86vh);
+  top: 6%;
+  filter: brightness(0) drop-shadow(0 0 0.17vw #e7c78a88)
+    drop-shadow(0 0 2vw #f2c68133);
+  opacity: 0.92;
+  mask-image: none;
+}
+/* Let the bow approach the edge without losing the arrowhead. */
+#portraits .silhouette[data-exemplar='pana'] {
+  width: min(106%, 119vh);
+  left: 46%;
+  top: 0;
+}
+#portraits::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 -100%;
+  background:
+    linear-gradient(
+      0deg,
+      #080c0cf9,
+      #080d0df1 19%,
+      #080c0dc4 33%,
+      transparent 54%
+    ),
+    linear-gradient(180deg, #080c0c55, transparent 20%);
+}
+@keyframes portrait-in {
+  from {
+    opacity: 0;
+    transform: translateX(-52%);
+  }
+}
+#roster {
+  position: absolute;
+  width: min(46vw, 86vh);
+  left: max(var(--left), calc(29% - 43vh));
+  top: 30%;
+  height: 52%;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  place-items: center;
+}
+#roster button {
+  --diamond: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  position: relative;
+  width: 92%;
+  aspect-ratio: 1;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  grid-column: span 2;
+  transition: transform 0.25s var(--curve);
+}
+#roster button:nth-child(4) {
+  grid-column: 2 / span 2;
+}
+#roster button::before,
+#roster button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: var(--diamond);
+  background: linear-gradient(140deg, #b0b0a6, #5e6563, #acaea7);
+}
+#roster button::after {
+  inset: 1.6%;
+  background: radial-gradient(
+    ellipse at center top,
+    #69706e,
+    #343839 63%,
+    #101617
+  );
+}
+#roster [data-exemplar='almar']::after {
+  background: radial-gradient(
+    ellipse at center top,
+    #c18542,
+    #533318 64%,
+    #191510
+  );
+}
+#roster [aria-pressed='true'] {
+  transform: scale(1.1);
+  filter: drop-shadow(0 0 1.2vw #f0ab4055);
+}
+#roster [aria-pressed='true']::before,
+#roster [data-exemplar='almar']::before {
+  background: linear-gradient(150deg, #ffebc0, #ffcb78, #ffefc9, #e7b259);
+}
+#roster [aria-pressed='true']::after {
+  inset: 3%;
+}
+/* Clip the shoulders to the lower point, leaving room above the frame. */
+#roster .bust {
+  position: absolute;
+  inset: -23% 3% 3%;
+  z-index: 1;
+  clip-path: polygon(10% 0, 90% 0, 90% 29%, 100% 61%, 50% 100%, 0 61%, 10% 29%);
+}
+#roster [aria-pressed='true'] .bust {
+  inset: -23% 5.6% 5.6%;
+}
+#roster .bust img {
+  position: absolute;
+  left: var(--offset);
+  top: var(--up, 1%);
+  width: var(--zoom);
+}
+#roster button:not([data-exemplar='almar']) img {
+  filter: grayscale(1) brightness(0.69);
+}
+#roster button:not([data-exemplar='almar'])[aria-pressed='true'] img {
+  filter: grayscale(1) brightness(0.91);
+}
+#roster [data-exemplar='almar'] {
+  --zoom: 142%;
+  --offset: -30%;
+}
+#roster [data-exemplar='axe'] {
+  --zoom: 145%;
+  --offset: -44%;
+}
+#roster [data-exemplar='pana'] {
+  --zoom: 136%;
+  --offset: -6%;
+  --up: -6%;
+}
+#roster [data-exemplar='hisha'] {
+  --zoom: 148%;
+  --offset: -22%;
+  --up: -5%;
+}
+#roster [data-exemplar='subar'] {
+  --zoom: 131%;
+  --offset: -23%;
+}
+#roster [data-exemplar='thah'] {
+  --zoom: 107%;
+  --offset: -10%;
+}
+#roster [data-exemplar='axe'] img {
+  clip-path: polygon(
+    50% 0,
+    100% 0,
+    100% 100%,
+    0 100%,
+    0 54%,
+    39% 31%,
+    29% 28%,
+    32% 21%,
+    31% 12%
+  );
+}
+#roster [data-exemplar='pana'] img {
+  clip-path: polygon(0 0, 53% 0, 68% 20%, 72% 35%, 96% 45%, 96% 100%, 0 100%);
+}
+#roster :is([data-exemplar='pana'], [data-exemplar='thah']) .bust {
+  clip-path: polygon(0 0, 100% 0, 100% 61%, 50% 100%, 0 61%);
+}
+#roster button[data-exemplar='thah']:not([aria-pressed='true']) img {
+  filter: grayscale(1) brightness(0.9);
+}
+.padlock {
+  position: absolute;
+  z-index: 2;
+  width: 15%;
+  aspect-ratio: 1.24;
+  left: 42.5%;
+  bottom: 14%;
+  border: 1px solid #e6e1d8;
+  border-radius: 15%;
+  background: #181a1b;
+  filter: drop-shadow(0 0 2px #000);
+}
+.padlock::before {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  width: 70%;
+  height: 80%;
+  left: 15%;
+  box-sizing: border-box;
+  border: 1px solid #e6e1d8;
+  border-radius: 100% 100% 0 0;
+  border-bottom: 0;
+}
+#exemplar-profile,
+#select #exemplar-locked {
+  position: absolute;
+  width: 43%;
+  left: 53%;
+  bottom: max(18%, calc(var(--bottom) + 49px));
+  text-align: center;
+  text-shadow: 0 2px 6px #070909;
+  animation: profile-in 0.32s var(--curve);
+}
+@keyframes profile-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.6vh);
+  }
+}
+#select #exemplar-name,
+#select #exemplar-locked {
+  font: 500 calc(5.4 * var(--unit))/1 var(--type);
+  letter-spacing: 0.125em;
+  text-indent: 0.125em;
+  text-transform: uppercase;
+  margin: 0;
+}
+#select #exemplar-locked {
+  top: clamp(52vh, 31vw, 67vh);
+  bottom: auto;
+  color: #faebd0;
+  font-size: calc(4.6 * var(--unit));
+  letter-spacing: 0.17em;
+}
+#select #epithet {
+  color: #f3d294;
+  font: 500 max(11px, 1.85 * var(--unit))/1.15 var(--type);
+  letter-spacing: 0.055em;
+  margin: 0.8vh 0 0;
+}
+.exemplar-divider {
+  width: 52%;
+  height: 3.3vh;
+  margin: 0.35vh auto;
+}
+#exemplar-profile dl {
+  display: flex;
+  justify-content: center;
+}
+#exemplar-profile dl div {
+  width: 30%;
+}
+#exemplar-profile dl div + div {
+  border-left: 1px solid #c6af7555;
+}
+#exemplar-profile dt {
+  font: 500 max(10px, 1.1 * var(--unit))/1.3 var(--sans);
+  letter-spacing: 0.15em;
+  color: #ddd0b3;
+  text-transform: uppercase;
+}
+#exemplar-profile dd {
+  font: 500 max(13px, 2.25 * var(--unit))/1.15 var(--type);
+  font-variant-numeric: lining-nums;
+}
+#exemplar-profile small {
+  font: 400 0.75em var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+  color: #efe4cf;
+}
+#frontend #select[data-stage='character'] footer button {
+  padding: 0 0.6em;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  min-width: 13vw;
+  min-height: max(48px, 9vh);
+  font-size: max(13px, min(1.95vw, 4vh));
+}
+#select[data-stage='character'] #select-next {
+  color: #ffe2a9;
+}
+#select-next:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+#select[data-stage='character'] [data-back]::before {
+  content: '←';
+  margin-right: 0.7em;
+}
+#select[data-stage='character'] #select-next::after {
+  content: '→';
+  margin-left: 0.7em;
+}
+@media (max-aspect-ratio: 3/2) {
+  #portraits img {
+    width: 112%;
+    left: 49%;
+  }
+  #portraits .silhouette {
+    width: 101%;
+    left: 50%;
+  }
+  #exemplar-profile {
+    bottom: 19%;
+  }
+  #roster {
+    height: 45%;
+    top: 29%;
+  }
+}
+@media (max-height: 340px) {
+  #exemplar-profile dl div {
+    width: 33%;
+  }
+  #exemplar-profile dt {
+    letter-spacing: 0.05em;
+  }
+  #select #epithet {
+    letter-spacing: 0.02em;
+  }
+}
+@media (max-height: 275px) {
+  #roster {
+    top: 28%;
+    height: 49%;
+  }
+}

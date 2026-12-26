@@ -1,13 +1,15 @@
 # RHOIA
 Mobile-first action RPG prototype by Sight's Edge.
 
-Current development build **0.0.12d**
+Current development build **0.0.12e**
 
 In landscape, Tap to Begin requests fullscreen and starts *The Weight of Knowledge*. If fullscreen is unavailable, play continues in the browser window. Tap during the studio splash or title reveal to finish it early. Tap again to enter. Reduced motion skips the opening animation.
 
 Swipe vertically or tap a neighboring row to focus it. Tap the center to confirm. Arrow keys, Enter and Escape also work. The Journey opens a coming-soon notice. Confirming Quit in the browser returns to Tap to Begin and clears the current Arena choices. Music, sound effects and voice settings persist on the device.
 
-The Arena pairs Almar with either the original stone arena or The Proving Grounds and any registered enemy lineup. Choose Battleground sets the layout independently of the encounter. Tap an item on Review Encounter to change it. Returning to Main Menu keeps the last selections.
+The Arena opens with Choose Exemplar. Tap a diamond or use the arrow keys to preview a portrait. Only Almar, The Heretic Prophet, can advance with Next. Locked portraits show their silhouettes and keep the previous playable choice.
+
+Pair Almar with either the original stone arena or The Proving Grounds and any registered enemy lineup. Choose Battleground sets the layout independently of the encounter. Tap an item on Review Encounter to change it. Returning to Main Menu keeps the last selections.
 
 Pause freezes the encounter while browsing Controls, Settings and Debug. Controls shows Almar’s attack chain, skills, movement and recovery. Both Settings screens share the same controls. Debug holds the active renderer, frame rate, fullscreen, encounter picker and restart. Start Encounter loads a preset with its default layout. Restart keeps the current lineup and arena. The Proving Grounds also enables collider and Discharge tools.
 

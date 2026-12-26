@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { setTimeout as settle } from 'node:timers/promises';
 import { readFile } from 'node:fs/promises';
 import { Wheel } from '../src/frontend/wheel.js';
-import { menuItems, stages } from '../src/frontend/catalog.js';
+import { exemplars, menuItems, stages } from '../src/frontend/catalog.js';
 
 function carousel(t, items = menuItems) {
   const old = {
@@ -112,7 +112,7 @@ test('one swipe changes focus once, canceled gestures and taps through a dialog 
   assert.deepEqual(events, [1, 'confirm']);
 });
 
-test('single practitioner wheel keeps only the selectable character visible', (t) => {
+test('a one-item wheel hides duplicate rows', (t) => {
   const { wheel, row, events } = carousel(
     t,
     stages[0].items.map((i) => i.label),
@@ -136,5 +136,18 @@ test('each main-menu entry has its own packaged WebP scene', async () => {
     const data = await readFile(file);
     assert.equal(data.toString('ascii', 8, 12), 'WEBP', scene);
     assert.equal(data.readUInt32LE(4) + 8, data.length, scene);
+  }
+});
+
+test('every Exemplar has a packaged portrait with transparency', async () => {
+  for (const { id } of exemplars) {
+    const file = new URL(
+      '../assets/identity/exemplars/' + id + '.webp',
+      import.meta.url,
+    );
+    const data = await readFile(file);
+    assert.equal(data.toString('ascii', 8, 16), 'WEBPVP8X', id);
+    assert.equal(data.readUInt32LE(4) + 8, data.length, id);
+    assert.ok(data[20] & 0x10, id);
   }
 });

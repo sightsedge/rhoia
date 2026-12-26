@@ -10,17 +10,25 @@ export const menuItems = [
   { label: 'Quit', scene: 'quit' },
 ];
 
+// Preview-only portraits never enter the combat configuration.
+export const exemplars = [
+  {
+    id: 'almar',
+    label: CHARACTER_ROLES.almar.model,
+    description: 'The Heretic Prophet',
+    playable: true,
+  },
+  ...['axe', 'pana', 'hisha', 'subar', 'thah'].map((id) => ({
+    id,
+    playable: false,
+  })),
+];
+
 export const stages = [
   {
     key: 'character',
-    name: 'Practitioner',
-    items: [
-      {
-        id: 'almar',
-        label: CHARACTER_ROLES.almar.model,
-        description: 'Pierce · Reave · Impale',
-      },
-    ],
+    name: 'Exemplar',
+    items: exemplars.filter((item) => item.playable),
   },
   {
     key: 'arena',

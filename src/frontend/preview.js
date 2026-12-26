@@ -1,5 +1,4 @@
 import { drawEnemies } from '../combat.js';
-import { drawAlmar } from '../player.js';
 import { ENCOUNTERS } from '../enemy-types.js';
 import { world, obj } from '../world.js';
 import { newPropWorld, PROVING_LAYOUT } from '../prop-definitions.js';
@@ -9,12 +8,10 @@ import { drawProps } from '../prop-visuals.js';
 const props = newPropWorld(PROVING_LAYOUT);
 
 export function menuScene(screen, config) {
+  // The painted roster covers the canvas. Stop rendering the outgoing preview.
+  if (screen === 'character') return { animated: false, draw() {} };
   const roles =
-    screen === 'character'
-      ? [config.character]
-      : screen === 'encounter'
-        ? ENCOUNTERS[config.encounter].types
-        : [];
+    screen === 'encounter' ? ENCOUNTERS[config.encounter].types : [];
   const actors = roles.map((role, i) => ({
     role,
     type: role,
@@ -31,7 +28,7 @@ export function menuScene(screen, config) {
     v: role === 'practitioner' ? { collapsed: false } : null,
     x: (i - (roles.length - 1) / 2) * 1.08,
     z: 0,
-    yaw: role === 'almar' ? -0.32 : -0.52,
+    yaw: -0.52,
   }));
   const arena = screen === 'arena';
   return {
@@ -70,9 +67,7 @@ export function menuScene(screen, config) {
           renderer.draw(
             obj('disc', actor.x, -0.015, 0, 0.97, 0.09, 0.97, '#36362b'),
           );
-          if (actor.role === 'almar')
-            drawAlmar(renderer, time, null, undefined, actor);
-          else drawEnemies(renderer, time, [actor]);
+          drawEnemies(renderer, time, [actor]);
         }
       }
       renderer.end?.();

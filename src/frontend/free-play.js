@@ -1,3 +1,4 @@
+import { showExemplars } from './exemplars.js';
 import { Wheel } from './wheel.js';
 import { cue } from './audio.js';
 import { choice, newSelection, stages } from './catalog.js';
@@ -8,6 +9,7 @@ export function freePlay({ show, launch, preview }) {
     editing = false;
   const getConfig = () => ({ ...config });
   function advance() {
+    if ($('select-next').disabled) return;
     cue('confirm');
     if (editing || index === stages.length - 1) review();
     else open(index + 1);
@@ -18,8 +20,10 @@ export function freePlay({ show, launch, preview }) {
       editing = edit;
       const stage = stages[i];
       $('select').dataset.stage = stage.key;
-      $('select').querySelector('footer span').textContent =
-        stage.items.length === 1 ? 'Tap to select' : 'Swipe · Tap to select';
+      const roster = stage.key === 'character';
+      $('exemplars').hidden = !roster;
+      $('select-wheel').hidden = $('preview').hidden = roster;
+      $('select-next').disabled = false;
       $('select-title').textContent = 'Choose ' + stage.name;
       $('steps').textContent = ['I', 'II', 'III'][i] + ' / III';
       $('select-next').textContent = edit || i === 2 ? 'Review' : 'Next';
@@ -30,6 +34,14 @@ export function freePlay({ show, launch, preview }) {
         preview(stage.key, getConfig());
       }
       const selected = choice(stage, config);
+      if (roster) {
+        preview(stage.key, getConfig());
+        showExemplars(selected, (item) => {
+          $('select-next').disabled = !item.playable;
+          if (item.playable) config.character = item.id;
+        });
+        return;
+      }
       update(selected);
       return new Wheel(
         $('select-wheel'),

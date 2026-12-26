@@ -1,5 +1,10 @@
 # RHOIA changelog
 
+## 0.0.12e — Exemplars
+
+- Choose Exemplar shows six portraits in staggered diamonds. Almar displays his epithet, health, attack reach and speed.
+- Five locked Exemplars show silhouettes, with a larger view for Pana. Previewing them cannot change the encounter.
+
 ## 0.0.12d — Homeward
 
 - Tap to Begin requests fullscreen and starts The Weight of Knowledge under the studio eye. The diamond becomes the diagram’s heart. ARNAGA resolves at 7.52 seconds, followed by an optional second pulse at 14.6 seconds.
