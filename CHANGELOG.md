@@ -1,5 +1,10 @@
 # RHOIA changelog
 
+## 0.0.12f — Credits
+
+- Credits roll automatically over the scriptorium, with the studio logo and production credits. Pause, resume, scroll manually, or replay.
+- The three Arena selection screens use only their step titles. Review Encounter retains The Arena above its title.
+
 ## 0.0.12e — Exemplars
 
 - Choose Exemplar shows six portraits in staggered diamonds. Almar displays his epithet, health, attack reach and speed.

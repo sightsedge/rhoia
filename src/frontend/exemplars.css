@@ -5,7 +5,6 @@
     linear-gradient(90deg, #070e0eee, #071011bd 35%, #08131347 67%, #11141344),
     url('../../assets/identity/scenes/free.webp') 54% center / cover #101718;
 }
-#select[data-stage='character'] header span,
 #select[data-stage='character'] footer span {
   display: none;
 }

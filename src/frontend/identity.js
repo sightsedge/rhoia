@@ -1,5 +1,6 @@
 import { opening, beginFullscreen } from './opening.js';
 import { artwork } from './artwork.js';
+import { creditsRoll } from './credits.js';
 import { menuItems } from './catalog.js';
 import { panels } from './panels.js';
 import { freePlay } from './free-play.js';
@@ -30,6 +31,7 @@ export function identity({ ready, start, exit, preview, resume, vitals }) {
     activeWheel;
   bindVolumes();
   const art = artwork();
+  const credits = creditsRoll(reduced);
   const windows = panels({ resume, vitals, quit, leave: () => leave('main') });
   const play = freePlay({ show, launch, preview });
   const focusMain = (i) => {
@@ -77,6 +79,7 @@ export function identity({ ready, start, exit, preview, resume, vitals }) {
     busy = true;
     const previous = $(current);
     root.inert = true;
+    if (current === 'credits') credits.stop();
     if (current === 'title') {
       intro.finish();
       await art.depart();
@@ -109,6 +112,7 @@ export function identity({ ready, start, exit, preview, resume, vitals }) {
       activeWheel?.element.querySelector('[data-pos="0"]') ||
       next.querySelector('input,button');
     target?.focus({ preventScroll: true });
+    if (id === 'credits') credits.open();
   }
   function back() {
     if (busy || windows.active()) return;

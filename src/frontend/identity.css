@@ -774,23 +774,7 @@ button.gold::after {
 .sub .fleur {
   width: min(16vw, 30vh);
 }
-#creditBody {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 2.4vh;
-}
-#creditBody p {
-  display: grid;
-  gap: 0.4vh;
-  font: 500 clamp(16px, min(2.35vw, 5vh), 42px) var(--type);
-}
-#creditBody small {
-  color: #dbc195;
-  font: 500 clamp(10px, min(1.3vw, 2.6vh), 23px) var(--sans);
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-}
-#frontend:is([data-screen='settings'], [data-screen='credits']) #veil::after {
+#frontend[data-screen='settings'] #veil::after {
   background: linear-gradient(90deg, #060b09e8, #060b09c9 39%, transparent 77%);
 }
 #options {
@@ -1091,21 +1075,13 @@ button.gold,
   opacity: var(--last-prompt, 1);
 }
 @media (max-height: 340px) {
-  #credits,
   #settings {
     gap: 1.45vh;
-  }
-  #creditBody {
-    gap: 1.5vh;
-  }
-  #creditBody p {
-    font-size: clamp(14px, 4.85vh, 16px);
-    line-height: 1.22;
   }
   .sub #mix {
     width: min(54vw, 110vh);
   }
-  #frontend:is([data-screen='settings'], [data-screen='credits']) #veil::after {
+  #frontend[data-screen='settings'] #veil::after {
     background: linear-gradient(
       90deg,
       #060b09ed,
@@ -1134,8 +1110,7 @@ button.gold,
     font-size: 19px;
   }
   #options .fleur,
-  #settings .fleur,
-  #credits .fleur {
+  #settings .fleur {
     display: none;
   }
   .layer h1 {
@@ -1162,12 +1137,6 @@ button.gold,
   }
   #helpPages dl {
     gap: 1vh 1.5%;
-  }
-  #credits {
-    gap: 0.6vh;
-  }
-  #creditBody {
-    gap: 0.6vh;
   }
 }
 /* The Arena uses the 3D canvas for its previews. */
