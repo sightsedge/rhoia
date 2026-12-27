@@ -1,5 +1,22 @@
 # RHOIA changelog
 
+## 0.0.13a.1 — Flow
+
+- Bring the motion study onto Almar’s rig. He drives a left-handed thrust, turns through a falling glaive cut and launches three daggers from above his hand. A held chain carries the low release into Pierce.
+- Keep a supporting boot planted through direction changes and collisions. Shorten a step when needed and carry the final stance into the next wind-up or Recovery.
+- Pin the spear and glaive to the animated palm. Match their tips, the dagger fan and fading trails to the moving strike paths. Impale gathers for the first 31% of execution before the daggers leave the hand.
+- Add separate sounds for manifestation, air movement and boot contact. Retain the existing strike costs, range, phase durations and damage.
+
+## 0.0.13a — Flow
+
+First combat update for **0.0.13 — The Theatre of War**.
+
+- Hold Attack to loop Pierce, Reave and Impale. A tap during any swing queues one more. Recovery starts only when the chain ends and can be interrupted to continue it.
+- Keep both feet planted during wind-up. Steer each strike with the joystick and walk freely during Recovery. Pierce holds its ground after the step and Impale stays grounded.
+- Hit every enemy along the moving spear, glaive or dagger fan once per strike. Pay Arnaga at execution and resolve pending Discharge or Collapse before chaining.
+- Aim each unlocked strike afresh. Drag to lock an elite or named officer. Infantry remain eligible for temporary aim assistance and spatial damage.
+- Rework Almar’s left-handed poses, foot placement, follow-through and transitions using the existing rig. Update Controls and the build label.
+
 ## 0.0.12g.1 — Arena previews
 
 - Reveal the animated anatomical diagram on waits over 800 ms, with a static reduced-motion version.

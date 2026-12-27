@@ -1,4 +1,5 @@
 // Presentation only. Combat owns position, facing, interrupts and every hit.
+import {flowFrame, bindFlowPose} from './almar-flow.js';
 import { bindAlmarCollapse, createAlmarSampler } from './almar-collapse.js';
 import { bindAlmarMotion } from './almar-secondary.js';
 import { physicalState } from './body-physics.js';
@@ -22,7 +23,7 @@ function retime(t, contact, duration, marker, end) {
   return t <= contact ? marker * clamp(t / Math.max(.001, contact))
     : marker + (end - marker) * clamp((t - contact) / Math.max(.001, duration - contact));
 }
-const strikes = { Pierce:[18,30], Riposte:[7,16], Reave:[19,32], Impale:[23,41], Stay:[15,28] };
+
 export function actionSample(pose) {
   const {id,t,duration,windup,key,progress,visualYaw,dir} = pose;
   if (id === 'reflex' || key?.id === 'reflex') return ['Reflex_Dodge', 6 * progress];
@@ -37,8 +38,8 @@ export function actionSample(pose) {
   if (id === 'dominance') return [key?.sign < 0 ? 'Dominance_CCW' : 'Dominance_CW',
     retime(t, key?.spec?.sweep ?? 1.15, duration, 35, 45)];
   if (id === 'witness') return ['Witness_Enter', progress * 30];
-  const name = id === 'stay' ? 'Stay' : pose.riposte ? 'Riposte' : ['Pierce','Reave','Impale'][pose.combo - 1];
-  return name ? [name, retime(t, windup, duration, ...strikes[name])] : null;
+  if (id === 'attack') return flowFrame(pose);
+  return id === 'stay' ? ['Stay',retime(t,windup,duration,15,28)] : null;
 }
 
 export function createAlmarAnimator(B, item) {
@@ -47,6 +48,8 @@ export function createAlmarAnimator(B, item) {
   const {sample, blend, frames, write, mask, buffer, leftArm, layer} = bank;
   const support = mask.filter(i => !leftArm.includes(i));
   const result = buffer(), scratch = buffer(), previous = buffer(), source = buffer();
+  const flowPose = bindFlowPose(bank);
+  const legs = buffer();
   const collapse = bindAlmarCollapse(groups, bank, result);
   const secondary = bindAlmarMotion(B, item.root);
   let phase = 0, mode = '', age = 0, fade = 0, elapsed = 0, cycle = 0, activeKey = null;
@@ -166,6 +169,7 @@ export function createAlmarAnimator(B, item) {
     const speed = Math.hypot(actor.vx || 0, actor.vz || 0);
     const step = speed > (moving ? .035 : .08);
     const focus = pose?.id === 'focus';
+    const attacking = pose?.id === 'attack', settling = attacking && pose.phase === 'recovery';
     const evading = pose?.id === 'dodge' && pose.key?.id !== 'reflex';
     const free = !body && !c.witness && !c.dead && !c.reflex && (!pose || focus);
     // Only the rendered gait turns with travel under target lock. Attacks always
@@ -174,9 +178,10 @@ export function createAlmarAnimator(B, item) {
     // visible stride. Choose the clip relative to the pose seen at release.
     if (!evading) dodgeFacing = null;
     else if (dodgeFacing === null) dodgeFacing = item.visualYaw ?? pose.visualYaw ?? actor.yaw;
-    const yaw = evading ? dodgeFacing : free && step ?
+    const yaw = evading ? dodgeFacing : (free || settling) && step ?
       Math.atan2(actor.vx, actor.vz) : actor.yaw;
-    if (!free || item.visualYaw === null) item.visualYaw = yaw;
+    const turning = free || settling || (attacking && pose.t < pose.windup);
+    if (!turning || item.visualYaw == null) item.visualYaw = yaw;
     else {
       const angle = Math.atan2(Math.sin(yaw - item.visualYaw), Math.cos(yaw - item.visualYaw));
       item.visualYaw += Math.sign(angle) * Math.min(Math.abs(angle), dt * 18);
@@ -267,6 +272,20 @@ export function createAlmarAnimator(B, item) {
       const p = body ? body.progress : clamp(1 - c.stagger / cycle);
       sample(result, clip, p * frames[clip]);
       item.clip = clip;
+    } else if (action && attacking) {
+      const [name,frame] = action;
+      // Direct links share an actual endpoint. Only blend if arriving from
+      // locomotion, an interrupted settle, or a different action.
+      const linked=pose.key?.linked&&!pose.riposte&&mode!== 'Riposte';
+      change(settling?'settle':name,dt,settling||linked?0:.12,pose.key);
+      flowPose(result,pose,frame);
+      if (settling && step) {
+        legs.set(result);
+        gait(speed, travel);
+        layer(result,legs,mask);
+        blend(result,legs,result,ease(age/.09));
+      }
+      item.clip = name;
     } else if (action) {
       const [name, frame] = action;
       change(name, dt, name.includes('Dodge') ? .035 : .075, pose.key);
@@ -303,10 +322,15 @@ export function createAlmarAnimator(B, item) {
       item.recoveryPose = item.ragReference = item.physicsSource = null;
       item.wasRagdoll = false;
       captureRigPose(B, item, actor);
+      if(attacking&&!settling&&item.anatomy){
+        const m=item.anatomy.joints.handL.getWorldMatrix().m;
+        // The authored grip is in the palm, 9 cm past the wrist pivot.
+        actor.manifestationHand=[0,1,2].map(i=>m[12+i]-.0071*m[i]+.092*m[4+i]+.0092*m[8+i]);
+      }
     }
     secondary.update(dt, {refocus:focus ? 1 : inCollapse ? weight : 0,
       witness:clamp((c.witnessLift || 0) / .9), discharge:pulse, groundY:0});
-    moving = step && free;
+    moving = step && (free || settling);
     stagger = c.stagger || 0;
     return true;
   }

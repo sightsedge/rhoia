@@ -10,6 +10,13 @@ import {SKILLS,ATTACKS} from '../src/skills.js';
 import {combat,resetCombat,requestCast,updateCombat,playerPose} from '../src/combat.js';
 import {player} from '../src/player.js';
 
+import {bindFlowPose,flowFrame} from '../src/almar-flow.js';
+import {inv,qmul} from '../src/martial-motion.js';
+import {ALMAR_ATTACKS} from '../src/manifestation.js';
+import {startStance,moveStance} from '../src/flow-steps.js';
+import {bootBind} from '../src/flow-track.js';
+import {stepDistance} from '../src/flow.js';
+
 const manifest=JSON.parse(readFileSync(new URL('../assets/characters/manifest.json',import.meta.url),'utf8'));
 const bytes=readFileSync(new URL('../assets/characters/Almar.glb',import.meta.url));
 const j=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString());
@@ -104,12 +111,12 @@ test('stopping allows a half-second restart, then a kneeling channel or moving r
   assert.equal(tick(1,{held:.03,speed:.2,moving:true}),'rise');
   assert.equal(tick(20,{held:.7,speed:.9,moving:true}),'walk');
 });
-test('release and sweep markers stay aligned at longer recovery speeds',()=>{
+test('wind-up reaches the loaded pose before BAP, other skill timing is preserved',()=>{
   for(const [n,spec] of [...ATTACKS,SKILLS.stay,SKILLS.makeWay].entries()){
     const {windup,duration}=spec;
     const pose={id:['attack','attack','attack','stay','makeWay'][n],combo:n+1,windup,t:windup,
       duration:windup+(duration-windup)*1.25,key:{spec}};
-    assert.deepEqual(actionSample(pose),[['Pierce',18],['Reave',19],['Impale',23],['Stay',15],['Make_Way',15]][n]);
+    assert.deepEqual(actionSample(pose),[['Pierce',24],['Reave',70],['Impale',124],['Stay',15],['Make_Way',15]][n]);
     if(n===4)assert.equal(actionSample({...pose,t:windup+.6})[1],33);
   }
   for(const sign of [1,-1])assert.deepEqual(actionSample({id:'dominance',t:1.15,duration:1.5,key:{sign}}),
@@ -212,4 +219,107 @@ test('Reflex retains its own clip and clock even when presented as a dodge',()=>
 test('all roles point to packaged rigs, with fallback for Almar',()=>{
   for(const r of Object.values(CHARACTER_ROLES))assert.ok(manifest[r.model]);
   assert.ok(manifest[CHARACTER_ROLES.almar.fallback]);
+});
+
+test('Flow uses authored left-hand keys, grounded hips and a continuous recovery handoff',()=>{
+  const bank=createAlmarSampler(groups,true), compose=bindFlowPose(bank);
+  const out=bank.buffer(), arm=bank.offsets.LeftForeArm;
+  function poseAt(spec,t,settling=false){
+    const key={spec,combo:spec.stage,phase:settling?'recovery':t<spec.windup?'windup':'bap',
+      t,windup:settling?0:spec.windup,duration:settling?spec.recovery:spec.duration};
+    const pose={...key,key,progress:t/key.duration};
+    compose(out,pose,flowFrame(pose)[1]);bank.write(out);
+    assert.ok(out.every(Number.isFinite));
+    assert.ok(out[1]>.60&&out[1]<.99);
+    for(let i=4;i<out.length;i+=4)assert.ok(Math.abs(Math.hypot(...out.slice(i,i+4))-1)<1e-5);
+    return out.slice();
+  }
+  for(const s of ALMAR_ATTACKS){
+    const loaded=poseAt(s,s.windup);
+    const heights=Array.from({length:48},(_,i)=>poseAt(s,s.windup+s.bap*(i+1)/48)[1]);
+    assert.ok(loaded[1]-Math.min(...heights)>[.085,.17,.19][s.stage-1],s.label+' lost its weight transfer');
+    const last=poseAt(s,s.duration);
+    assert.notDeepEqual(last.slice(arm,arm+4),loaded.slice(arm,arm+4));
+    const first=poseAt(s,0,true);
+    assert.ok(last.every((n,i)=>Math.abs(first[i]-n)<1e-6));
+    assert.notDeepEqual(poseAt(s,s.recovery,true),last);
+  }
+});
+
+test('Flow joins all three strikes on the same pose, including the next Pierce',()=>{
+  const bank=createAlmarSampler(groups,true),compose=bindFlowPose(bank),out=bank.buffer();
+  const dir={x:0,z:1};
+  for(const stick of [null,dir,{x:-1,z:0}]){
+    let previous,last;
+    for(const spec of [...ALMAR_ATTACKS,ALMAR_ATTACKS[0]]){
+      const feet=startStance(dir,stick,previous),key={dir,feet,linked:!!previous};
+      const pose={key,combo:spec.stage,t:0,windup:spec.windup,duration:spec.duration};
+      compose(out,pose);bank.write(out);
+      if(last)assert.ok(last.every((n,k)=>Math.abs(n-out[k])<1e-5),spec.label+' breaks the chain');
+      if(stick)for(let i=1;i<=40;i++){
+        const d=stepDistance(spec,i/40),step=d-stepDistance(spec,(i-1)/40);
+        moveStance(feet,spec,step*stick.x,step*stick.z,d);
+      }
+      compose(out,{...pose,t:spec.duration});bank.write(out);
+      last=out.slice();
+      compose(out,{...pose,phase:'recovery',windup:0,progress:0,duration:spec.recovery});bank.write(out);
+      assert.ok(last.every((n,k)=>Math.abs(n-out[k])<1e-5),spec.label+' jumps into recovery');
+      previous=key;
+    }
+  }
+});
+
+// Recover the sole pivot from the actual final joint rotations, independently
+// of the leg solver. An ankle can rise over the ball of a stationary boot.
+function footprint(bank,out,index){
+  const side=index?'Right':'Left',sign=index?-1:1;
+  const pos=out.slice(0,3);
+  const rotation=name=>out.subarray(bank.offsets[name],bank.offsets[name]+4);
+  const rotate=(q,v)=>qmul(qmul(q,[...v,0]),inv(q)).slice(0,3);
+  let rot=[0,0,0,1];
+  for(const [name,axis] of [['Hips',[sign*.122344,-.046973,-.010169]],
+      [side+'UpLeg',[0,.449108,0]],[side+'Leg',[0,.37494,0]]]){
+    rot=qmul(rot,rotation(name));
+    const v=rotate(rot,axis);
+    for(let k=0;k<3;k++)pos[k]+=v[k];
+  }
+  const shoe=qmul(qmul(rot,rotation(side+'Foot')),inv(bootBind[2*index]));
+  const f=rotate(shoe,[0,0,1]),pivot=[0,-.133,f[1]<0?.117:-.052];
+  const offset=rotate(shoe,pivot),yaw=Math.atan2(f[0],f[2]);
+  return [pos[0]+offset[0]-Math.sin(yaw)*pivot[2],pos[1]+offset[1],
+          pos[2]+offset[2]-Math.cos(yaw)*pivot[2]];
+}
+
+test('the support sole stays planted through strafes, reversals, short steps and stops',()=>{
+  const bank=createAlmarSampler(groups,true),compose=bindFlowPose(bank),out=bank.buffer();
+  const dir={x:0,z:1},q=Math.SQRT1_2;
+  for(const [x,z,reverse,stop] of [[0,1],[0,-1],[1,0],[-1,0],[q,q],[-q,-q],[0,1,5],[0,1,23],[0,1,0,17]]){
+    let previous;
+    for(const spec of [...ALMAR_ATTACKS,ALMAR_ATTACKS[0]]){
+      const feet=startStance(dir,{x,z},previous),key={dir,feet,linked:!!previous};
+      let worldX=0,worldZ=0,lastHeight;
+      const plants=feet.steps.map(f=>[f.x,f.z]);
+      for(let i=0;i<=60;i++){
+        const u=i/60,d=stepDistance(spec,stop?Math.min(u,stop/60):u);
+        const mag=(d-stepDistance(spec,Math.max(0,Math.min(i-1,stop||60))/60))*(reverse&&i>=reverse?-1:1);
+        worldX+=x*mag;worldZ+=z*mag;
+        moveStance(feet,spec,x*mag,z*mag,d);
+        const pose={key,combo:spec.stage,t:spec.windup+spec.bap*u,windup:spec.windup,duration:spec.duration};
+        compose(out,pose);bank.write(out);
+        assert.ok(out.every(Number.isFinite));
+        if(i)assert.ok(Math.abs(lastHeight-out[1])<.04,'abrupt hip shift in '+spec.label);
+        lastHeight=out[1];
+        for(let j=0;j<2;j++){
+          const [sx,sy,sz]=footprint(bank,out,j),foot=feet.steps[j];
+          assert.ok(Math.hypot(sx-foot.x,sz-foot.z)<.002,'boot left the solved plant');
+          if(foot.lift>1e-6){plants[j]=null;continue;}
+          if(!plants[j])plants[j]=[sx+worldX,sz+worldZ];
+          const [px,pz]=plants[j];
+          assert.ok(Math.hypot(sx+worldX-px,sz+worldZ-pz)<.002,'support boot slid');
+          assert.ok(sy>=-.001&&sy<.035,'boot off ground '+sy);
+        }
+      }
+      previous=key;
+    }
+  }
 });

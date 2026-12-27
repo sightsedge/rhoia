@@ -22,7 +22,7 @@ import {simulationScale,advanceCinema,burstSample} from './fluidity.js';
 import { updateReflexUI } from './reflex-input.js';
 import {updateRecoveryUI} from './recovery-input.js';
 import {recoveryScale} from './recovery-math.js';
-import { playSwordImpact,playDischarge,playContraction,playBladeContact,playMakeWay,playDominance,playWitnessEntry } from './sword-audio.js';
+import { playFlow,playSwordImpact,playDischarge,playContraction,playBladeContact,playMakeWay,playDominance,playWitnessEntry } from './sword-audio.js';
 let lastSpeech=null,lastImpact=null,lastDischarge=null,lastSweep=null,lastDominance=null,lastWitness=null;
 let renderer,cam={x:0,z:0,zoom:1},last=0,elapsed=0,paused=false,ready=false,frames=0,fpsTime=0,dtSum=0;
 const $=s=>document.querySelector(s),buttons=[...document.querySelectorAll('[data-skill]')],empty=new Set();
@@ -63,6 +63,7 @@ function updateHUD(){
  attackButton.classList.toggle('dominance',!!witness);
  if(combat.action?.id==='dominance'&&combat.action.hit&&combat.action!==lastDominance&&!suspended()){lastDominance=combat.action;playDominance();}
  if(combat.action?.id==='makeWay'&&combat.action.manifestationCommitted&&combat.action!==lastSweep&&!suspended()){lastSweep=combat.action;playMakeWay();}
+ if(combat.action?.id==='attack'&&!suspended())playFlow(combat.action);
  if(combat.swordImpact&&combat.swordImpact!==lastImpact&&!suspended()){lastImpact=combat.swordImpact;if(lastImpact.metal)playBladeContact();else playSwordImpact(lastImpact.stage,lastImpact.count,!!combat.dischargeCinema);}
  if(combat.dischargeCinema&&!combat.reflex&&!suspended())for(const b of combat.dischargeCinema.bursts){const q=burstSample(b,combat.dischargeCinema.elapsed);if(q.active&&!b.audioStart){b.audioStart=true;playContraction(b.level);}if(q.p>=.40625&&!b.audioBurst){b.audioBurst=true;playDischarge(b.level);}}
  attackButton.classList.toggle('riposte',!!combat.riposte);if(combat.riposte)$('#attackStage').textContent='↯';

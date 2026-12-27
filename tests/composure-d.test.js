@@ -13,59 +13,38 @@ test('player has four 100-unit rounds; NPCs retain 25-unit rounds and damage is 
 test('passive recovery scaled but cannot cross a round boundary',()=>{const v=newVitals(100);v.strain=225;tickVitals(v,3);assert.ok(Math.abs(v.strain-(225-40/3))<1e-8);tickVitals(v,3);assert.equal(v.strain,200);});
 test('Refocus completion removes exactly one level and preserves progress; release grants nothing',()=>{setup();combat.v.strain=265;assert.ok(cast('focus',null));step(.8);assert.equal(combat.v.strain,265);stopRefocus();assert.equal(combat.v.strain,265);assert.ok(cast('focus',null));step(1.2);assert.equal(combat.v.strain,165);assert.equal(strainLevel(combat.v),2);assert.equal(combat.action,null);step(.5);assert.equal(combat.v.strain,165);});
 test('Collapse requires a fresh uninterrupted two-second hold',()=>{const v=newVitals(100),a={};v.strain=400;v.collapsed=true;assert.equal(channelRefocus(v,a,1.9),false);assert.equal(v.strain,400);assert.equal(channelRefocus(v,{},.2),false);assert.equal(v.strain,400);assert.equal(channelRefocus(v,a,.1),true);assert.equal(v.strain,300);assert.equal(v.collapsed,false);assert.equal(channelRefocus(v,{},.5),false);assert.equal(v.strain,300);});
-test('breaking a selected pot retargets a nearby enemy and rejects invalid props',()=>{
- const e=setup();e.z=2;
+test('a breakable pot can be struck without replacing an officer lock',()=>{
+ const e=setup();e.z=2;e.rank='officer';
  world.dynamic=newPropWorld([['pot',1,0],['stone',-1,0]]);
  const [pot,stone]=world.dynamic.props;
- assert.equal(highlightTarget({x:1,z:0}),pot);
+ assert.equal(highlightTarget({x:1,z:0}),null);
  assert.equal(selectTarget(stone),false);
- assert.ok(cast('attack',null));
- assert.equal(combat.selectedTarget,e);
- step(1.2);
- assert.ok(selectTarget(pot));
- assert.ok(cast('attack',null));
- assert.equal(combat.action.target,pot);
- step(.8);
- assert.ok(pot.broken);
- assert.equal(combat.selectedTarget,e);
+ assert.ok(selectTarget(e));assert.equal(selectTarget(pot),false);
+ combat.combo=1;combat.comboTimer=1;
+ assert.ok(cast('attack',null));step(.95);
+ assert.ok(pot.broken);assert.equal(combat.selectedTarget,e);
  assert.equal(selectTarget(pot),false);
- assert.equal(combat.selectedTarget,e);
 });
-test('breaking a selected pot clears the lock when no enemy is in reach',()=>{
- setup().z=7;
- world.dynamic=newPropWorld([['pot',1,0]]);
- const [pot]=world.dynamic.props;
- assert.ok(selectTarget(pot));
- assert.ok(cast('attack',null));
- step(.8);
- assert.ok(pot.broken);
- assert.equal(combat.selectedTarget,null);
+test('a pot takes a free-directed Pierce without any nearby enemy',()=>{
+ setup().z=7;world.dynamic=newPropWorld([['pot',1,0]]);
+ assert.ok(cast('attack',{x:1,z:0}));step(.8);
+ assert.ok(world.dynamic.props[0].broken);assert.equal(combat.selectedTarget,null);
 });
-test('targetless basic attacks require a stationary player, including buffered follow-ups',()=>{
- setup().z=7;
+test('a moving targetless attack accepts a follow-up and keeps the joystick live',()=>{
+ setup().z=7;player.vx=2;
  const right={x:Math.SQRT1_2,y:Math.SQRT1_2};
- assert.equal(cast('attack',null,right),false);
- assert.equal(requestCast('attack',null,right),false);
- assert.equal(combat.action,null);
- assert.equal(combat.v.strain,0);
- player.vx=2;
- assert.equal(requestCast('attack',null,idle),false);
- player.vx=0;
- assert.ok(requestCast('attack',null,idle));
+ assert.ok(requestCast('attack',null,right));assert.equal(player.vx,0);
  assert.equal(combat.action.target,null);
- step(.86);
- assert.equal(requestCast('attack',null,right),false);
- assert.equal(combat.buffer,null);
- assert.ok(requestCast('attack',null,idle));
- assert.equal(combat.buffer.id,'attack');
- step(.2,right);
- assert.equal(combat.buffer,null);
- assert.equal(combat.action,null);
+ step(.3,right);assert.equal(player.x,0);
+ assert.ok(requestCast('attack',null,idle));assert.equal(combat.buffer.id,'attack');
+ step(.5,right);assert.equal(combat.buffer,null);
+ assert.equal(combat.action.combo,2);assert.ok(player.x>.7);
+ assert.ok(combat.action.dir.x>.99);
 });
 test('a stationary targetless buffered follow-up still executes Reave',()=>{
  setup().z=7;
  assert.ok(requestCast('attack',null,idle));
- step(.86);
+ step(.65);
  assert.ok(requestCast('attack',null,idle));
  step(.2);
  assert.equal(combat.action.combo,2);

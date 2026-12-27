@@ -1,7 +1,6 @@
 import { cue } from './audio.js';
 import { ALMAR_ATTACKS } from '../manifestation.js';
 import { strainCost } from '../combat-math.js';
-import { COMBO_WINDOW } from '../swordsmanship.js';
 import { RECOVERY_QTE } from '../recovery-math.js';
 import { SKILLS } from '../skills.js';
 
@@ -56,7 +55,6 @@ function bindControls() {
           strainCost(vitals, attack.strain),
         );
       });
-    $('comboWindow').textContent = COMBO_WINDOW;
     $('pinTime').textContent = SKILLS.stay.pin;
     $('recoveryTime').textContent = RECOVERY_QTE.window;
   };

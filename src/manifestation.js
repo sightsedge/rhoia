@@ -2,25 +2,20 @@
 // are intentionally unchanged. Costs are expressed in the existing 25-unit
 // base scale so the live 100-unit player round pays exactly 3 / 5 / 8.
 import {ATTACKS} from './skills.js';
-import {smooth,meleeForm} from './martial-motion.js';
+import {smooth} from './martial-motion.js';
+import {FLOW,REAVE_ARC,IMPALE_ARC,bapProgress,strikeSample,rotateDirection,THROW,fanProgress} from './flow.js';
 export const ALMAR_BA_RADIUS=3.2;
 export const WEAPON_RELEASE_HEIGHT=1.18;
 export const ALMAR_ATTACKS=[
- {...ATTACKS[0],label:'Pierce',manifestation:'spear',range:ALMAR_BA_RADIUS,strain:.75,single:true,stop:2.8,color:'#efc77c'},
- {...ATTACKS[1],label:'Reave',manifestation:'glaive',shape:'cone',angle:Math.PI*2/3,range:ALMAR_BA_RADIUS,hitstop:0,strain:1.25,stop:2.8,color:'#efc77c'},
- {...ATTACKS[2],label:'Impale',manifestation:'projectile',shape:'cone',angle:Math.PI/5,range:ALMAR_BA_RADIUS,strain:2,stop:ALMAR_BA_RADIUS,color:'#efc77c'}
-];
+ {label:'Pierce',manifestation:'spear',radius:.14,strain:.75},
+ {label:'Reave',manifestation:'glaive',shape:'cone',angle:REAVE_ARC,hitstop:0,strain:1.25},
+ {label:'Impale',manifestation:'projectile',shape:'cone',angle:IMPALE_ARC,hitstop:.045,strain:2}
+].map((attack,i)=>{
+ const timing=FLOW[i];
+ return {...ATTACKS[i],...attack,...timing,range:ALMAR_BA_RADIUS,color:'#efc77c',
+   impactTime:timing.bap,duration:timing.windup+timing.bap};
+});
 export const almarAttackSpec=stage=>ALMAR_ATTACKS[Math.max(0,Math.min(2,stage-1))];
-export const SPEARHEAD_SPEED=14;
-export const SPEARHEAD_RADIUS=.12;
-export const SPREAD_ANGLES=[-Math.PI/10,0,Math.PI/10];
-export function newSpearheads(origin,dir,spec){
- const volley={hit:new Set(),spec};
- return SPREAD_ANGLES.map(angle=>{
-  const c=Math.cos(angle),s=Math.sin(angle),d={x:dir.x*c+dir.z*s,z:dir.z*c-dir.x*s};
-  return {x:origin.x,z:origin.z,dir:d,remaining:spec.range,volley};
- });
-}
 // Exact first contact against a circular actor/prop along a short swept segment.
 export function segmentCircle(x,z,dx,dz,cx,cz,r){
  const ax=x-cx,az=z-cz,a=dx*dx+dz*dz,c=ax*ax+az*az-r*r;
@@ -28,24 +23,10 @@ export function segmentCircle(x,z,dx,dz,cx,cz,r){
  const b=ax*dx+az*dz,d=b*b-a*c;if(d<0)return null;
  const t=(-b-Math.sqrt(d))/a;return t>=0&&t<=1?t:null;
 }
-// Fixed maximum substep plus swept circle intersections avoid frame-rate
-// tunnelling. Static geometry is tested before advancing each segment.
-export function advanceSpearhead(p,dt,valid,candidates,onHit){
- let distance=Math.min(p.remaining,Math.max(0,dt)*SPEARHEAD_SPEED);
- while(distance>1e-8){
-  const step=Math.min(.06,distance),dx=p.dir.x*step,dz=p.dir.z*step;
-  let first=null,t=1;
-  for(const entry of candidates()){
-   const q=segmentCircle(p.x,p.z,dx,dz,entry.target.x,entry.target.z,entry.radius+SPEARHEAD_RADIUS);
-   if(q!==null&&(first===null||q<t)){first=entry;t=q;}
-  }
-  // Conservative wall priority if contact lies in an obstructed substep.
-  if(!valid(p.x+dx*t,p.z+dz*t,SPEARHEAD_RADIUS))return false;
-  p.x+=dx*t;p.z+=dz*t;p.remaining-=step*t;
-  if(first){if(!p.volley.hit.has(first.target)){p.volley.hit.add(first.target);onHit(p,first);}return false;}
-  distance-=step;
- }
- return p.remaining>1e-8;
+// A prop absorbs only the part of the fan that it intercepted. Keep the
+// contact position even when the hit breaks or pushes the prop away.
+export function fanOccluded(a,origin,x,z){
+ return a.cover?.some(p=>segmentCircle(origin.x,origin.z,x-origin.x,z-origin.z,p.x,p.z,p.radius)!==null)??false;
 }
 export function manifestationMeshHidden(role,model,name){
  if(role!=='almar')return false;
@@ -64,53 +45,84 @@ export const WEAPON_DIMENSIONS={
 const clamp=t=>Math.max(0,Math.min(1,t));
 const lerp=(a,b,f)=>a+(b-a)*f;
 const blend=(a,b,f)=>a.map((v,i)=>lerp(v,b[i],f));
-const turn=(d,a)=>({x:d.x*Math.cos(a)+d.z*Math.sin(a),z:d.z*Math.cos(a)-d.x*Math.sin(a)});
+const turn=rotateDirection;
 function forming(t,windup){
  const u=clamp(t/Math.max(.001,windup));
  return {scale:.45+.55*smooth(u/.55),alpha:.55+.45*smooth(u/.75),formation:1-smooth(u/.85),ready:smooth((u-.80)/.20)};
 }
-// The short spear is held during preparation and projected outward at impact.
-// Its tip reaches the existing hit boundary without stretching the weapon.
-export function manifestationPose(player,action){
- if(action?.id!=='attack'||!action.spec?.manifestation||action.spec.manifestation==='projectile')return null;
- const s=action.spec,kind=s.manifestation,w=WEAPON_DIMENSIONS[kind],hit=action.windup,end=action.duration,t=Math.max(0,action.t),active=t<=hit,follow=Math.max(.001,s.impactTime||.12);
- const stage=kind==='glaive'?2:1,form=meleeForm(stage,t,hit,end,follow),returning=form.recover;
- const d=turn(action.dir,form.angle*Math.PI/180),rig=player.rigPose,hand=player.manifestationHand||rig?.points?.handL;
- const delta=player.manifestationHand?{x:0,z:0}:{x:player.x-(rig?.x??player.x),z:player.z-(rig?.z??player.z)};
- const anchored=hand&&Math.hypot(hand[0]+delta.x-player.x,hand[2]+delta.z-player.z)<1.25?[hand[0]+delta.x,hand[1],hand[2]+delta.z]:[player.x-action.dir.z*.30+action.dir.x*.24,1.08,player.z+action.dir.x*.30+action.dir.z*.24];
- const origin=action.lungeAnchor|| (action.hit?(action.origin||player):player);
- const reach=s.range-w.front,extended=[origin.x+d.x*reach,1.06,origin.z+d.z*reach];
- // Keep the grip anchored throughout preparation; then project the weapon
- // along the authored thrust or exact circular sweep, not the wrist's noise.
- const thrust=kind==='glaive'?form.extension*(1-returning):active?form.launch:1-returning;
- const base=blend(anchored,extended,thrust);
- // Height is settled during preparation, then held in world space across the
- // entire attack/release, independently of body crouch, step or jump.
- base[1]=lerp(anchored[1],WEAPON_RELEASE_HEIGHT,smooth(t/Math.max(.001,hit*.48)));
- const post=form.post;
- const phase=active?forming(t,hit):{scale:1,alpha:1-returning,formation:returning,ready:0};
- return {base,dir:d,kind,reach:w.front,...phase,trail:kind==='glaive'&&t>=form.sweepStart&&t<=form.sweepEnd?.65:active?0:(1-post)*.65};
+// Body, weapon, and hit test all sample the same BAP clock. Project the
+// physical shaft from the free hand into the strike, fading in place at exit.
+function weaponPhase(a,u){
+ if(a.t<a.windup){
+  const form=forming(a.t,a.windup);
+  // Leave the outgoing silhouette clear while the next hand shape forms.
+  if(a.linked)form.alpha*=smooth((a.t/a.windup-.10)/.32);
+  return form;
+ }
+ const fade=smooth((u-.91)/.09);
+ return {scale:1,alpha:1-fade,formation:fade,ready:0};
 }
-// Launch collision remains on the original rays from cast origin. Render the
-// small heads ahead of their collision centres at first, decaying the offset
-// to zero within the first metre. Windup and flight share this exact sampler.
-export const PROJECTILE_DISPLAY_LEAD=.48;
-export function projectilePresentation(p){
- const traveled=Math.max(0,p.volley.spec.range-p.remaining);
- const lead=Math.max(0,PROJECTILE_DISPLAY_LEAD-traveled*.5);
- return {base:[p.x+p.dir.x*lead,WEAPON_RELEASE_HEIGHT,p.z+p.dir.z*lead],dir:p.dir,kind:'projectile',reach:WEAPON_DIMENSIONS.projectile.front,scale:1,alpha:1,formation:0,ready:0,trail:Math.min(1,traveled/.25)*.6};
+// The grip follows the animated palm. A detached fan and the primitive
+// renderer can also be sampled without a live glTF skeleton.
+function grip(player,a){
+ const rig=player.rigPose;
+ const hand=player.manifestationHand||rig?.points?.handL;
+ if(hand){
+  const dx=player.manifestationHand?0:player.x-(rig?.x??player.x);
+  const dz=player.manifestationHand?0:player.z-(rig?.z??player.z);
+  if(Math.hypot(hand[0]+dx-player.x,hand[2]+dz-player.z)<1.45)
+   return [hand[0]+dx,hand[1],hand[2]+dz];
+ }
+ const d=a.dir;
+ return [player.x+d.z*.30+d.x*.24,WEAPON_RELEASE_HEIGHT,player.z-d.x*.30+d.z*.24];
 }
-export function manifestationVisuals(player,action){
- if(action?.id!=='attack'||!action.spec?.manifestation)return [];
- if(action.spec.manifestation!=='projectile'){const p=manifestationPose(player,action);return p?[p]:[];}
- if(action.hit)return [];
- const phase=forming(action.t,action.windup);
- const settle=smooth(action.t/Math.max(.001,action.windup*.78)),d=action.dir;
- // The three daggers gather between both hands, then fan to their original
- // launch rays. Their y coordinate never follows the jumping actor.
- return newSpearheads(player,d,action.spec).map((p,i)=>{
-  const v=projectilePresentation(p),side=(i-1)*.11,center=[player.x+d.x*.36+d.z*side,WEAPON_RELEASE_HEIGHT,player.z+d.z*.36-d.x*side];
-  return {...v,...phase,base:blend(center,v.base,settle),trail:0};
+
+export function strikePoint(s,lane=0){
+ const d=lane?rotateDirection(s.dir,lane*s.half):s.dir;
+ return [s.x+d.x*s.reach,s.y+lane*.126,s.z+d.z*s.reach];
+}
+export function manifestationPose(player,a){
+ if(a?.id!=='attack'||a.phase==='recovery'||!a.spec?.manifestation||a.spec.manifestation==='projectile')return null;
+ const kind=a.spec.manifestation,w=WEAPON_DIMENSIONS[kind],u=bapProgress(a);
+ const base=grip(player,a),prep=clamp(a.t/a.windup),sweep=kind==='glaive';
+ const phase=weaponPhase(a,u),load=smooth((prep-.58)/.42);
+ const sample=strikeSample(a,player,u);
+ // Keep the head on the exact simulated arc. Lengthen only the luminous
+ // shaft, so perspective and a lowered wrist never detach the blade.
+ const yaw=(sweep?173-61*smooth(prep):26-31*smooth(prep))*Math.PI/180;
+ const wind=rotateDirection(a.dir,yaw);
+ const raised=sweep?.35:-.56+.65*smooth(prep);
+ const ready=[base[0]+w.front*wind.x,base[1]+raised,base[2]+w.front*wind.z];
+ const tip=blend(ready,strikePoint(sample),load);
+ const dx=tip[0]-base[0],dz=tip[2]-base[2],height=tip[1]-base[1];
+ const reach=Math.hypot(dx,dz);
+ const dir=reach>.0001?{x:dx/reach,z:dz/reach}:sample.dir;
+ return {base,dir,kind,reach,front:Math.hypot(reach,height),
+  pitch:Math.atan2(height,reach),roll:sweep?-.68-.18*Math.sin(5*u):1.0,
+  ...phase,trail:u>0?.75:0};
+}
+export function manifestationVisuals(player,a){
+ if(a?.id!=='attack'||a.phase==='recovery'||!a.spec?.manifestation)return [];
+ if(a.spec.manifestation!=='projectile'){const p=manifestationPose(player,a);return p?[p]:[];}
+ const u=bapProgress(a),phase=weaponPhase(a,u),s=strikeSample(a,player,u);
+ const d=a.dir,palm=grip(player,a),prep=clamp(a.t/a.windup);
+ const launch=smooth(u/THROW),flight=fanProgress(u);
+ return [-1,0,1].map(i=>{
+  // Three successive sparks rise above the left shoulder, turn down into
+  // the throw and separate along the same expanding fan as the damage.
+  const gather=smooth((prep-.20-(i+1)*.065)/.57);
+  const lateral=i*(.036+.406*gather);
+  const depth=.08-gather*(.19+.11*Math.abs(i)+.09*i);
+  const held=[palm[0]+d.z*lateral+d.x*depth,
+   palm[1]+.04+gather*(.39-.168*Math.abs(i)+.049*i),
+   palm[2]-d.x*lateral+d.z*depth];
+  const edge=strikePoint(s,i),dir=rotateDirection(d,i*lerp(.59,s.half,launch));
+  const pitch=lerp(1.11-.25*Math.abs(i),-.16,smooth((prep-.73+.34*launch)/.61));
+  const covered=s.active&&fanOccluded(a,player,edge[0],edge[2]);
+  return {base:blend(held,edge,launch),dir,kind:'projectile',
+   reach:WEAPON_DIMENSIONS.projectile.front,pitch,roll:i*.56+.21+flight*.75,
+   ...phase,scale:phase.scale*(.18+.82*gather),
+   alpha:covered?0:phase.alpha*(.1+.9*gather),trail:launch*.8,lane:i};
  });
 }
 
@@ -121,10 +133,10 @@ export function manifestationVisuals(player,action){
  export function newWeaponDrop(poses,dir){
   return {life:DROP_LIFETIME,max:DROP_LIFETIME,poses:poses.map((p,i)=>({...p,base:p.base.slice(),dir:{...p.dir},pitch:0,vx:-dir.x*(1.85+i*.12),vy:.65,vz:-dir.z*(1.85+i*.12),spin:(i%2?-1:1)*3.2,tumble:-2.8,grounded:false}))};
  }
- const dropSupport=(p,pitch)=>{const w=WEAPON_DIMENSIONS[p.kind];return .105+p.scale*(Math.max(w.rear*Math.sin(pitch),-w.front*Math.sin(pitch),0)+w.width);};
+ const dropSupport=(p,pitch)=>{const w=WEAPON_DIMENSIONS[p.kind];return .105+p.scale*(Math.max(w.rear*Math.sin(pitch),-(p.front??w.front)*Math.sin(pitch),0)+w.width);};
  function dropClear(p,x,z,d,pitch,valid){
-  const w=WEAPON_DIMENSIONS[p.kind],k=p.scale*Math.cos(pitch),n=Math.max(2,Math.ceil((w.rear+w.front)*Math.abs(k)/.10));
-  for(let i=0;i<=n;i++){const a=(-w.rear+(w.rear+w.front)*i/n)*k;if(!valid(x+d.x*a,z+d.z*a,.055))return false;}return true;
+  const w=WEAPON_DIMENSIONS[p.kind],k=p.scale*Math.cos(pitch),length=w.rear+(p.front??w.front),n=Math.max(2,Math.ceil(length*Math.abs(k)/.10));
+  for(let i=0;i<=n;i++){const a=(-w.rear+length*i/n)*k;if(!valid(x+d.x*a,z+d.z*a,.055))return false;}return true;
  }
  export function advanceWeaponDrop(drop,dt,valid){
   const used=Math.min(drop.life,Math.max(0,dt));drop.life=Math.max(0,drop.life-used);

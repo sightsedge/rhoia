@@ -2,13 +2,13 @@
 // used by the Babylon depth-tested batch and the legacy 2D fallback.
 import {cinemaSample,burstSample} from './fluidity.js';
 import {enemyAttack} from './instinct-math.js';
-import {almarAttackSpec as attackSpec,manifestationVisuals,projectilePresentation,WEAPON_DIMENSIONS} from './manifestation.js';
+import {almarAttackSpec as attackSpec,manifestationVisuals,fanOccluded,strikePoint,WEAPON_DIMENSIONS} from './manifestation.js';
 import {SKILLS} from './skills.js';
 import {witnessVisuals,montantePoint,witnessCollapseProgress,dominanceCutEnd,witnessGlow,witnessLift} from './witness.js';
 import {makeWayFrame,makeWayVisuals} from './make-way.js';
 import {stayWindupVisual,javelinVisual,pinnedVisual} from './stay.js';
-import {baRadius,lockRadius,targetAlive,isPropTarget} from './engagement.js';
-import {PROPS} from './prop-definitions.js';
+import {baRadius,lockRadius,targetAlive,canLock} from './engagement.js';
+import {bapProgress,strikeSample} from './flow.js';
 import {LEVELS} from './strain-config.js';
 import {facing,screenDirection,strainLevel,levelProgress} from './combat-math.js';
 export const GROUND_Y=.122;
@@ -57,9 +57,9 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
  if(combat.witness){const w=combat.witness;if(w.phase==='activation'){const u=w.activation;ring(player.x,player.z,.55+1.4*u,null,'#fff0bd',.65*Math.sin(Math.PI*u));}ring(player.x,player.z,.86,null,'#e8c57a',.42);for(let i=0;i<12;i++){const a=i*Math.PI/6+elapsed*.6,r=.75+.12*Math.sin(elapsed*2+i);spark(player.x+Math.cos(a)*r,.48+(i%4)*.48,player.z+Math.sin(a)*r,a,'#efcf8b',.5,.09,.017);}}
  const draggingBA=aiming?.id==='attack'&&aiming.dragged;
  const target=draggingBA?attackPreview(aiming.dir).target:combat.selectedTarget;
- if(aiming?.id==='attack'){
+ if(aiming?.id==='attack'&&(draggingBA||aiming.started===combat.action&&!combat.action?.hit||!aiming.started&&!combat.action)){
   const radius=baRadius(player),lock=lockRadius(player),d=aiming.dir||facing(player.yaw),c=aiming.cancel?'#fa8174':'#e5c784';
-  ring(player.x,player.z,radius,null,c,.38,true);
+  ring(player.x,player.z,radius,null,c,draggingBA?.38:.16,true);
   if(draggingBA){
    ring(player.x,player.z,lock,null,c,.32,true);
    const end=target||{x:player.x+d.x*lock,z:player.z+d.z*lock},y=GROUND_Y+.025,r=target?.hp>0?.66:.26;
@@ -68,8 +68,8 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
    for(const sx of [-1,1])for(const sz of [-1,1]){const x=end.x+sx*r,z=end.z+sz*r;line([x,y,z-sz*r*.45],[x,y,z],c,.95,.036);line([x,y,z],[x-sx*r*.45,y,z],c,.95,.036);}
   }
  }
- if(targetAlive(target)&&Math.hypot(target.x-player.x,target.z-player.z)<=lockRadius(player)+1e-8){
-  const prop=isPropTarget(target),r=prop?PROPS[target.type].radius+.12:.55,y=prop?PROPS[target.type].height+.16:(target.type==='vanguard'?2.15:1.95)+.14;
+ if(canLock(target)&&targetAlive(target)&&Math.hypot(target.x-player.x,target.z-player.z)<=lockRadius(player)+1e-8){
+  const r=.55,y=(target.type==='vanguard'?2.15:1.95)+.14;
   ring(target.x,target.z,r,null,'#f5dba0');ring(target.x,target.z,r+.09,null,'#e5c78480',.8);line([target.x-.12,y+.12,target.z],[target.x,y,target.z],'#ffe5a0',1,.04);line([target.x+.12,y+.12,target.z],[target.x,y,target.z],'#ffe5a0',1,.04);
  }
  for(const f of combat.contacts||[]){const p=1-f.life/f.max,alpha=1-p;for(let i=0;i<9;i++){const a=i*Math.PI*2/9,r=.12+.48*p;line([f.x,f.y,f.z],[f.x+Math.cos(a)*r,f.y+.16+Math.sin(a*2)*.22,f.z+Math.sin(a)*r],'#ffe5a0',alpha,.025);}}
@@ -88,14 +88,23 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
  }
  if(aiming?.id==='makeWay')ring(player.x,player.z,SKILLS.makeWay.range,null,aiming.cancel?'#fa8174':'#e5c784',.42,true);
  if(aiming?.id==='dominance')ring(player.x,player.z,SKILLS.dominance.range,null,aiming.cancel?'#fa8174':'#e5c784',.42,true);
- if(aiming&&aiming.id!=='attack'&&aiming.id!=='stay'&&aiming.id!=='makeWay'&&aiming.id!=='dominance'&&aiming.id!=='witness'){const a=aiming,preview=a.id==='attack'?attackPreview(a.dragged?a.dir:null,a.stage):null,s=preview?attackSpec(a.stage):SKILLS[a.id],input=readInput(),d=preview?.dir||a.dir||(a.id==='dodge'?screenDirection(input.x,input.y):aimDirection(a.id))||facing(player.yaw),c=a.cancel?'#fa8174':preview?'#f2d4a0':'#a8e1e8';if(s&&Number.isFinite(s.range)){ring(player.x,player.z,s.range,null,c+'80',1,true);shape(s,player.x,player.z,d,c+'30',c);}}
+ if(aiming&&aiming.id!=='attack'&&aiming.id!=='stay'&&aiming.id!=='makeWay'&&aiming.id!=='dominance'&&aiming.id!=='witness'){const a=aiming,s=SKILLS[a.id],input=readInput(),d=a.dir||(a.id==='dodge'?screenDirection(input.x,input.y):aimDirection(a.id))||facing(player.yaw),c=a.cancel?'#fa8174':'#a8e1e8';if(s&&Number.isFinite(s.range)){ring(player.x,player.z,s.range,null,c+'80',1,true);shape(s,player.x,player.z,d,c+'30',c);}}
  // Physical proportions, brightening formation, and a restrained motion trail.
  function weapon(p,fade=1){
   const [x,y,z]=p.base,d=p.dir,px=d.z,pz=-d.x,w=WEAPON_DIMENSIONS[p.kind],k=p.scale,alpha=p.alpha*fade,c='#efc77c',edge='#fff0c1';
   if(alpha<=.001)return;
   const pitch=p.pitch||0,cp=Math.cos(pitch),sp=Math.sin(pitch);
-  const point=(forward,side=0,up=0)=>[x+(d.x*(forward*cp-up*sp)+px*side)*k,y+(forward*sp+up*cp)*k,z+(d.z*(forward*cp-up*sp)+pz*side)*k];
-  const a=w.front-w.blade,b=w.front;
+  const cr=Math.cos(p.roll||0),sr=Math.sin(p.roll||0);
+  const point=(forward,lateral=0,vertical=0)=>{
+   const side=lateral*cr-vertical*sr,up=lateral*sr+vertical*cr;
+   return [x+(d.x*(forward*cp-up*sp)+px*side)*k,y+(forward*sp+up*cp)*k,z+(d.z*(forward*cp-up*sp)+pz*side)*k];
+  };
+  const b=p.front??w.front,a=b-w.blade;
+  const flow=p.front!=null||p.lane!=null;
+  if(flow){
+   line(point(-w.rear),point(b),'#ffad46',alpha*.14,.10*k);
+   line(point(-w.rear),point(b),'#ffcc74',alpha*.34,.052*k);
+  }
   if(w.shaft){
    line(point(-w.rear),point(a+.06),c,alpha,w.shaft*k);
    line(point(-w.rear),point(-w.rear+.10),edge,alpha,.038*k);
@@ -121,28 +130,112 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
    line(point(a,-.13),point(a,.13),edge,alpha,.035*k);
    line(point(a+.38,.055),point(a+.88,w.width),edge,alpha,.020*k);
   }else if(p.kind==='glaive'){
-   polygon([point(a-.07,-.025),point(a+.06,w.width*.72),point(b-.07,w.width),point(b,0),point(a+.05,-.045)],c+'c8',edge,alpha);
-   line(point(a),point(b),edge,alpha,.013*k);
+   const heel=point(a-.04),ridge=point(a+.14,-.012,.027),tip=point(b);
+   const upper=point(a+.09,w.width*.84),lower=point(a+.135,-w.width*.92);
+   polygon([heel,upper,point(b-.085,w.width*.62),tip,ridge],'#ffe19d',null,alpha);
+   polygon([heel,ridge,tip,lower],'#dd8936',null,alpha);
+   line(heel,lower,edge,alpha,.021*k);line(lower,tip,edge,alpha,.019*k);
+   line(heel,ridge,edge,alpha,.014*k);line(ridge,tip,edge,alpha,.012*k);
+   line(point(a+.04),point(a-.075,-.092),edge,alpha,.02*k);
   }else{
    const mid=a+(b-a)*.30;
    polygon([point(a,0),point(mid,w.width),point(b,0),point(mid,-w.width)],c+'c8',edge,alpha);
    polygon([point(a,0),point(mid,0,w.width*.55),point(b,0),point(mid,0,-w.width*.55)],c+'a0',edge,alpha);
    line(point(a),point(b),edge,alpha,.012*k);
   }
+  if(flow){
+   line(point(-w.rear),point(a),'#fff5cf',alpha,.011*k);
+   for(const along of [a-.04,a])line(point(along,-.037),point(along,.037),edge,alpha,.016*k);
+   // A tapered glint along the blade leaves its point sharp in profile.
+   const glint=(p.trail>0?.045:.024)*k;
+   line(point(b-.074),point(b-.014),'#fff8df',alpha*.44,glint);
+   line(point(b-.039),point(b),edge,alpha,.010*k);
+   line(point(-.06),point(.06),'#ffbd5a',alpha*.22,.17*k);
+  }
   if(p.ready>0)line(point(a),point(b),'#fff4d5',alpha*p.ready,.038*k);
   if(p.trail>0)line(point(b-.55),point(b),c,alpha*p.trail,.045*k);
   // Deterministic converging/dispersing flecks: no per-frame random flicker.
   const f=p.formation||0;
   if(f>0)for(let i=0;i<5;i++){
-   const h=i/4,along=lerp(-w.rear,w.front,h),q=(i%2?1:-1)*(.08+.18*f);
+   const h=i/4,along=lerp(-w.rear,b,h),q=(i%2?1:-1)*(.08+.18*f);
    line(point(along,q,.06*f),point(along+.045,q*.72,.025*f),edge,alpha*f*.8,.016);
   }
  }
  const lerp=(a,b,f)=>a+(b-a)*f;
- for(const p of manifestationVisuals(player,combat.action))weapon(p);
+ // The swept edge follows saved world-space tips, including vertical
+ // follow-through. Subdivide the glow into an edge and a thin inner veil.
+ function sweepTrail(attack,s,alpha){
+  let outer=strikePoint(s),inner=null,thread=null;
+  const inset=(p,d,r)=>[p[0]-d.x*r,p[1]+r*.12,p[2]-d.z*r];
+  inner=inset(outer,s.dir,.78);thread=inset(outer,s.dir,.18);
+  for(let i=attack.trail.length-1;i>=0;i--){
+   const past=attack.trail[i],strength=1-(s.u-past.u)/.38;
+   if(strength<=0)break;
+   const tip=strikePoint(past);
+   if(Math.hypot(tip[0]-outer[0],tip[2]-outer[2])<.003)continue;
+   const heel=inset(tip,past.dir,.78*strength),rim=inset(tip,past.dir,.18*strength);
+   const glow=alpha*strength;
+   polygon([outer,tip,rim,thread],'#ffc364',null,.32*glow);
+   polygon([thread,rim,heel,inner],'#efb15a',null,.145*glow);
+   line(outer,tip,'#fff2cf',.94*glow,.026);
+   line(thread,rim,'#ffdd96',.68*glow,.012);
+   line(inner,heel,'#f9c470',.38*glow,.012);
+   outer=tip;inner=heel;thread=rim;
+  }
+ }
+ function drawAttack(attack,origin){
+  const blades=manifestationVisuals(origin,attack);
+  for(const p of blades)weapon(p);
+  if(!blades.length)return;
+  const u=bapProgress(attack),s=strikeSample(attack,origin,u);
+  const alpha=Math.max(...blades.map(b=>b.alpha));
+  if(!attack.hit||!s.active){
+   // Draw the charge in towards the hand. The deterministic clock freezes
+   // on hitstop, including in the software renderer.
+   const [x,y,z]=blades[0].base;
+   for(let i=0;i<8;i++){
+    const t=(i*.618+attack.t*2.4)%1,r=.30*(1-t),angle=i*2.4+t*1.3;
+    const dx=Math.cos(angle)*r,dz=Math.sin(angle)*r,dy=Math.sin(2*angle)*r;
+    line([x+dx,y+dy,z+dz],[x+dx*.73,y+dy*.73,z+dz*.73],'#ffd587',alpha*Math.sin(t*Math.PI),.016);
+   }
+   return;
+  }
+  if(s.half){
+   for(const p of blades){
+    if(!p.alpha)continue;
+    let last=p.base;
+    const trail=attack.trail||[];
+    for(let j=trail.length-1;j>=0;j--){
+     const prev=trail[j],power=1-(u-prev.u)/.26;
+     if(power<=0)break;
+     const q=strikePoint(prev,p.lane);
+     line(last,q,'#ffc46a',p.alpha*power*.32,.092*power);
+     line(last,q,'#fff4d0',p.alpha*power,.023*power);
+     last=q;
+    }
+   }
+   // A fine pressure front marks the damaging gaps between the blades.
+   let last=strikePoint(s,-1);
+   for(let i=1;i<=8;i++){
+    const point=strikePoint(s,i/4-1);
+    if(!fanOccluded(attack,origin,point[0],point[2])&&!fanOccluded(attack,origin,last[0],last[2]))
+     line(last,point,'#ffe5a0',.48*alpha,.019);
+    last=point;
+   }
+  }else if(attack.trail)sweepTrail(attack,s,alpha);
+  else{
+   const tip=strikePoint(s),flash=Math.sin(Math.PI*u);
+   for(let i=0;i<5;i++){
+    const r=.065+.024*(i%3),side=r*Math.cos(i*2.4),h=r*Math.sin(i*2.4);
+    const at=d=>[tip[0]+s.dir.z*side-s.dir.x*d,tip[1]+h,tip[2]-s.dir.x*side-s.dir.z*d];
+    line(at(.20+.11*i),at(.79+.23*i),'#ffe5aa',.75*flash*alpha,.013);
+   }
+  }
+ }
+ drawAttack(combat.action,player);
+ if(combat.fan&&combat.fan!==combat.action)drawAttack(combat.fan,combat.fan.origin);
  const fade=combat.manifestationFade;
  if(fade){const alpha=Math.min(1,fade.life/.65);for(const p of fade.poses)weapon({...p,formation:Math.max(p.formation,1-alpha)},alpha);}
- for(const p of combat.projectiles||[])weapon(projectilePresentation(p));
  for(const p of stayWindupVisual(player,combat.action))weapon(p);
  for(const p of combat.javelins||[])weapon(javelinVisual(p));
  for(const e of combat.enemies){const p=pinnedVisual(e);if(p){weapon(p);ring(e.pin.x,e.pin.z,.62,null,'#efc77c',Math.min(1,e.pin.remaining/.22),true);}}

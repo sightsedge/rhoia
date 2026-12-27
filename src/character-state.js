@@ -52,7 +52,7 @@ export function playerCharacterState(actor,pose,condition,time){
   const progress=focus||dodge?clamp(pose.progress):strikeProgress(clip,pose.t,pose.windup,pose.duration);
   if(pose.id==='makeWay')return {clip:'Idle',loop:true,idle:false,progress:0,key:pose.key||'makeWay',distance:(actor.phase||0)/8,visualYaw:actor.yaw,lean:0,martial:makeWayPose(pose.t,pose.windup,pose.duration,pose.key?.spec?.sweep),martialFallback:{clip:'Spellcast_Long',progress,key:pose.key||'makeWay'}};
   if(pose.id==='stay')return {clip:'Idle',loop:true,idle:false,progress:0,key:pose.key||'stay',distance:(actor.phase||0)/8,visualYaw:actor.yaw,lean:0,martial:stayPose(pose.t,pose.windup,pose.duration),martialFallback:{clip:'Spellcast_Long',progress,key:pose.key||'stay'}};
-  if(pose.id==='attack')return {clip:'Idle',loop:true,idle:false,progress:0,key:pose.key||'commitment',distance:(actor.phase||0)/8,visualYaw:actor.yaw,lean:0,martial:martialPose(pose.combo,pose.t,pose.windup,pose.duration,pose.key?.spec?.impactTime,pose.key?.travelActual),martialFallback:{clip,progress,key:pose.key||clip,windup:pose.windup,t:pose.t}};
+  if(pose.id==='attack')return {clip:'Idle',loop:true,idle:false,progress:0,key:pose.key||'commitment',distance:(actor.phase||0)/8,visualYaw:actor.yaw,lean:0,martial:martialPose(pose.combo,pose.t,pose.windup,pose.duration,pose.key?.spec?.impactTime,pose.key),martialFallback:{clip,progress,key:pose.key||clip,windup:pose.windup,t:pose.t}};
   return {clip,progress,key:pose.key||clip,visualYaw:dodge?visualYaw:undefined,windup:focus||dodge?undefined:pose.windup,t:pose.t,lean:condition.level===5?.12:0};
  }
  return {...locomotion(actor,actor.phase,Math.hypot(actor.vx,actor.vz),time,condition.level===5),rootLift:condition.witnessLift||0};

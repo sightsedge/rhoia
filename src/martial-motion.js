@@ -1,3 +1,4 @@
+import {reaveAngle,stepOffset} from './flow.js';
 // Presentation-only articulation in the custom Almar rig's original local XYZ
 // convention (+Z forward, Y up). Committed attacks articulate the full body.
 const clamp=t=>Math.max(0,Math.min(1,t));
@@ -22,30 +23,29 @@ export function martialQuaternion(e){
  const vecMix=(a,b,f)=>a.map((x,i)=>mix(x,b[i],f));
 
 
-// One uninterrupted sweep clock. Contact is the midpoint, not a new easing
-// segment: both sides of contact have identical nonzero angular velocity.
-export function meleeForm(stage,t,windup,duration,impactTime=.12){
- const hit=Math.max(.001,windup),end=Math.max(hit+.001,duration),span=Math.min(hit*.35,Math.max(.001,impactTime),(end-hit)*.65),finish=hit+span,start=hit-span,w=clamp(t/hit),load=smooth(w/.65),launch=smooth((w-.65)/.35),post=smooth((t-hit)/Math.max(.001,span)),recover=smooth((t-finish)/Math.max(.001,end-finish));
- const ready=[-.12,-.36,.18],sweep=stage===2;
- const phase=smooth((t-start)/(2*span)),angle=sweep?60-120*phase:0;
- const yaw=sweep?mix(mix(0,58,smooth(t/start)),mix(58,-62,phase),smooth(t/start))*(1-recover):(t<=hit?mix(-34*load,85,launch):mix(85,65,post)*(1-recover));
- let hand,extension=launch;
- if(sweep){
-  const prep=[.29,-.10,.27],extended=a=>[Math.sin(a*RAD)*.505,-.045,Math.cos(a*RAD)*.505];
-  // Bring the weapon to the circular path BEFORE the active sweep starts.
-  extension=smooth((t-start*.72)/Math.max(.001,start*.28));
-  hand=vecMix(vecMix(vecMix(ready,prep,smooth(t/Math.max(.001,start*.72))),extended(angle),extension),ready,recover);
- }else hand=t<=hit?vecMix(vecMix(ready,[-.17,-.12,-.28],load),[0,-.035,.535],launch):vecMix([0,-.035,mix(.535,.48,post)],ready,recover);
- return {yaw,angle,hand,launch,extension,recover,post,sweepStart:start,sweepEnd:finish,weight:smooth(t/Math.min(.075,hit*.3))*smooth((end-t)/Math.min(.12,(end-hit)*.5))};
+// The procedural renderer shares the live clip timings and leg transfer.
+export function meleeForm(stage,t,windup,duration){
+ const u=clamp((t-windup)/(duration-windup)),load=smooth(t/windup);
+ const launch=smooth(u/(stage===3?.32:.56)),post=smooth((u-.56)/.44);
+ const angle=stage===2?reaveAngle(u)/RAD:0;
+ const ready=[-.12,-.28,.2];
+ let hand,yaw,right=[.12,-.28,.15];
+ if(stage===1){
+  hand=vecMix(vecMix(ready,[-.17,-.12,-.28],load),[0,-.035,.535-.055*post],launch);
+  yaw=mix(-36*load,85-16*post,launch);
+  right=vecMix(right,[.24,-.20,-.22],launch);
+ }else if(stage===2){
+  hand=vecMix(ready,[Math.sin(angle*RAD)*.51,-.06,Math.cos(angle*RAD)*.51],load);
+  yaw=angle*.67*load;
+  right=vecMix(right,[.22,-.16,.16],load);
+ }else{
+  hand=vecMix(vecMix(ready,[.13,-.11,.28],load),[-.02-.15*post,-.025,.525-.10*post],launch);
+  right=vecMix(vecMix(right,[-.13,-.11,.28],load),[.045+.15*post,-.06,.48-.10*post],launch);
+  yaw=load*(-14+29*launch);
+ }
+ return {yaw,angle,hand,right,launch,post,load,u,sweepStart:windup,sweepEnd:windup+.94*(duration-windup)};
 }
-// Pierce shares the torso's exact launch and withdrawal curves. Impale
-// retains its post-release leap. Movement does not imply Arnaga commitment.
-export const PIERCE_STEP=.60,IMPALE_LEAP=.80;
-export function commitmentMotion(stage,t,windup,duration){
- const hit=Math.max(.001,windup),end=Math.max(hit+.001,duration),span=Math.min(stage===3?.36:.20,Math.max(.001,end-hit-.075)),q=clamp((t-hit)/span),p=smooth(q),recovery=smooth((t-hit-span)/Math.max(.001,end-hit-span));
- if(stage===1){const f=meleeForm(1,t,hit,end),extension=f.launch*(1-f.recover);return {travel:PIERCE_STEP*extension,progress:extension,q:extension,recovery:f.recover,span,hop:0};}
- return {travel:stage===3?-IMPALE_LEAP*p:0,progress:p,q,recovery,span,hop:stage===3?.23*4*q*(1-q):0};
-}
+
 function limbSolve(restA,restB,target,pole){
  const l1=Math.hypot(...restA),l2=Math.hypot(...restB),axis=unit(target),d=Math.max(Math.abs(l1-l2)+.001,Math.min(l1+l2-.001,Math.hypot(...target)));
  let bend=unit(sub(pole,mul(axis,dot(axis,pole))));if(Math.hypot(...bend)<.01)bend=unit(cross(axis,Math.abs(axis[0])<.8?[1,0,0]:[0,0,1]));
@@ -58,41 +58,53 @@ function armForm(side,hand,yaw){
  const solved=limbSolve(a,b,rotate(inv(torso),hand),rotate(inv(torso),[sign*.65,-1,-.30]));
  return {['shoulder'+side]:euler(solved.upper),['elbow'+side]:euler(solved.fore),['hand'+side]:[0,0,0]};
 }
-function lowerForm(stage,t,hit,end,form,motion,actualTravel){
- const load=smooth(t/(hit*.65)),recover=stage===3?motion.recovery:form.recover,ready=.055;
- const drop=stage===3?ready+.075*load*(1-motion.progress)+.075*Math.sin(Math.PI*motion.q)+.055*motion.progress*(1-recover):ready+.045*load*(1-recover);
+// Measured Mixamo pivots. Align the leg's local +Y with each solved bone
+// and preserve the boot's original world orientation through the hip turn.
+export {qmul,inv};
+export function solvePlantedLeg(pelvis,root,sign,offset){
+ const pivot=rotate(pelvis,[sign*.122344,-.046973,-.010169]);
+ const target=sub([sign*.15+offset[0]-root[0],.13654+offset[1]-root[1],
+  (sign===1?.082:-.105)+offset[2]-root[2]],pivot);
+ const leg=limbSolve([0,-.449108,0],[0,-.37494,0],target,[.16*sign,0,1]);
+ const thigh=qmul(leg.upper,[0,0,1,0]);
+ const shin=qmul(qmul(leg.upper,leg.fore),[0,0,1,0]);
+ return {thigh,shin};
+}
+function lowerForm(stage,t,hit,form,action){
+ const load=form.load??smooth(t/(hit*.65));
+ const drop=.055+(stage===3?.075:.045)*load*(1-(form.recover||0));
  const rotations={},legs={};
  for(const side of ['L','R']){
   const sign=side==='L'?-1:1,stance=side==='L'?.12:-.12;
-  let z=stance,footYaw=sign*9;
-  if(stage===1){
-   // Lead foot reaches first, rear foot follows. Scale the authored extension
-   // down when collision stopped the actual movement, not the whole pose.
-   const p=motion.progress,travel=actualTravel===undefined?PIERCE_STEP*p:Math.max(0,actualTravel);
-   // Lead leg follows the lunge and retracts; trailing foot anchors to the
-   // starting point as far as the authored leg reach permits.
-   z+=side==='L'?.10*p: -Math.min(.36,travel*.72);
-  }else if(stage===2){z+=sign*.035*Math.sin(form.angle*RAD)*(1-recover);footYaw+=form.angle*.22*(1-recover);}
-  else{z+=sign*.06*Math.sin(Math.PI*motion.q);footYaw=sign*12;}
-  const a=[sign*.010,-.392,.012],b=[sign*.005,-.388,-.018],target=[sign*.042,-.780+drop,z-.006],leg=limbSolve(a,b,target,[sign*.18,0,1]);
-  const ankle=qmul(inv(qmul(leg.upper,leg.fore)),martialQuaternion([0,footYaw,0]));
-  rotations['hip'+side]=euler(leg.upper);rotations['knee'+side]=euler(leg.fore);rotations['ankle'+side]=euler(ankle);legs[side]={knee:leg.knee,foot:leg.foot};
+  const [dx,dy,dz]=stepOffset(action,-sign);
+  const a=[sign*.010,-.392,.012],b=[sign*.005,-.388,-.018];
+  const leg=limbSolve(a,b,[sign*.042+dx,-.780+drop+dy,stance-.006+dz],[sign*.18,0,1]);
+  const ankle=qmul(inv(qmul(leg.upper,leg.fore)),martialQuaternion([0,sign*9,0]));
+  rotations['hip'+side]=euler(leg.upper);rotations['knee'+side]=euler(leg.fore);rotations['ankle'+side]=euler(ankle);
+  legs[side]={knee:leg.knee,foot:leg.foot};
  }
- return {rotations,legs,pelvisDrop:drop,rootLift:motion.hop};
+ return {rotations,legs,pelvisDrop:drop,rootLift:0};
 }
-export function martialPose(stage,t,windup,duration,impactTime=.12,actualTravel){
- const hit=Math.max(.001,windup),end=Math.max(hit+.001,duration),motion=commitmentMotion(stage,t,hit,end);
- let form,hands;
- if(stage===3){
-  const gather=smooth(t/(hit*.70)),release=smooth((t-hit*.70)/(hit*.30)),recover=motion.recovery,readyL=[-.12,-.36,.18],readyR=[.12,-.36,.18];
-  const gatherL=[.13,-.11,.28],gatherR=[-.13,-.11,.28];
-  const left=vecMix(vecMix(vecMix(readyL,gatherL,gather),[.045,-.025,.505],release),readyL,recover);
-  const right=vecMix(vecMix(vecMix(readyR,gatherR,gather),[-.045,-.025,.505],release),readyR,recover);
-  form={yaw:0,angle:0,hand:left,recover,weight:smooth(t/Math.min(.075,hit*.3))*smooth((end-t)/Math.min(.12,(end-hit)*.5))};hands={L:left,R:right};
- }else{form=meleeForm(stage,t,hit,end,impactTime);hands={L:form.hand,R:[.12,-.30,.13]};}
- const lower=lowerForm(stage,t,hit,end,form,motion,actualTravel);
- const rotations={spine:[stage===3?-5*(1-motion.recovery):0,form.yaw*.35,0],chest:[0,form.yaw*.65,0],...armForm('L',hands.L,form.yaw),...armForm('R',hands.R,form.yaw),...lower.rotations};
- return {weight:form.weight,rotations,form,hand:stage===3?'both':'L',hands,legs:lower.legs,pelvisDrop:lower.pelvisDrop,rootLift:lower.rootLift,motion};
+export function martialPose(stage,t,windup,duration,impactTime,action){
+ const settling=action?.phase==='recovery';
+ const s=action?.spec;
+ const form=settling?meleeForm(stage,s.duration,s.windup,s.duration):meleeForm(stage,t,windup,duration);
+ const recover=settling?smooth(t/duration):0;
+ if(!settling&&action?.entry){
+  const e=action.entry,from=meleeForm(e.stage,1,.5,1),blend=smooth(t/.15);
+  form.hand=vecMix(vecMix(from.hand,[-.12,-.2,.25],e.recover),form.hand,blend);
+  form.right=vecMix(vecMix(from.right,[.12,-.25,.18],e.recover),form.right,blend);
+  form.yaw=mix(from.yaw*(1-e.recover),form.yaw,blend);
+ }
+ form.hand=vecMix(form.hand,[-.12,-.2,.25],recover);
+ form.right=vecMix(form.right,[.12,-.25,.18],recover);
+ form.yaw*=1-recover;form.recover=recover;
+ form.weight=settling||action?.entry?1:smooth(t/.1);
+ const hands={L:form.hand,R:form.right};
+ const lower=lowerForm(stage,t,windup,form,action);
+ const rotations={spine:[9*Math.sin(form.u*Math.PI),form.yaw*.35,0],chest:[0,form.yaw*.65,0],
+  ...armForm('L',hands.L,form.yaw),...armForm('R',hands.R,form.yaw),...lower.rotations};
+ return {weight:form.weight,rotations,form,hand:stage===3?'both':'L',hands,legs:lower.legs,pelvisDrop:lower.pelvisDrop,rootLift:0};
 }
 
 // Dedicated left-handed overhead javelin throw, planted feet throughout.
@@ -102,16 +114,16 @@ export function stayForm(t,windup,duration){
  return {yaw:mix(-38*load,62,release)*(1-recover),angle:0,hand,pitch:mix(.35,.03,release),recover,weight:smooth(t/Math.min(.075,hit*.3))*smooth((end-t)/Math.min(.12,(end-hit)*.5))};
 }
 export function stayPose(t,windup,duration){
- const form=stayForm(t,windup,duration),motion=commitmentMotion(2,t,windup,duration),lower=lowerForm(2,t,windup,duration,form,motion,0),hands={L:form.hand,R:vecMix([.12,-.30,.13],[.12,.04,.32],(1-form.recover)*smooth(t/(windup*.6)))};
- return {weight:form.weight,rotations:{spine:[-6*(1-form.recover),form.yaw*.35,0],chest:[0,form.yaw*.65,0],...armForm('L',hands.L,form.yaw),...armForm('R',hands.R,form.yaw),...lower.rotations},form,hands,hand:'L',legs:lower.legs,pelvisDrop:lower.pelvisDrop,rootLift:0,motion};
+ const form=stayForm(t,windup,duration),lower=lowerForm(2,t,windup,form),hands={L:form.hand,R:vecMix([.12,-.30,.13],[.12,.04,.32],(1-form.recover)*smooth(t/(windup*.6)))};
+ return {weight:form.weight,rotations:{spine:[-6*(1-form.recover),form.yaw*.35,0],chest:[0,form.yaw*.65,0],...armForm('L',hands.L,form.yaw),...armForm('R',hands.R,form.yaw),...lower.rotations},form,hands,hand:'L',legs:lower.legs,pelvisDrop:lower.pelvisDrop,rootLift:0};
 }
 
 // A planted, left-hand command; the sabres orbit independently of the torso.
 export function makeWayPose(t,windup,duration,sweep=.6){
  const load=smooth(t/windup),q=smooth((t-windup)/sweep),recover=smooth((t-windup-sweep)/Math.max(.001,duration-windup-sweep));
  const ready=[-.12,-.36,.18],raised=[-.22,.27,.25],gesture=vecMix(raised,[-.48,.06,.12],smooth((t-windup)/Math.min(.13,sweep))),hand=vecMix(vecMix(ready,gesture,load),ready,recover),yaw=12*Math.sin(Math.PI*q)*(1-recover);
- const form={yaw,angle:0,hand,recover,weight:smooth(t/.075)*smooth((duration-t)/.12)},motion=commitmentMotion(2,t,windup,duration),lower=lowerForm(2,t,windup,duration,form,motion,0),hands={L:hand,R:vecMix([.12,-.36,.18],[.25,-.16,.22],load*(1-recover))};
- return {weight:form.weight,rotations:{spine:[-4*load*(1-recover),yaw*.35,0],chest:[0,yaw*.65,0],...armForm('L',hands.L,yaw),...armForm('R',hands.R,yaw),...lower.rotations},form,hands,hand:'L',legs:lower.legs,pelvisDrop:lower.pelvisDrop,rootLift:0,motion};
+ const form={yaw,angle:0,hand,recover,weight:smooth(t/.075)*smooth((duration-t)/.12)},lower=lowerForm(2,t,windup,form),hands={L:hand,R:vecMix([.12,-.36,.18],[.25,-.16,.22],load*(1-recover))};
+ return {weight:form.weight,rotations:{spine:[-4*load*(1-recover),yaw*.35,0],chest:[0,yaw*.65,0],...armForm('L',hands.L,yaw),...armForm('R',hands.R,yaw),...lower.rotations},form,hands,hand:'L',legs:lower.legs,pelvisDrop:lower.pelvisDrop,rootLift:0};
 }
 
 // Floating, still torso and compact wrist command. No locomotion gait.

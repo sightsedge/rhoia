@@ -208,7 +208,8 @@ export function createAlmarSampler(groups,all=false){
   function blendMask(out,pose,offsets,amount=1){
     for(const i of offsets)mix(out,i,out,i,pose,i,amount)
   }
-  return {sample,apply,write,mask,leftArm,layer:blendMask,blend,frames,buffer:()=>new Float32Array(size)}
+  const offsets=Object.fromEntries(slots.filter(s=>s.rot).map(s=>[s.name.split(':').pop(),s.off]))
+  return {sample,apply,write,mask,leftArm,offsets,layer:blendMask,blend,frames,buffer:()=>new Float32Array(size)}
 }
 export function bindAlmarCollapse(groups,sampler=createAlmarSampler(groups),output=null){
   const {sample,apply,mask,buffer}=sampler

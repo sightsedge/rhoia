@@ -65,7 +65,7 @@ test('repeated same-time draw does not reapply pelvis lowering or head scaling',
  const state=playerCharacterState(actor,p,cond,1);
  rigs.draw(actor,'almar',state,1);const y=joints.pelvis.position.y,lift=root.position.y;
  for(let i=0;i<500;i++){rigs.draw(actor,'almar',state,1);near(joints.pelvis.position.y,y);near(root.position.y,lift);near(joints.head.scaling.y,.9);}
- assert.ok(state.martial.rootLift>.22);near(root.position.y,Math.max(0,.04-(.04+y-.89)-.015)+state.martial.rootLift);
+ assert.equal(state.martial.rootLift,0);near(root.position.y,Math.max(0,.04-(.04+y-.89)-.015)+state.martial.rootLift);
 });
 test('same idle clip is not restarted for attack keys; new skills still start',()=>{
  const {actor,rigs,groups}=fixture();rigs.draw(actor,'almar',playerCharacterState(actor,null,cond,1),1);
