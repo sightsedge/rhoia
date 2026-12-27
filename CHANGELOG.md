@@ -1,5 +1,12 @@
 # RHOIA changelog
 
+## 0.0.13a.2 — Focus
+
+- Tap a Vanguard, Practitioner or named officer to lock on. Tap again to release or tap another eligible opponent to switch. Gold chevrons mark the selected opponent. Camera and joystick drags leave selection alone.
+- Hold Attack to chain, even if your finger slides off the button. Remove drag targeting and both targeting rings. Aim freely with the stick or center it for nearby assistance.
+- Track the selected opponent during wind-up and commit the strike at execution. Step in any direction or stand still. Keep Flow’s attack timing, spatial damage, reach, Arnaga costs and Recovery.
+- Prioritize the lock on tapped Dodge and on Stay within its existing range and line of sight. Drag either skill to override it for one cast.
+
 ## 0.0.13a.1 — Flow
 
 - Bring the motion study onto Almar’s rig. He drives a left-handed thrust, turns through a falling glaive cut and launches three daggers from above his hand. A held chain carries the low release into Pierce.

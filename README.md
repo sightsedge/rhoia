@@ -1,7 +1,7 @@
 # RHOIA
 Mobile-first action RPG prototype by Sight's Edge.
 
-Current development build **0.0.13a.1 — Flow**, part of **0.0.13 — The Theatre of War**
+Current development build **0.0.13a.2 — Focus**, part of **0.0.13 — The Theatre of War**
 
 In landscape, Tap to Begin requests fullscreen and starts *The Weight of Knowledge*. If fullscreen is unavailable, play continues in the browser window. Tap during the studio splash or title reveal to finish it early. Tap again to enter. Reduced motion skips the opening animation.
 
@@ -18,7 +18,7 @@ The identity artwork, SES V4, Cinzel, menu effects and a browser-compatible MP3 
 ## Run locally
 Serve the repository root over HTTP, e.g. `python -m http.server 8000`, then open http://localhost:8000. Do not open index.html as a local file: ES modules require HTTP on most browsers.
 
-Landscape only: portrait and backgrounding pause gameplay; landscape resumes unless manually paused. Touch and drag anywhere in the lower-left movement area. The larger joystick appears centered at the touch origin and remains there until the next touch. Keyboard controls remain for developer testing only. Defeat three swordsmen who guard, circle and selectively engage using the same momentum solver as Almar. Special attacks track briefly then commit to a collision-checked lunge. Hold the Strain diamond for one full second (two in Collapse) to lower one Strain level without draining progress within the level. Release or damage cancels without benefit. Passive recovery is 13⅓ units/s. Eight-direction Reflex prompts only collision-clear escape routes. When a force-induced ragdoll launches Almar, allow one second for the continuous cinematic ease-in, watch the 1.2-second animated four-corner pattern on the enlarged diamond, then trace it within two seconds. Keep the left joystick held during Recovery or Reflex: it continues tracking and resumes control as soon as the physical/action lock ends to land standing at the original collision-resolved destination. Almar has 100 Arnaga units per Strain round. At Strain I or II, an imminent special strike may trigger Arnaga Reflex: follow the swipe prompt to evade for Strain; failing damages actual HP. Drag empty space on the right to look around; release to return to Almar. Press Attack to start a strike. Hold to repeat Pierce, Reave and Impale, or tap again during a strike to queue one follow-up. Each wind-up plants Almar. Steer with the joystick during the strike to step in any direction. Drag Attack toward an elite or named officer to lock on, or toward open space to clear the lock. Drag Arnaga skills to aim; release on cancel to abort. Normal camera framing is PC-centred and fixed-zoom. Refocus is a self-channel. The Babylon 8.47.2 library is loaded from cdnjs; no build step or npm install required. Internet is needed for the Babylon library until it is bundled.
+Landscape only: portrait and backgrounding pause gameplay; landscape resumes unless manually paused. Touch and drag anywhere in the lower-left movement area. The larger joystick appears centered at the touch origin and remains there until the next touch. Keyboard controls remain for developer testing only. Defeat three swordsmen who guard, circle and selectively engage using the same momentum solver as Almar. Special attacks track briefly then commit to a collision-checked lunge. Hold the Strain diamond for one full second (two in Collapse) to lower one Strain level without draining progress within the level. Release or damage cancels without benefit. Passive recovery is 13⅓ units/s. Eight-direction Reflex prompts only collision-clear escape routes. When a force-induced ragdoll launches Almar, allow one second for the continuous cinematic ease-in, watch the 1.2-second animated four-corner pattern on the enlarged diamond, then trace it within two seconds. Keep the left joystick held during Recovery or Reflex: it continues tracking and resumes control as soon as the physical/action lock ends to land standing at the original collision-resolved destination. Almar has 100 Arnaga units per Strain round. At Strain I or II, an imminent special strike may trigger Arnaga Reflex: follow the swipe prompt to evade for Strain; failing damages actual HP. Drag empty space on the right to look around; release to return to Almar. Press Attack to start a strike. Hold to repeat Pierce, Reave and Impale, or tap again during a strike to queue one follow-up. Each wind-up plants Almar. Steer with the joystick during the strike to step in any direction. Sliding your thumb off Attack keeps the chain going until you release. Tap a Vanguard or Practitioner to lock on. Tap that opponent again to unlock, or tap another eligible opponent to switch. Drag a directional skill to aim it and release over × to cancel. Normal camera framing is PC-centred and fixed-zoom. Refocus is a self-channel. The Babylon 8.47.2 library is loaded from cdnjs; no build step or npm install required. Internet is needed for the Babylon library until it is bundled.
 
 ## Source
 - src/main.js handles startup, the game loop and HUD
@@ -35,7 +35,8 @@ Landscape only: portrait and backgrounding pause gameplay; landscape resumes unl
 - src/strain-config.js: level visuals, discharge and dialogue
 - src/enemy-tactics.js: spacing and attack slots
 - src/voice.js: temporary browser speech synthesis
-- src/skill-input.js: independent skill pointer controls
+- src/skill-input.js handles Attack, Refocus and skill gestures
+- src/target-input.js distinguishes taps on projected opponents from joystick and camera drags
 - src/combat-overlay.js: projected aiming, telegraphs and actor-anchored text
 - src/camera-control.js: pointer panning, follow, cinematic zoom
 - src/presentation-math.js: camera, projection and animation helpers
@@ -71,13 +72,19 @@ Each strike has a stationary wind-up and an execution phase (BAP). Recovery star
 
 The joystick keeps its 15% dead zone. During BAP, easing off immediately reduces travel and releasing stops it. The attack keeps its committed direction. The weapon and hit detection share the same path, with up to 3.2 m of reach from Almar’s moving position. Every actor or prop can take one hit per strike. A released dagger fan finishes its flight even if Almar is staggered.
 
-With no lock, each wind-up samples nearby enemies, favoring the direction of the stick. Almar can attack empty space. Only an intentional drag can establish a 6 m lock. Swordsmen and Skirmishers count as infantry. Vanguards and Practitioners count as elites. An individual actor can override its rank for a named officer. Locking never moves Almar or limits who can take damage.
+With no lock, the stick sets the strike direction. With the stick centered, each wind-up aims at a nearby visible opponent or keeps Almar’s current facing. He can strike empty space.
+
+Tap a Vanguard, Practitioner or named officer to focus them. Gold chevrons mark the selected opponent. Tap them again to unlock or tap another eligible opponent to switch. Swordsmen, Skirmishers and props cannot be locked. Distance alone never clears a lock. A defeated, removed or invalid opponent loses the marker.
+
+While locked, Almar faces the opponent through each wind-up. The strike commits as BAP starts. The stick controls whether he advances, retreats, steps sideways or holds position. He never chases. The opponent can evade or move out of reach, and everyone else in the strike path can still take damage.
 
 Arnaga is spent once as BAP begins, including on a miss or ordinary parry. A wind-up interrupted by damage or Clash is free. A pending Discharge or Collapse takes precedence over the next strike. Collapse disables basic attacks until Refocus.
 
 ## Almar’s skills
 
-Skill I: Stay (Auto Lock). 6m enemy lock, 25 Arnaga, 24 base damage, 4s cooldown, 0.5s windup, non-homing javelin and 2s in-place pin. Inside Beat remains NPC-only.
+Tap Dodge to move toward the locked opponent. Without a lock, Dodge follows the stick or Almar’s facing. Drag Dodge or Stay to aim manually for one cast. The existing lock stays active.
+
+**I · Stay** prioritizes the locked opponent within 6 m and in line of sight. Otherwise a tap selects the nearest valid enemy. The non-homing javelin costs 25 Arnaga, deals 24 base damage and pins for 2 s after a 0.5 s wind-up. Cooldown is 4 s. Inside Beat remains NPC-only.
 
 Skill II: Make Way (Self-Cast), 55 Arnaga, 15 base damage, 3m radial sweep, 7s cooldown, .5s preparation/.6s two-turn sweep/.3s base recovery. Three curved sabres, one damage event per victim, mass-dependent impulse and light-enemy knockdown. NPC Solid Edge remains unchanged.
 
