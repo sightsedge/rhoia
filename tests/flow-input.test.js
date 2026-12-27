@@ -5,7 +5,7 @@ import {player} from '../src/player.js';
 
 class Surface extends EventTarget {
   constructor(){
-    super();this.dataset={};this.style={setProperty(){}};
+    super();this.dataset={};this.hidden=true;this.style={setProperty(){}};
     this.classList={add(){},toggle(){},remove(){}};
   }
   getBoundingClientRect(){return {width:120,left:700,right:750,top:30,bottom:80};}
@@ -17,7 +17,7 @@ class Surface extends EventTarget {
     this.dispatchEvent(event);
   }
 }
-test('real pointer handlers keep joystick capture through hold, release, queue, cancel and suspension',async t=>{
+test('real pointer handlers keep joystick capture through hold, dragging over cancel, release, queue and suspension',async t=>{
   const old={window:globalThis.window,document:globalThis.document};
   t.after(()=>Object.assign(globalThis,old));
   const surfaces=new Map(),attack=new Surface();
@@ -35,6 +35,7 @@ test('real pointer handlers keep joystick capture through hold, release, queue, 
   const zone=document.querySelector('#moveZone');
   zone.touch('down',1,100,180);zone.touch('move',1,100,130);
   attack.touch('down',2,800,300);
+  attack.touch('move',2,732,55);assert.equal(skills.aiming,null);assert.ok(combat.attackHeld);
   step(20);assert.equal(player.distance,0);assert.equal(combat.action.phase,'windup');
   step(10);assert.ok(player.x<0&&player.z<0);
   zone.touch('move',1,50,180);
@@ -52,7 +53,9 @@ test('real pointer handlers keep joystick capture through hold, release, queue, 
   step(85);assert.equal(combat.action,null);assert.equal(combat.v.strain,32);
   attack.touch('down',5,800,300);step(5);
   attack.touch('move',5,732,55);attack.touch('up',5,732,55);
-  assert.equal(combat.action,null);assert.equal(combat.v.strain,32);
+  assert.equal(combat.action.combo,1);assert.equal(combat.attackHeld,false);
+  assert.equal(skills.aiming,null);assert.equal(document.querySelector('#cancelAim').hidden,true);
+  step(67);assert.equal(combat.v.strain,35);
   attack.touch('down',6,800,300);step(4);attack.touch('cancel',6,800,300);
   assert.equal(combat.attackHeld,false);assert.ok(zone.hasPointerCapture(1));
   attack.touch('down',7,800,300);skills.enableSkills(false);

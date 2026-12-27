@@ -7,10 +7,9 @@ import {SKILLS} from './skills.js';
 import {witnessVisuals,montantePoint,witnessCollapseProgress,dominanceCutEnd,witnessGlow,witnessLift} from './witness.js';
 import {makeWayFrame,makeWayVisuals} from './make-way.js';
 import {stayWindupVisual,javelinVisual,pinnedVisual} from './stay.js';
-import {baRadius,lockRadius,targetAlive,canLock} from './engagement.js';
 import {bapProgress,strikeSample} from './flow.js';
 import {LEVELS} from './strain-config.js';
-import {facing,screenDirection,strainLevel,levelProgress} from './combat-math.js';
+import {facing,strainLevel,levelProgress} from './combat-math.js';
 export const GROUND_Y=.122;
 export function ringPoints(x,z,r,y=GROUND_Y){return Array.from({length:40},(_,i)=>{const a=i*Math.PI/20;return [x+Math.cos(a)*r,y,z+Math.sin(a)*r];});}
 export function shapePoints(s,x,z,d,y=GROUND_Y+.003){
@@ -26,7 +25,7 @@ export function shapePoints(s,x,z,d,y=GROUND_Y+.003){
  if(s.shape==='cone'){const a=Math.atan2(d.z,d.x),pts=[[x,y,z]];for(let i=0;i<=28;i++){const q=a-s.angle/2+s.angle*i/28;pts.push([x+Math.cos(q)*s.range,y,z+Math.sin(q)*s.range]);}return pts;}
  return ringPoints(x,z,1.15,y);
 }
-export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,attackPreview,stayPreview,aimDirection,enemyStrikeOrigin}){
+export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,stayPreview,aimDirection,enemyStrikeOrigin}){
  const polygon=(points,fill,stroke,alpha=1,dash=false)=>sink.polygon(points,fill,stroke,alpha,dash);
  const ring=(x,z,r,fill,stroke,alpha=1,dash=false)=>polygon(ringPoints(x,z,r),fill,stroke,alpha,dash);
  const shape=(s,x,z,d,fill,stroke,alpha=1)=>polygon(shapePoints(s,x,z,d),fill,stroke,alpha);
@@ -55,23 +54,6 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
   }
  }
  if(combat.witness){const w=combat.witness;if(w.phase==='activation'){const u=w.activation;ring(player.x,player.z,.55+1.4*u,null,'#fff0bd',.65*Math.sin(Math.PI*u));}ring(player.x,player.z,.86,null,'#e8c57a',.42);for(let i=0;i<12;i++){const a=i*Math.PI/6+elapsed*.6,r=.75+.12*Math.sin(elapsed*2+i);spark(player.x+Math.cos(a)*r,.48+(i%4)*.48,player.z+Math.sin(a)*r,a,'#efcf8b',.5,.09,.017);}}
- const draggingBA=aiming?.id==='attack'&&aiming.dragged;
- const target=draggingBA?attackPreview(aiming.dir).target:combat.selectedTarget;
- if(aiming?.id==='attack'&&(draggingBA||aiming.started===combat.action&&!combat.action?.hit||!aiming.started&&!combat.action)){
-  const radius=baRadius(player),lock=lockRadius(player),d=aiming.dir||facing(player.yaw),c=aiming.cancel?'#fa8174':'#e5c784';
-  ring(player.x,player.z,radius,null,c,draggingBA?.38:.16,true);
-  if(draggingBA){
-   ring(player.x,player.z,lock,null,c,.32,true);
-   const end=target||{x:player.x+d.x*lock,z:player.z+d.z*lock},y=GROUND_Y+.025,r=target?.hp>0?.66:.26;
-   line([player.x,y,player.z],[end.x,y,end.z],c,.48,.025);
-   // Four bracket corners: a ground-space reticle even with no target.
-   for(const sx of [-1,1])for(const sz of [-1,1]){const x=end.x+sx*r,z=end.z+sz*r;line([x,y,z-sz*r*.45],[x,y,z],c,.95,.036);line([x,y,z],[x-sx*r*.45,y,z],c,.95,.036);}
-  }
- }
- if(canLock(target)&&targetAlive(target)&&Math.hypot(target.x-player.x,target.z-player.z)<=lockRadius(player)+1e-8){
-  const r=.55,y=(target.type==='vanguard'?2.15:1.95)+.14;
-  ring(target.x,target.z,r,null,'#f5dba0');ring(target.x,target.z,r+.09,null,'#e5c78480',.8);line([target.x-.12,y+.12,target.z],[target.x,y,target.z],'#ffe5a0',1,.04);line([target.x+.12,y+.12,target.z],[target.x,y,target.z],'#ffe5a0',1,.04);
- }
  for(const f of combat.contacts||[]){const p=1-f.life/f.max,alpha=1-p;for(let i=0;i<9;i++){const a=i*Math.PI*2/9,r=.12+.48*p;line([f.x,f.y,f.z],[f.x+Math.cos(a)*r,f.y+.16+Math.sin(a*2)*.22,f.z+Math.sin(a)*r],'#ffe5a0',alpha,.025);}}
  for(const e of combat.enemies)if(e.hp>0&&e.mode==='parry')ring(e.x,e.z,.44,null,'#e6d4a0',.85);
 
@@ -88,7 +70,7 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
  }
  if(aiming?.id==='makeWay')ring(player.x,player.z,SKILLS.makeWay.range,null,aiming.cancel?'#fa8174':'#e5c784',.42,true);
  if(aiming?.id==='dominance')ring(player.x,player.z,SKILLS.dominance.range,null,aiming.cancel?'#fa8174':'#e5c784',.42,true);
- if(aiming&&aiming.id!=='attack'&&aiming.id!=='stay'&&aiming.id!=='makeWay'&&aiming.id!=='dominance'&&aiming.id!=='witness'){const a=aiming,s=SKILLS[a.id],input=readInput(),d=a.dir||(a.id==='dodge'?screenDirection(input.x,input.y):aimDirection(a.id))||facing(player.yaw),c=a.cancel?'#fa8174':'#a8e1e8';if(s&&Number.isFinite(s.range)){ring(player.x,player.z,s.range,null,c+'80',1,true);shape(s,player.x,player.z,d,c+'30',c);}}
+ if(SKILLS[aiming?.id]?.targeting==='free-aim'){const a=aiming,s=SKILLS[a.id],input=readInput(),d=a.dir||aimDirection(a.id,input)||facing(player.yaw),c=a.cancel?'#fa8174':'#a8e1e8';if(s&&Number.isFinite(s.range)){ring(player.x,player.z,s.range,null,c+'80',1,true);shape(s,player.x,player.z,d,c+'30',c);}}
  // Physical proportions, brightening formation, and a restrained motion trail.
  function weapon(p,fade=1){
   const [x,y,z]=p.base,d=p.dir,px=d.z,pz=-d.x,w=WEAPON_DIMENSIONS[p.kind],k=p.scale,alpha=p.alpha*fade,c='#efc77c',edge='#fff0c1';

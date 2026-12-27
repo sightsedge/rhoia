@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {combat,resetCombat,cast,available,canBuffer,requestCast,updateCombat,highlightTarget,selectTarget} from '../src/combat.js';
+import {combat,resetCombat,cast,available,canBuffer,requestCast,updateCombat,selectTarget} from '../src/combat.js';
 import {player} from '../src/player.js';
 import {world} from '../src/world.js';
 import {newPropWorld} from '../src/prop-definitions.js';
@@ -56,7 +56,11 @@ test('interrupted wind-up pays nothing and a released fan finishes after stagger
  assert.equal(combat.action,null);assert.equal(combat.v.strain,8);assert.equal(e.hp,67);
 });
 test('own threshold deferred to attack end, collapse locks attack',()=>{const [e]=setup('duel');e.z=7;combat.v.strain=398;cast('attack',f);step(.62);assert.equal(combat.v.strain,400);assert.ok(combat.v.collapsed);assert.ok(player.pendingDischarge);assert.equal(combat.discharges.length,0);step(.5);assert.ok(!player.pendingDischarge);assert.ok(combat.discharges.some(d=>d.level===5));assert.ok(!available('attack'));assert.ok(!canBuffer('attack'));});
-test('lock radius 6 release at 6.001',()=>{const [e]=setup('duel');Object.assign(e,{x:0,z:3.2,rank:'officer'});assert.equal(highlightTarget(f),e);assert.ok(selectTarget(e));e.z=6.001;step(.02);assert.equal(combat.selectedTarget,null);});
+test('an officer remains selected outside strike reach until explicitly released',()=>{
+ const [e]=setup('duel');Object.assign(e,{x:0,z:3.2,rank:'officer'});
+ assert.ok(selectTarget(e));e.z=7;step(.02);assert.equal(combat.selectedTarget,e);
+ assert.ok(selectTarget(e));assert.equal(combat.selectedTarget,null);
+});
 test('Pierce hits at the BA boundary from a stationary stance',()=>{const [e]=setup('duel');Object.assign(e,{x:0,z:3.2});cast('attack',null);step(.55);assert.equal(player.z,0);step(.58);assert.ok(Math.abs(player.z)<1e-8);assert.equal(e.hp,77);});
 test('Collapse prevents all BA stages and buffered attacks; Refocus restores them',()=>{setup();combat.v.collapsed=true;combat.v.strain=400;for(let i=0;i<3;i++){combat.combo=i;combat.comboTimer=1;assert.equal(cast('attack',f),false);assert.equal(available('attack'),false);}assert.ok(cast('focus',null));step(2.1);assert.ok(available('attack'));});
 test('visual weapon forms during windup and hidden rig meshes',()=>{setup();cast('attack',f);assert.equal(manifestationPose(player,combat.action).kind,'spear');assert.ok(manifestationPose(player,combat.action).scale<1);step(.61);assert.equal(manifestationPose(player,combat.action).kind,'spear');assert.ok(manifestationMeshHidden('almar','Almar','rig:almar:1|Weapon_Skinned'));assert.ok(manifestationMeshHidden('almar','Knight','rig:almar:1|1H_Sword'));assert.equal(manifestationMeshHidden('swordsman','Knight','1H_Sword'),false);});

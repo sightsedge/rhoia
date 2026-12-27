@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {combat,resetCombat,cast,requestCast,updateCombat,highlightTarget,selectTarget,stopRefocus} from '../src/combat.js';
+import {combat,resetCombat,cast,requestCast,updateCombat,selectTarget,stopRefocus} from '../src/combat.js';
 import {player} from '../src/player.js';
 import {world} from '../src/world.js';
 import {newPropWorld} from '../src/prop-definitions.js';
@@ -17,7 +17,7 @@ test('a breakable pot can be struck without replacing an officer lock',()=>{
  const e=setup();e.z=2;e.rank='officer';
  world.dynamic=newPropWorld([['pot',1,0],['stone',-1,0]]);
  const [pot,stone]=world.dynamic.props;
- assert.equal(highlightTarget({x:1,z:0}),null);
+ assert.equal(combat.selectedTarget,null);
  assert.equal(selectTarget(stone),false);
  assert.ok(selectTarget(e));assert.equal(selectTarget(pot),false);
  combat.combo=1;combat.comboTimer=1;

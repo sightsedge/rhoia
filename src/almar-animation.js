@@ -172,19 +172,23 @@ export function createAlmarAnimator(B, item) {
     const attacking = pose?.id === 'attack', settling = attacking && pose.phase === 'recovery';
     const evading = pose?.id === 'dodge' && pose.key?.id !== 'reflex';
     const free = !body && !c.witness && !c.dead && !c.reflex && (!pose || focus);
-    // Only the rendered gait turns with travel under target lock. Attacks always
-    // face their real hit area. Holding the joystick against a wall gives no steps.
+    // Recovery follows travel. During a strike the torso stays on the hit
+    // path and the legs solve their own steps in that local frame.
     // Target lock can put the actor's logical facing at an angle to his
     // visible stride. Choose the clip relative to the pose seen at release.
     if (!evading) dodgeFacing = null;
     else if (dodgeFacing === null) dodgeFacing = item.visualYaw ?? pose.visualYaw ?? actor.yaw;
     const yaw = evading ? dodgeFacing : (free || settling) && step ?
       Math.atan2(actor.vx, actor.vz) : actor.yaw;
-    const turning = free || settling || (attacking && pose.t < pose.windup);
+    const preparing = attacking && pose.t < pose.windup;
+    const turning = free || settling || preparing;
     if (!turning || item.visualYaw == null) item.visualYaw = yaw;
     else {
       const angle = Math.atan2(Math.sin(yaw - item.visualYaw), Math.cos(yaw - item.visualYaw));
-      item.visualYaw += Math.sign(angle) * Math.min(Math.abs(angle), dt * 18);
+      // A late target transfer can leave less than a full turn's worth
+      // of wind-up. Spread that turn over the remaining preparation frames.
+      const turnStep = preparing ? Math.abs(angle) * dt / (pose.windup - pose.t + dt) : 0;
+      item.visualYaw += Math.sign(angle) * Math.min(Math.abs(angle), Math.max(dt * 18, turnStep));
     }
     root.rotation.set(0, item.visualYaw, 0);
     const pulse = c.discharge == null ? 0 : Math.max(0, 1 - Math.abs(c.discharge - .45) / .15);

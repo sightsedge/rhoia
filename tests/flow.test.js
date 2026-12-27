@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {combat,resetCombat,cast,requestCast,pressAttack,releaseAttack,clearCombatBuffer,
-  updateCombat,playerPose,nextAttackStage,selectTarget,highlightTarget} from '../src/combat.js';
+  updateCombat,playerPose,nextAttackStage,selectTarget} from '../src/combat.js';
 import {player} from '../src/player.js';
 import {ALMAR_ATTACKS,manifestationVisuals,strikePoint} from '../src/manifestation.js';
 import {world} from '../src/world.js';
@@ -166,7 +166,7 @@ test('rank, including a named officer override, controls only the lock and never
     const [a,b,c]=setup('baseline');
     Object.assign(a,{x:0,z:1.1});Object.assign(b,{x:0,z:2,rank});Object.assign(c,{x:0,z:3});
     const lock=rank==='infantry'?null:b;
-    assert.equal(highlightTarget(forward),lock);assert.equal(selectTarget(b),!!lock);
+    assert.equal(selectTarget(b),!!lock);assert.equal(combat.selectedTarget,lock);
     requestCast('attack',forward);tick(.95);
     assert.deepEqual([a.hp,b.hp,c.hp],[77,77,77]);assert.equal(combat.selectedTarget,lock);
   }

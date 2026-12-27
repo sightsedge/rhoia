@@ -6,19 +6,27 @@ import { projectPoint,textAnchor } from './presentation-math.js';
 import { M } from './geometry.js';
 import { cameraFrame,perspectiveMatrix } from './control-math.js';
 import { player } from './player.js';
-import { combat,aimDirection,enemyStrikeOrigin,attackPreview,stayPreview } from './combat.js';
+import { combat,aimDirection,enemyStrikeOrigin,stayPreview } from './combat.js';
 import { aiming } from './skill-input.js';
 import { LEVELS } from './strain-config.js';
 import { readInput } from './input.js';
+import {pickEnemy} from './target-input.js';
 import {emitWorldEffects} from './world-effects.js';
 const canvas=document.querySelector('#combatOverlay'),ctx=canvas.getContext('2d');
-let w=0,h=0,vp;
+let w=0,h=0,vp,headHeight;
 function project(x,y,z){return projectPoint(vp,x,y,z,w,h);}
+export function battlefieldTarget(clientX,clientY){
+ if(!vp||!w||!h)return null;
+ const rect=canvas.getBoundingClientRect();
+ if(!rect.width||!rect.height)return null;
+ return pickEnemy((clientX-rect.left)*w/rect.width,(clientY-rect.top)*h/rect.height,
+   combat.enemies,project,headHeight,h);
+}
 const overlaySink={
  polygon(points,fill,stroke,alpha=1,dash=false){const pp=points.map(p=>project(...p));if(pp.some(p=>!p))return;ctx.globalAlpha=alpha;ctx.beginPath();ctx.moveTo(...pp[0]);for(let i=1;i<pp.length;i++)ctx.lineTo(...pp[i]);ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.setLineDash(dash?[4,5]:[]);ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.stroke();ctx.setLineDash([]);}ctx.globalAlpha=1;},
  line(a,b,color,alpha=1,width=.025){const p=project(...a),q=project(...b);if(!p||!q)return;ctx.globalAlpha=alpha;ctx.strokeStyle=color;ctx.lineWidth=Math.max(1,width*h/12);ctx.beginPath();ctx.moveTo(...p);ctx.lineTo(...q);ctx.stroke();ctx.globalAlpha=1;}
 };
-export function drawWorldEffects(sink,elapsed){emitWorldEffects(sink,{combat,player,aiming,elapsed,readInput,attackPreview,stayPreview,aimDirection,enemyStrikeOrigin});}
+export function drawWorldEffects(sink,elapsed){emitWorldEffects(sink,{combat,player,aiming,elapsed,readInput,stayPreview,aimDirection,enemyStrikeOrigin});}
 function onScreen(p){return p&&p[0]>=0&&p[0]<=w&&p[1]>=0&&p[1]<=h;}
 function writeText(s,x,y,color,font,alpha=1){
  ctx.globalAlpha=alpha;ctx.textAlign='center';ctx.textBaseline='bottom';ctx.font=font;ctx.lineJoin='round';ctx.strokeStyle='#111915';ctx.lineWidth=3;ctx.strokeText(s,x,y);ctx.fillStyle=color;ctx.fillText(s,x,y);ctx.globalAlpha=1;
@@ -51,15 +59,34 @@ function drawPractitionerDiamond(e,x,y){
  if(state.focus!==null){ctx.strokeStyle='#a8dbb9';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,cy,r+5,-Math.PI/2,-Math.PI/2+Math.PI*2*state.focus);ctx.stroke();}
  return r*2+12;
 }
+// Gold chevrons hug the existing bar or diamond, above the weapon trails.
+function drawLock(x,y,diamond){
+ const r=diamond?Math.max(12,Math.min(18,h*.046)):19;
+ const cy=Math.max(9,y-(diamond?r+3:5));
+ ctx.save();ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();
+ for(const side of [-1,1]){
+  const edge=x+side*(r+4);
+  ctx.moveTo(edge+side*5,cy-5);ctx.lineTo(edge,cy);ctx.lineTo(edge+side*5,cy+5);
+ }
+ ctx.lineWidth=4;ctx.strokeStyle='#14201bea';ctx.stroke();
+ ctx.lineWidth=2;ctx.strokeStyle='#ffda82';ctx.stroke();ctx.restore();
+}
 function drawActorText(characterHeight=()=>undefined){
  const actors=[player,...combat.enemies];
  const size=Math.max(11,Math.min(15,h*.036)),lineHeight=size+3;
  for(const actor of actors){
   const isPlayer=actor===player,alive=isPlayer?!combat.v.dead:actor.hp>0,head=characterHeight(actor)??(isPlayer?1.62+witnessLift(combat):enemyType(actor).head);
-  const anchor=project(actor.x,head,actor.z);if(!onScreen(anchor))continue;
+  const anchor=project(actor.x,head,actor.z);
+  const selected=!isPlayer&&alive&&actor===combat.selectedTarget;
+  if(!onScreen(anchor)){
+   // The body can still be visible with its nameplate above the viewport.
+   if(selected&&anchor?.[1]<0&&onScreen(project(actor.x,0,actor.z)))drawLock(anchor[0],0,!!actor.v);
+   continue;
+  }
   const [x,y]=anchor,diamond=!isPlayer&&alive&&!!actor.v,bar=(!isPlayer&&alive&&!diamond);let gap=bar?(actor.type==='swordsman'?17:29):7;
   if(diamond)gap=drawPractitionerDiamond(actor,x,y);
   if(bar){ctx.fillStyle='#191715';ctx.fillRect(x-19,y-7,38,5);ctx.fillStyle=actor.stagger>0?'#d9c6a1':'#cb796a';ctx.fillRect(x-18,y-6,36*actor.hp/actor.maxHP,3);if(actor.type!=='swordsman')writeText(enemyType(actor).label.toUpperCase(),x,y-12,'#c7bca4','600 8px system-ui',.85);}
+  if(selected)drawLock(x,y,diamond);
   const numbers=combat.texts.filter(t=>t.target===actor).slice(-4);
   let top=gap;
   for(let i=0;i<numbers.length;i++){
@@ -80,6 +107,7 @@ function drawActorText(characterHeight=()=>undefined){
  }
 }
 export function drawOverlay(cam,software=false,elapsed=0,characterHeight=()=>undefined,worldSpace=false){
+ headHeight=characterHeight;
  const dpr=Math.min(window.devicePixelRatio||1,1.5),nw=canvas.clientWidth,nh=canvas.clientHeight;
  if(w!==nw||h!==nh||canvas.width!==Math.round(nw*dpr)){w=nw;h=nh;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);

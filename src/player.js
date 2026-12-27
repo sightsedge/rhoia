@@ -1,19 +1,17 @@
 import {martialPose,stayPose,makeWayPose,witnessPose} from './martial-motion.js';
 import {ALMAR_BA_RADIUS} from './manifestation.js';
-import {ALMAR_LOCK_RADIUS} from './engagement.js';
 import {drawPhysicsProxy} from './physics-proxy.js';
 import {witnessMotion} from './witness.js';
 import { motionStep,PLAYER_MAX_SPEED } from './instinct-math.js';
 import { M } from './geometry.js';
 import { obj, valid } from './world.js';
-// Character-specific targeting range, independent of hit geometry.
-const player={x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0,baRadius:ALMAR_BA_RADIUS,lockRadius:ALMAR_LOCK_RADIUS};
+// Temporary aim assistance uses the basic attack reach.
+const player={x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0,baRadius:ALMAR_BA_RADIUS};
 function updatePlayer(dt,input,options={}){
- const scale=options.speedScale??1,locked=options.lockYaw;
+ const scale=options.speedScale??1;
  const next=options.witness?witnessMotion(player,input,dt,PLAYER_MAX_SPEED*scale):motionStep(player,{x:input.x*scale,y:input.y*scale},dt);
  const speed=Math.hypot(next.vx,next.vz),cap=PLAYER_MAX_SPEED*scale;
  if(speed>cap&&speed>0){next.vx*=cap/speed;next.vz*=cap/speed;}
- if(locked!==undefined)next.yaw=locked;
  Object.assign(player,next);
  const ox=player.x,oz=player.z,nx=ox+player.vx*dt,nz=oz+player.vz*dt;
  const pass=options.valid||valid;

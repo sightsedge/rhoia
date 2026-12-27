@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {combat,resetCombat,cast,requestCast,updateCombat,available,highlightTarget,selectTarget,attackPreview} from '../src/combat.js';
+import {combat,resetCombat,cast,requestCast,updateCombat,available,selectTarget,attackPreview} from '../src/combat.js';
 import {player} from '../src/player.js';
 import {SKILLS,ATTACKS} from '../src/skills.js';
 import {separation,attackLane} from '../src/enemy-tactics.js';
@@ -15,8 +15,17 @@ test('post-impact interruption releases already paid pending threshold',()=>{set
 function enemyWindup(e){e.v.strain=45;Object.assign(e,{mode:'windup',timer:.40,committedAttack:{...SKILLS.edge,id:'edge',recovery:.45},special:true,attackDir:{x:0,z:1},attackOrigin:{x:e.x,z:e.z},lungeRemaining:0});}
 test('enemy expenditure delayed and deferred after recovery',()=>{const e=setup('practitioner',1.5,0);enemyWindup(e);step(.30);assert.equal(e.v.strain,45);step(.15);assert.equal(e.v.strain,55);assert.ok(e.pendingDischarge);assert.equal(combat.discharges.length,0);step(.5);assert.ok(!e.pendingDischarge&&e.attackLock>0);assert.equal(combat.discharges.length,1);});
 test('enemy preimpact stagger cancels with no cost',()=>{const e=setup('practitioner',1.5,0);enemyWindup(e);step(.2);e.stagger=.3;step(.4);assert.equal(e.v.strain,45);assert.ok(!e.committedAttack&&!e.pendingDischarge);});
-test('target survives taps inside lock radius, but releases outside it',()=>{const e=setup('baseline');const b=combat.enemies[1];Object.assign(b,{x:1.6,z:0});e.rank='officer';assert.ok(selectTarget(e));assert.equal(attackPreview().target,e);assert.equal(combat.engaged,e);player.z=-5;step(.1);assert.equal(combat.selectedTarget,null);assert.equal(combat.engaged,null);assert.ok(!selectTarget(e));assert.ok(cast('attack',null));assert.equal(combat.action.target,null);});
-test('drag switches target without angle-aimed strike',()=>{setup('baseline');const b=combat.enemies[1];Object.assign(b,{x:1.5,z:0,rank:'elite'});assert.equal(highlightTarget({x:1,z:0}),b);assert.ok(requestCast('attack',{x:1,z:.1},idle));assert.equal(combat.selectedTarget,b);assert.equal(combat.action.target,b);assert.ok(Math.abs(combat.action.dir.z)<.001);});
+test('a persistent selection survives changes in spacing, but not removal from the encounter',()=>{
+ const e=setup('baseline');e.rank='officer';assert.ok(selectTarget(e));
+ player.z=-5;step(.1);assert.equal(attackPreview().target,e);
+ combat.enemies.shift();step(.1);assert.equal(combat.selectedTarget,null);
+ assert.ok(!selectTarget(e));
+});
+test('a legacy drag direction cannot select or transfer a target through Attack',()=>{
+ const e=setup('baseline'),b=combat.enemies[1];Object.assign(b,{x:1.5,z:0,rank:'elite'});
+ assert.ok(requestCast('attack',{x:1,z:.1},idle));assert.equal(combat.selectedTarget,null);
+ assert.equal(combat.action.target,e);assert.ok(Math.abs(combat.action.dir.x)<.001);
+});
 test('mutual clash pushes both back and does no damage',()=>{const e=setup('duel',1.5,0);e.parryCD=100;cast('attack',null);combat.action.t=.48;Object.assign(e,{mode:'windup',timer:.12,special:false,attackDir:{x:0,z:-1},attackOrigin:{x:0,z:1.5}});step(.45);assert.equal(e.hp,95);assert.equal(combat.v.strain,0);assert.ok(player.z<.25&&e.z>1.75);assert.ok(!player.physics&&!e.physics);});
 test('spacing avoids packed enemies and obstructed attack lanes',()=>{const e=setup('baseline');const b=combat.enemies[1];Object.assign(b,{x:0,z:2.4});assert.ok(separation(e,[e,b]).z<0);assert.equal(attackLane(b,player,[e,b]),false);});
 test('heavier timings are authored and defence retains quicker windup',()=>{assert.deepEqual(ATTACKS.map(a=>a.duration),[1,1.05,1.35]);assert.equal(SKILLS.edge.duration,.85);assert.equal(SKILLS.arc.duration,1.2);assert.ok(SKILLS.beat.windup<ATTACKS[0].windup);});

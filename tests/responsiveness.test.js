@@ -14,7 +14,7 @@ test('a deliberate lock survives closer infantry entering BA range',()=>{
  step(.1);e.z=4;step(.02);assert.equal(combat.selectedTarget,e);assert.equal(combat.action.target,e);
 });
 test('a distant lock overrides nearby assistance without moving the actor',()=>{
- const e=setup(5.5,'baseline'),b=combat.enemies[1];e.rank='officer';b.x=2;b.z=0;
+ const e=setup(5.5,'baseline'),b=combat.enemies[1];e.rank='officer';b.x=2;b.z=0;assert.ok(selectTarget(e));
  assert.ok(requestCast('attack',f,idle));assert.equal(combat.action.target,e);
  step(1.2);assert.equal(player.distance,0);assert.equal(e.hp,95);assert.equal(b.hp,95);
  assert.equal(combat.v.strain,3);
@@ -33,5 +33,5 @@ test('temporary assistance is sampled again at the next attack, never at a prior
  requestCast('attack',null);assert.equal(combat.action.target,a);
  requestCast('attack',null);step(.48);b.x=1.2;
  step(.35);assert.equal(combat.action.combo,2);assert.equal(combat.action.target,b);
- assert.equal(combat.selectedTarget,null);assert.equal(combat.engaged,null);
+ assert.equal(combat.selectedTarget,null);
 });

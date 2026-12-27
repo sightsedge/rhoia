@@ -16,7 +16,7 @@
 #skillCluster button[data-skill=witness]{right:0;bottom:calc(var(--s)*1.55);color:#f1c77e;border-color:#b59561}
 #skillCluster button[data-skill=dodge]{right:calc(var(--s)*1.51);bottom:0;width:calc(var(--s)*.84);height:calc(var(--s)*.84);color:#b9d7d9}
 #skillCluster button[data-skill=focus]{right:calc(var(--s)*2.65);bottom:0;width:calc(var(--s)*.86);height:calc(var(--s)*.86);color:#a8d8b7}
-#skillCluster button.unavailable{opacity:.46}#skillCluster button.aiming{opacity:1;border:2px solid #b9eaf0}
+#skillCluster button.unavailable{opacity:.46}#skillCluster button.held{border-color:#ffe6a7;box-shadow:inset 0 0 12px #eac87b48}#skillCluster button.aiming{opacity:1;border:2px solid #b9eaf0}
 .cooldown{position:absolute;inset:0;display:grid;place-items:center;font:bold 19px system-ui;color:#fff;background:#111b18b0;pointer-events:none}.cooldown:empty{display:none}
 #aimStick{position:absolute;z-index:4;border-radius:50%;border:1px solid #b6e7ed99;aspect-ratio:1;background:#19333c50;transform:translate(-50%,-50%);pointer-events:none}
 #aimStick i{position:absolute;width:40%;height:40%;left:30%;top:30%;border-radius:50%;border:1px solid #d2f4f5;background:#a3e0e04f;transform:translate(var(--dx,0),var(--dy,0))}
@@ -436,7 +436,7 @@ body.recoveryActive #stick,body.recoveryActive #vitals{opacity:.42}
         <dl id="skills" role="tabpanel" aria-labelledby="tab-skills" hidden>
           <dt>I · Stay</dt>
           <dd>
-            Drag to lock on. Release to pin the target for
+            Tap to prioritize your locked target in range. Drag to aim at another enemy. Release to pin them for
             <span id="pinTime"></span>
             seconds.
           </dd>
@@ -451,9 +451,11 @@ body.recoveryActive #stick,body.recoveryActive #vitals{opacity:.42}
           <dt>Move</dt>
           <dd>Drag on the left to move. Drag above the skills on the right to look around.</dd>
           <dt>Attack</dt>
-          <dd>Steer each strike with the joystick. Drag Attack toward an elite or officer to lock on. Drag into open space to release the lock.</dd>
+          <dd>Aim and step with the stick. Center it to strike in place at a nearby enemy or straight ahead.</dd>
+          <dt>Focus</dt>
+          <dd>Tap a Vanguard, Practitioner or officer to lock on. Tap the same opponent to unlock or another to switch. The stick still controls your steps.</dd>
           <dt>Dodge</dt>
-          <dd>Drag Dodge in the direction you want to go, then release.</dd>
+          <dd>Tap to dodge toward your locked target or drag to choose a direction.</dd>
           <dt>Cancel</dt>
           <dd>Drag to the × and release to cancel an aimed action.</dd>
         </dl>

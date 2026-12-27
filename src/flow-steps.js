@@ -18,6 +18,24 @@ export function startStance(direction,stick,previous){
  return {advancing:forward?1:0,steps:steps.map(([x,z])=>({x,z,lift:0}))};
 }
 
+// Keep both ankle goals on the floor as a moving opponent turns the
+// wind-up. Bound the counter-rotation so a wide pivot turns the legs
+// with the hips instead of twisting the knees across one another.
+export function trackStance(feet,from,to){
+ const s=from.x*to.z-from.z*to.x,c=from.x*to.x+from.z*to.z;
+ if(Math.abs(s)<1e-9||c<=.45)return;
+ const prior=feet.turn??0;
+ feet.turn=Math.max(-.35,Math.min(.35,prior+Math.atan2(s,c)));
+ const delta=feet.turn-prior;
+ if(!delta)return;
+ const cos=Math.cos(delta),sin=Math.sin(delta);
+ for(const foot of feet.steps){
+  const {x,z}=foot;
+  foot.x=x*cos+z*sin;
+  foot.z=z*cos-x*sin;
+ }
+}
+
 export function moveStance(feet,spec,dx,dz,travel){
  const delta=Math.hypot(dx,dz);
  if(delta<1e-10)return;

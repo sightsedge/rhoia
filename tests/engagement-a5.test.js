@@ -1,11 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {combat,resetCombat,cast,requestCast,updateCombat,highlightTarget,selectTarget,attackPreview,nextAttackStage,resolveReflex,clearCombatBuffer} from '../src/combat.js';
+import {combat,resetCombat,cast,requestCast,updateCombat,selectTarget,attackPreview,nextAttackStage,resolveReflex,clearCombatBuffer} from '../src/combat.js';
 import {player} from '../src/player.js';
 import {world} from '../src/world.js';
 import {newPropWorld} from '../src/prop-definitions.js';
 import {almarAttackSpec} from '../src/manifestation.js';
-import {lockRadius,baRadius} from '../src/engagement.js';
+import {baRadius} from '../src/engagement.js';
 const f={x:0,z:1},idle={x:0,y:0},near=(a,b,e=1e-7)=>assert.ok(Math.abs(a-b)<e,a+' != '+b);
 function setup(z=7){Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0,manifestationHand:null});resetCombat('duel');combat.grace=100;const e=combat.enemies[0];Object.assign(e,{x:0,z,yaw:Math.PI,moveYaw:Math.PI,parryCD:100,attackCD:100});return e;}
 function step(t,input=idle,hz=120){for(let i=0;i<Math.round(t*hz);i++)updateCombat(1/hz,input);}
@@ -15,29 +15,30 @@ test('a blocked step loses distance without a correction or forced retreat',()=>
  cast('attack',f);step(.6,up);assert.ok(player.z>.01&&player.z<=.11+1e-8);
  const z=player.z;e.z=7;step(.6);near(player.z,z);assert.equal(combat.action,null);
 });
-test('drag locks an elite up to 6m but cannot extend a 3.2m strike',()=>{
- const e=setup(6);e.rank='elite';
- assert.equal(lockRadius(player),6);assert.equal(baRadius(player),3.2);
- assert.equal(highlightTarget(f),e);assert.ok(selectTarget(e));
- assert.equal(attackPreview().reachable,false);assert.ok(requestCast('attack',f,idle));
+test('a battlefield tap well beyond reach cannot extend a 3.2m strike',()=>{
+ const e=setup(7);e.rank='elite';
+ assert.equal(baRadius(player),3.2);
+ assert.ok(selectTarget(e));
+ assert.equal(attackPreview().target,e);assert.ok(requestCast('attack',null,idle));
  step(1.2);near(player.z,0);assert.equal(e.hp,95);assert.equal(combat.v.strain,3);
- e.z=6.001;step(.025);assert.equal(combat.selectedTarget,null);assert.equal(highlightTarget(f),null);
+ e.z=7.9;step(.025);assert.equal(combat.selectedTarget,e);
 });
-test('directional selection excludes props and ordinary infantry',()=>{
+test('field selection excludes props, dead targets and ordinary infantry',()=>{
  const e=setup(5);world.dynamic=newPropWorld([['crate',0,2]]);
- assert.equal(highlightTarget(f),null);e.rank='elite';assert.equal(highlightTarget(f),e);
- e.hp=0;assert.equal(highlightTarget(f),null);
+ assert.equal(selectTarget(world.dynamic.props[0]),false);assert.equal(selectTarget(e),false);
+ e.rank='elite';assert.ok(selectTarget(e));
+ e.hp=0;step(.02);assert.equal(combat.selectedTarget,null);assert.equal(selectTarget(e),false);
 });
 test('a distant officer lock survives a miss and never starts pursuit',()=>{
- const e=setup(5);e.rank='officer';combat.combo=1;combat.comboTimer=.06;
+ const e=setup(5);e.rank='officer';selectTarget(e);combat.combo=1;combat.comboTimer=.06;
  assert.ok(requestCast('attack',f,idle));assert.equal(combat.action.combo,2);
  step(1.2);near(player.z,0);assert.equal(combat.v.strain,5);assert.equal(e.hp,95);
  assert.equal(combat.selectedTarget,e);clearCombatBuffer();resetCombat();assert.equal(combat.selectedTarget,null);
 });
-test('a wall obstructs both targeting and contact during an advancing strike',()=>{
+test('a wall blocks soft assistance and contact, including while manually locked',()=>{
  const e=setup(2.7),wall={x:0,z:1.3,hx:.6,hz:.4};e.rank='elite';world.colliders.push(wall);
  try{
-  assert.equal(highlightTarget(f),null);assert.ok(requestCast('attack',f,idle));
+  assert.equal(attackPreview().target,null);assert.ok(selectTarget(e));assert.ok(requestCast('attack',null,idle));
   step(.7,{x:-Math.SQRT1_2,y:Math.SQRT1_2});assert.ok(player.z<.58);
   assert.equal(e.hp,95);assert.equal(combat.v.strain,3);
  }finally{world.colliders.pop();}

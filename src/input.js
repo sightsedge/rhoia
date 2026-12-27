@@ -4,8 +4,13 @@ const input={x:0,y:0};
 const keys=new Set();
 const zone=document.querySelector('#moveZone'),stick=document.querySelector('#stick'),knob=document.querySelector('#knob');
 let enabled=false;
-let joyId=null,anchorX=0,anchorY=0,jx=0,jy=0;
+let joyId=null,anchorX=0,anchorY=0,jx=0,jy=0,anchored=false;
 function joy(e){
+  if(!anchored){
+    stick.style.setProperty('--stick-x',anchorX+'px');stick.style.setProperty('--stick-y',anchorY+'px');
+    stick.classList.add('anchored','active');
+    anchored=true;
+  }
   const radius=stick.getBoundingClientRect().width*.33;
   const next=joystickVector(e.clientX-anchorX,e.clientY-anchorY,radius);
   jx=next.x;jy=next.y;
@@ -15,14 +20,15 @@ function joy(e){
 zone.addEventListener('pointerdown',e=>{
   if(!enabled||joyId!==null||(e.pointerType==='mouse'&&e.button!==0))return;
   joyId=e.pointerId;anchorX=e.clientX;anchorY=e.clientY;
-  stick.style.setProperty('--stick-x',anchorX+'px');stick.style.setProperty('--stick-y',anchorY+'px');
-  stick.classList.add('anchored','active');
-  zone.setPointerCapture(e.pointerId);joy(e);e.preventDefault();
+  zone.setPointerCapture(e.pointerId);
+  // A candidate battlefield tap defers the visual stick until it moves.
+  if(!e.defaultPrevented)joy(e);
+  e.preventDefault();
 });
 zone.addEventListener('pointermove',e=>{if(e.pointerId===joyId){joy(e);e.preventDefault();}});
 function release(e){
   if(e&&e.pointerId!==joyId)return;
-  const id=joyId;joyId=null;jx=jy=0;
+  const id=joyId;joyId=null;jx=jy=0;anchored=false;
   knob.style.transform='translate(0px,0px)';stick.classList.remove('active');
   if(id!==null&&zone.hasPointerCapture(id))zone.releasePointerCapture(id);
 }

@@ -19,9 +19,9 @@ export const SKILLS={
  dodge:{label:'Dodge',targeting:'free-aim',shape:'line',range:2.5,width:.7,strain:0,cd:2.5,windup:0,duration:.25,damage:0,color:'#b2d4d1'},
  focus:{label:'Refocus',targeting:'self',shape:'self',range:0,strain:0,cd:0,windup:1,duration:1,damage:0,color:'#a8dbb9'}
 };
-export const AIMABLE=['attack','stay','dodge'];
+export const AIMABLE=['stay','dodge'];
 export const PLAYER_SKILLS=Object.fromEntries(Object.entries(SKILLS).filter(([id])=>!['beat','edge','arc','dominance'].includes(id)));
-export const targetingType=id=>SKILLS[id]?.targeting||'free-aim';
+export const targetingType=id=>id==='attack'?'press':SKILLS[id]?.targeting||'free-aim';
 
 // Self-cast still uses release-to-commit; hold-to-channel Refocus is separate.
 export const releaseCast=id=>AIMABLE.includes(id)||(SKILLS[id]?.targeting==='self'&&id!=='focus');

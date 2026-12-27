@@ -13,7 +13,7 @@ import {player} from '../src/player.js';
 import {bindFlowPose,flowFrame} from '../src/almar-flow.js';
 import {inv,qmul} from '../src/martial-motion.js';
 import {ALMAR_ATTACKS} from '../src/manifestation.js';
-import {startStance,moveStance} from '../src/flow-steps.js';
+import {startStance,moveStance,trackStance} from '../src/flow-steps.js';
 import {bootBind} from '../src/flow-track.js';
 import {stepDistance} from '../src/flow.js';
 
@@ -320,6 +320,25 @@ test('the support sole stays planted through strafes, reversals, short steps and
         }
       }
       previous=key;
+    }
+  }
+});
+
+test('both soles stay planted while a locked wind-up tracks a moving enemy',()=>{
+  const bank=createAlmarSampler(groups,true),compose=bindFlowPose(bank),out=bank.buffer();
+  for(const spec of ALMAR_ATTACKS){
+    let dir={x:0,z:1};
+    const feet=startStance(dir,null),plant=feet.steps.map(f=>[f.x,f.z]);
+    for(let frame=0;frame<=24;frame++){
+      const yaw=.24*Math.sin(frame*Math.PI/12),next={x:Math.sin(yaw),z:Math.cos(yaw)};
+      trackStance(feet,dir,next);dir=next;
+      const pose={key:{dir,feet},combo:spec.stage,t:spec.windup*frame/24,windup:spec.windup,duration:spec.duration};
+      compose(out,pose);
+      for(let i=0;i<2;i++){
+        const [x,,z]=footprint(bank,out,i);
+        const dx=x*dir.z+z*dir.x-plant[i][0],dz=z*dir.z-x*dir.x-plant[i][1];
+        assert.ok(Math.hypot(dx,dz)<.002,spec.label+' foot '+i+' at '+frame);
+      }
     }
   }
 });

@@ -6,7 +6,7 @@ import {attackSpec,selectAttack,attackVictims,swordSwing} from '../src/swordsman
 const forward={x:0,z:1},idle={x:0,y:0},clear=()=>true;
 function setup(){resetCombat();Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0});combat.grace=100;const [a,b,c]=combat.enemies;Object.assign(a,{x:0,z:1.2});Object.assign(b,{x:.5,z:1.4});Object.assign(c,{x:1,z:1});return [a,b,c];}
 function step(t,input=idle){for(let n=0;n<Math.round(t*120);n++)updateCombat(1/120,input);}
-test('directional selection excludes infantry while tap assists the nearest visible enemy',()=>{const [a,b]=setup();assert.equal(attackPreview(forward).target,null);assert.equal(attackPreview().target,a);const aim=selectAttack(attackSpec(1),player,[a,b],null,(_x,_z,tx)=>tx!==0);assert.ok(aim.dir.x>0&&aim.dir.z>0);});
+test('active stick skips aim assistance while neutral selects the nearest visible enemy',()=>{const [a,b]=setup();assert.equal(attackPreview({x:-1,y:1}).target,null);assert.equal(attackPreview().target,a);const aim=selectAttack(attackSpec(1),player,[a,b],null,(_x,_z,tx)=>tx!==0);assert.ok(aim.dir.x>0&&aim.dir.z>0);});
 test('a target outside Pierce can still be hit by the next Reave',()=>{
  const [a,b,c]=setup();assert.ok(cast('attack',forward));step(.39);assert.equal(a.hp,95);step(.02);
  assert.deepEqual([a.hp,b.hp,c.hp],[77,95,95]);step(.45);
