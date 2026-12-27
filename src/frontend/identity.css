@@ -1400,3 +1400,46 @@ button.gold,
   font: 500 16px var(--display);
   letter-spacing: 0.12em;
 }
+
+#curtain {
+  z-index: 4;
+  background: #080a09;
+}
+#loadingArena {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  text-align: center;
+}
+#loadingArena::before {
+  content: '';
+  width: 15px;
+  height: 15px;
+  border: 1px solid var(--brass);
+  transform: rotate(45deg);
+  animation: breathe 1.8s ease-in-out infinite;
+}
+#settings .settings-build {
+  position: absolute;
+  bottom: max(4vh, env(safe-area-inset-bottom));
+  right: var(--right);
+  font-size: 11px;
+  color: var(--pale);
+}
+#frontend img.unavailable {
+  display: none;
+}
+.front:has(#frontend:is([data-screen='boot'], [data-screen='splash'], [data-screen='title'])) #scene {
+  visibility: hidden;
+}
+#title .name {
+  backface-visibility: hidden;
+}
+@media (pointer: coarse) {
+  #title .name {
+    filter: none;
+  }
+  #title.depart :is(img, #enter) {
+    animation: none;
+  }
+}

@@ -1,4 +1,5 @@
 import { menuScene } from './frontend/preview.js';
+import {withDeadline} from './frontend/loading.js';
 import {identity} from './frontend/identity.js';
 import { drawWorld,world } from './world.js';
 import { player,drawAlmar } from './player.js';
@@ -26,8 +27,8 @@ let lastSpeech=null,lastImpact=null,lastDischarge=null,lastSweep=null,lastDomina
 let renderer,cam={x:0,z:0,zoom:1},last=0,elapsed=0,paused=false,ready=false,frames=0,fpsTime=0,dtSum=0;
 const $=s=>document.querySelector(s),buttons=[...document.querySelectorAll('[data-skill]')],empty=new Set();
 const portrait=matchMedia('(orientation: portrait)');
-let previousMode='',inMenu=true,menuDirty=true,pauseDirty=false;
-function suspended(){return inMenu||paused||portrait.matches||document.hidden;}
+let previousMode='',startingEncounter=false,inMenu=true,menuDirty=true,pauseDirty=false;
+function suspended(){return inMenu||startingEncounter||paused||portrait.matches||document.hidden;}
 function syncControls(){
  const blocked=suspended(),q=!!combat.reflex,mode=blocked?'paused':q?'reflex':combat.v.dead?'dead':combat.recovery?'recovery':ready?'play':'loading';
  if(mode!==previousMode){previousMode=mode;enableMovement(movementTrackingAllowed(mode));enableSkills(mode==='play');enablePan(mode==='play'||mode==='dead');if(blocked)stopVoice();}
@@ -104,10 +105,12 @@ function playerPresentation(){
  };
 }
 function render(){renderer.begin(cam);drawWorld(renderer,elapsed,empty,false);drawEnemies(renderer,elapsed);drawAlmar(renderer,elapsed,playerPose(),playerPresentation());if(renderer.effects)renderer.effects.collect(sink=>drawWorldEffects(sink,elapsed));renderer.end?.();if(ready&&renderer.characterStatus)setRenderer('BABYLON '+BABYLON_VERSION+' · '+renderer.characterStatus(player));drawOverlay(cam,!!renderer.software,elapsed,a=>renderer.characterHeight?.(a),!!renderer.effects);}
-function frame(ms){const raw=last?(ms-last)/1000:0,dt=Math.min(.05,raw);last=ms;
+function frame(ms){
+ if(startingEncounter){requestAnimationFrame(frame);return;}
+ const raw=last?(ms-last)/1000:0,dt=Math.min(.05,raw);last=ms;
  if(inMenu){
   const animate=menu.animated&&!reducedMotion.matches&&ms-lastPreview>=50;
-  if((menuDirty||animate)&&!portrait.matches&&!document.hidden){renderMenu(ms);menuDirty=false;lastPreview=ms;}
+  if(canvasPreview()&&(menuDirty||animate)&&!portrait.matches&&!document.hidden){renderMenu(ms);menuDirty=false;lastPreview=ms;}
   requestAnimationFrame(frame);return;
  }
  // Keep the last combat frame under every pause panel. Redraw once after
@@ -135,7 +138,7 @@ function setRenderer(name){if($('#rendererName').textContent!==name){$('#rendere
 async function boot(){
  $('#notice').textContent='Loading Babylon.js…';
  try{
-  try{const B=await loadBabylon();renderer=new BabylonRenderer($('#scene'),B);if(!portrait.matches)renderMenu();$('#notice').textContent='Loading rigged characters…';const loaded=await renderer.loadCharacters();setRenderer('BABYLON '+BABYLON_VERSION+' · '+(loaded?loaded+'/4 RIGS':'PRIMITIVE FALLBACK'));}
+  try{const B=await loadBabylon();renderer=new BabylonRenderer($('#scene'),B);$('#notice').textContent='Loading rigged characters…';const loaded=await renderer.loadCharacters();setRenderer('BABYLON '+BABYLON_VERSION+' · '+(loaded?loaded+'/4 RIGS':'PRIMITIVE FALLBACK'));}
   catch(error){console.warn('Babylon startup failed',error);renderer?.dispose?.();try{renderer=new Renderer(freshCanvas());setRenderer('LEGACY WEBGL');}catch(error){renderer=new SoftwareRenderer(freshCanvas());setRenderer('LEGACY CANVAS');}}
   $('#notice').textContent='';ready=true;reset();menuDirty=true;requestAnimationFrame(frame);return true;
  }catch(error){$('#notice').textContent='Unable to start 3D: '+error.message;$('#notice').classList.add('error');return false;}
@@ -150,24 +153,50 @@ function renderMenu(ms=0){
   renderer.scene.executeWhenReady(()=>{if(menu===pending)menuDirty=true;});
  }
 }
+function canvasPreview(){
+ const screen=$('#frontend').dataset.screen;
+ return screen==='review'||(screen==='select'&&$('#select').dataset.stage!=='character');
+}
+async function waitForScene(){
+ if(renderer.scene) await withDeadline(renderer.scene.whenReadyAsync(), 8000);
+}
 function setMenu(open){
  inMenu=open;last=0;menuDirty=true;
  document.body.classList.toggle('front',open);
  $('#gameplay').inert=open;
 }
+const engineReady=boot();
 const frontend=identity({
- ready:boot(),
+ ready:engineReady,
  resume(){setPaused(false);},
  vitals:()=>combat.v,
  preview(screen,config){menu=menuScene(screen,config);menuDirty=true;},
- start(config){
+ async preparePreview(){
+  if(!await engineReady)return;
+  try{
+   renderMenu();
+   await waitForScene();
+   renderMenu();
+  }catch(error){
+   console.warn('Preview could not be prepared',error);
+  }
+ },
+ async start(config){
+  startingEncounter=true;
   setMenu(false);
-  if(!ready)return;
   encounter=config.encounter;arena=config.arena;
   reset();
+  render();
+  await waitForScene();
+  render();
+ },
+ enterCombat(){
+  startingEncounter=false;
+  resetClock();
+  syncControls();
  },
  exit(){
-  setMenu(true);keys.clear();release();cancelAim();stopVoice();
+  startingEncounter=false;setMenu(true);keys.clear();release();cancelAim();stopVoice();
   paused=false;syncControls();
  }
 });

@@ -3,7 +3,7 @@ import { Wheel } from './wheel.js';
 import { cue } from './audio.js';
 import { choice, newSelection, stages } from './catalog.js';
 const $ = (id) => document.getElementById(id);
-export function freePlay({ show, launch, preview }) {
+export function freePlay({ show, launch, preview, refreshPreview }) {
   const config = newSelection();
   let index = 0,
     editing = false;
@@ -27,20 +27,20 @@ export function freePlay({ show, launch, preview }) {
       $('select-title').textContent = 'Choose ' + stage.name;
       $('steps').textContent = ['I', 'II', 'III'][i] + ' / III';
       $('select-next').textContent = edit || i === 2 ? 'Review' : 'Next';
-      function update(item) {
+      function update(item, refresh = false) {
         config[stage.key] = item.id;
         $('option-name').textContent = item.label;
         $('option-desc').textContent = item.description;
-        preview(stage.key, getConfig());
+        const paint = refresh ? refreshPreview : preview;
+        paint(stage.key, getConfig());
       }
       const selected = choice(stage, config);
       if (roster) {
         preview(stage.key, getConfig());
-        showExemplars(selected, (item) => {
+        return showExemplars(selected, (item) => {
           $('select-next').disabled = !item.playable;
           if (item.playable) config.character = item.id;
         });
-        return;
       }
       update(selected);
       return new Wheel(
@@ -49,7 +49,7 @@ export function freePlay({ show, launch, preview }) {
         stage.items.indexOf(selected),
         (j) => {
           cue('focus');
-          update(stage.items[j]);
+          update(stage.items[j], true);
         },
         advance,
       );

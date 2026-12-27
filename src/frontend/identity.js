@@ -1,5 +1,6 @@
 import { opening, beginFullscreen } from './opening.js';
 import { artwork } from './artwork.js';
+import { decodeImage, withDeadline } from './loading.js';
 import { creditsRoll } from './credits.js';
 import { menuItems } from './catalog.js';
 import { panels } from './panels.js';
@@ -22,10 +23,20 @@ async function animate(el, frames, duration, easing = 'ease-in') {
   if (reduced.matches) return;
   await el.animate(frames, { duration, easing }).finished.catch(() => {});
 }
-export function identity({ ready, start, exit, preview, resume, vitals }) {
+export function identity({
+  ready,
+  start,
+  enterCombat,
+  exit,
+  preview,
+  preparePreview,
+  resume,
+  vitals,
+}) {
   const root = $('frontend'),
     curtain = $('curtain'),
-    splash = $('splash');
+    splash = $('splash'),
+    loading = $('loadingArena');
   let current = 'boot',
     busy = false,
     activeWheel;
@@ -33,10 +44,8 @@ export function identity({ ready, start, exit, preview, resume, vitals }) {
   const art = artwork();
   const credits = creditsRoll(reduced);
   const windows = panels({ resume, vitals, quit, leave: () => leave('main') });
-  const play = freePlay({ show, launch, preview });
-  const focusMain = (i) => {
-    art.focus(scenes[i], [scenes.at(i - 1), scenes[(i + 1) % scenes.length]]);
-  };
+  const play = freePlay({ show, launch, preview, refreshPreview });
+  const focusMain = (i) => art.focus(scenes[i]);
   const main = new Wheel(
     $('main-wheel'),
     menuItems,
@@ -74,6 +83,35 @@ export function identity({ ready, start, exit, preview, resume, vitals }) {
     $('start').focus({ preventScroll: true });
   }
 
+  function showLoading(message) {
+    loading.textContent = message;
+    loading.hidden = false;
+    curtain.hidden = false;
+  }
+
+  function hideLoading() {
+    curtain.hidden = true;
+    loading.hidden = true;
+  }
+
+  async function refreshPreview(screen, config) {
+    if (busy) return;
+    busy = true;
+    root.inert = true;
+    curtain.hidden = false;
+    const timer = setTimeout(() => showLoading('Preparing the preview…'), 140);
+    try {
+      preview(screen, config);
+      await preparePreview();
+    } finally {
+      clearTimeout(timer);
+      hideLoading();
+      root.inert = false;
+      busy = false;
+      activeWheel?.element.querySelector('[data-pos="0"]')?.focus({ preventScroll: true });
+    }
+  }
+
   async function show(id, prepare) {
     if (busy || windows.active()) return;
     busy = true;
@@ -87,13 +125,26 @@ export function identity({ ready, start, exit, preview, resume, vitals }) {
       await animate(previous, [{ opacity: 1 }, { opacity: 0 }], 240);
     }
     if (previous) previous.hidden = true;
+    const loadingTimer = setTimeout(() => showLoading('Preparing the screen…'), 140);
+    curtain.hidden = false;
     current = root.dataset.screen = id;
     activeWheel = id === 'main' ? main : null;
-    if (id !== 'select') preview(id);
-    if (prepare) activeWheel = prepare();
-    if (id === 'main') focusMain(main.index);
-    art.compose(id);
     const next = $(id);
+    try {
+      if (id !== 'select') preview(id);
+      const prepared = prepare?.();
+      if (prepared?.then) await prepared;
+      else if (prepare) activeWheel = prepared;
+      if (id === 'main') await focusMain(main.index);
+      if (id === 'title') await art.focus('campaign');
+      if ((id === 'select' && next.dataset.stage !== 'character') || id === 'review') {
+        await preparePreview();
+      }
+      art.compose(id);
+    } finally {
+      clearTimeout(loadingTimer);
+      hideLoading();
+    }
     next.hidden = false;
     if (id !== 'main' && id !== 'title') {
       await animate(
@@ -189,40 +240,69 @@ export function identity({ ready, start, exit, preview, resume, vitals }) {
     intro.play();
     $('enter').focus({ preventScroll: true });
   };
-  const loaded = () => ($('start').disabled = false);
-  splash.onload = loaded;
-  if (splash.contentWindow.SESplash) loaded();
-  setTimeout(loaded, 4500);
+  const splashReady = splash.contentWindow.SESplash
+    ? Promise.resolve()
+    : withDeadline(new Promise((resolve) => {
+        splash.addEventListener('load', resolve, { once: true });
+      }), 8000).catch(() => {});
+  const startup = Promise.all([
+    splashReady,
+    art.prepare(scenes),
+    withDeadline(document.fonts.load('500 16px Cinzel'), 8000).catch(() => {}),
+    ...Array.from(document.querySelectorAll(
+      '#main img, #title img, #settings img, #credits img, #pauseCover img, #exemplars img',
+    )).map(decodeImage),
+  ]);
+  void startup.then(async () => {
+    await art.focus('campaign');
+    hideLoading();
+    $('start').disabled = false;
+  });
+
   async function launch(config) {
     if (busy || portrait.matches) return;
     busy = true;
     root.inert = true;
+    $('frontError').hidden = true;
     curtain.hidden = false;
     cue('begin');
     fadeMusic(reduced.matches ? 0 : 0.85);
     await animate(curtain, [{ opacity: 0 }, { opacity: 1 }], 900);
     music(false);
-    const waiting = setTimeout(() => ($('loadingArena').hidden = false), 350);
-    const available = await ready;
-    clearTimeout(waiting);
-    $('loadingArena').hidden = true;
+    const waiting = setTimeout(() => showLoading('Preparing the encounter…'), 140);
+    let available = false;
+    try {
+      if (await ready) {
+        await start(config);
+        available = true;
+      }
+    } catch (error) {
+      console.warn('Encounter preparation failed', error);
+      exit();
+      preview('review');
+      await preparePreview();
+    } finally {
+      clearTimeout(waiting);
+      loading.hidden = true;
+    }
     if (!available) {
       busy = false;
       root.inert = false;
-      curtain.hidden = true;
+      hideLoading();
       music(true);
       $('frontError').hidden = false;
       return;
     }
-    start(config);
+    $(current).hidden = true;
+    current = root.dataset.screen = 'combat';
     window.dispatchEvent(
       new CustomEvent('arnaga:launch', { detail: { ...config } }),
     );
-    $(current).hidden = true;
-    current = root.dataset.screen = 'combat';
     await animate(curtain, [{ opacity: 1 }, { opacity: 0 }], 500, 'ease-out');
     root.hidden = true;
-    curtain.hidden = true;
+    hideLoading();
+    root.inert = false;
+    enterCombat();
     busy = false;
   }
   async function leave(id) {
@@ -230,7 +310,9 @@ export function identity({ ready, start, exit, preview, resume, vitals }) {
     windows.close();
     if (current === 'combat') {
       exit();
+      curtain.hidden = false;
       root.hidden = false;
+      resetMusic();
       music(true);
     }
     if (current !== id) await show(id);

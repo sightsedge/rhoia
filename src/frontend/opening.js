@@ -76,6 +76,7 @@ const alpha = (node, value) => {
 };
 
 export function opening({ musicTime, reduced, onTitle }) {
+  const touch = matchMedia('(pointer: coarse)');
   const title = $('title'),
     studio = $('splash'),
     fx = $('openingFx');
@@ -174,19 +175,13 @@ export function opening({ musicTime, reduced, onTitle }) {
     if (word && kicker) {
       alpha(name, 1);
       alpha(kicker, frame.kicker);
-      kicker.style.filter =
-        frame.kicker === 1
-          ? 'none'
-          : 'blur(' + 3.5 * (1 - frame.kicker) + 'px)';
       alpha(word, frame.edge ** 0.85);
-      word.style.clipPath =
-        frame.edge === 1
-          ? 'none'
-          : 'inset(0 ' + 49.98 * (1 - frame.edge) + '%)';
-      word.style.filter =
-        frame.edge === 1
-          ? 'none'
-          : 'blur(' + 4 * (1 - clamp((t - 6.805) / 0.715)) + 'px)';
+      // Avoid rasterizing clipped and blurred SVG paths on every touch frame.
+      if (!touch.matches) {
+        kicker.style.filter = frame.kicker === 1 ? 'none' : 'blur(' + 3.5 * (1 - frame.kicker) + 'px)';
+        word.style.clipPath = frame.edge === 1 ? 'none' : 'inset(0 ' + 49.98 * (1 - frame.edge) + '%)';
+        word.style.filter = frame.edge === 1 ? 'none' : 'blur(' + 4 * (1 - clamp((t - 6.805) / 0.715)) + 'px)';
+      }
     } else alpha(name, frame.edge);
     alpha(prompt, frame.prompt);
     if (frame.prompt === 1) title.classList.remove('drawing');
@@ -228,6 +223,7 @@ export function opening({ musicTime, reduced, onTitle }) {
   }
   function play() {
     running = true;
+    elapsed = 0;
     studio.hidden = false;
     if (reduced.matches || !studio.contentWindow.SESplash?.render)
       return finish();

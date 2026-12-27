@@ -1,5 +1,11 @@
 # RHOIA changelog
 
+## 0.0.12g — Frontend loading
+
+- Settle title artwork before playback and simplify the touch-device title reveal to avoid flicker.
+- Cover screen changes while required artwork and 3D scenes are prepared.
+- Show the build in main-menu Settings and restart the main theme after returning from combat.
+
 ## 0.0.12f — Credits
 
 - Credits roll automatically over the scriptorium, with the studio logo and production credits. Pause, resume, scroll manually, or replay.

@@ -2,6 +2,7 @@ import { newVitals } from '../combat-math.js';
 import { PLAYER_MAX_SPEED } from '../instinct-math.js';
 import { ALMAR_BA_RADIUS } from '../manifestation.js';
 import { cue } from './audio.js';
+import { decodeImage } from './loading.js';
 import { exemplars } from './catalog.js';
 
 const portraits = new URL('../../assets/identity/exemplars/', import.meta.url);
@@ -88,4 +89,7 @@ export function showExemplars(selected, onPreview) {
     buttons[index].focus({ preventScroll: true });
     select(index);
   };
+  return Promise.all(
+    [...images, ...roster.querySelectorAll('img')].map(decodeImage),
+  );
 }
