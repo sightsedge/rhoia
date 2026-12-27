@@ -1,7 +1,8 @@
+import {EQUIPMENT} from './infantry-visuals.js';
 // Presentation only. Combat positions, actions, windups and collisions remain
 // authoritative; imported clips are sampled by simulation progress, never root motion.
 import {martialPose,stayPose,makeWayPose,witnessPose} from './martial-motion.js';
-import {enemyType} from './enemy-types.js';
+import {enemyType,loadout} from './enemy-types.js';
 import {enemyAttack} from './instinct-math.js';
 import {selectGait,dodgeClip,strikeEase} from './character-motion.js';
 import {physicalState} from './body-physics.js';
@@ -66,10 +67,14 @@ export function enemyCharacterState(e,time){
  if(e.mode==='parry'||e.mode==='counter')return {clip:'Block_Attack',key:'parry',progress:e.mode==='counter'?.64:.40};
  if(e.mode==='focus')return {clip:'Spellcast_Long',progress:clamp(1-e.timer/Math.max(.001,e.focusDuration)),lean:e.v?.collapsed?.12:0};
  if(e.mode==='dodge'){const yaw=e.dodgeVisualYaw??e.yaw;return {clip:dodgeClip(yaw,e.attackDir),progress:clamp(1-e.timer/.25),visualYaw:yaw};}
- if(e.mode==='windup'||e.mode==='recovery'){
-  const a=enemyAttack(e),clip=actionClip(a.id||'attack',a.stage||1,e.type==='vanguard',e.special),recovery=a.recovery||enemyType(e).recovery;
-  const t=e.mode==='windup'?a.windup-e.timer:a.windup+recovery-e.timer;
-  return {clip,progress:strikeProgress(clip,t,a.windup,a.windup+recovery),key:'strike:'+e.attackCount,windup:a.windup,t,lean:e.v?.collapsed?.12:0};
+ if(e.mode==='reload'&&Math.hypot(e.vx,e.vz)<.08){
+  return {clip:'Block_Attack',key:'reload'+e.attackCount,progress:.1+.26*Math.sin(Math.PI*e.reload/loadout(e).reload)};
+ }
+ if(e.mode==='windup'||e.mode==='execution'||e.mode==='recovery'){
+  const a=enemyAttack(e),clip=e.clips?.attack||EQUIPMENT[e.weaponVisual]?.clip||actionClip(a.id||'attack',a.stage||1,e.type==='vanguard',e.special);
+  const recovery=a.recovery||enemyType(e).recovery,execution=a.execution||0;
+  const t=e.mode==='windup'?a.windup-e.timer:a.windup+execution+(e.mode==='recovery'?recovery:0)-e.timer;
+  return {clip,progress:strikeProgress(clip,t,a.windup,a.windup+execution+recovery),key:'strike:'+e.attackCount,windup:a.windup,t,lean:e.v?.collapsed?.12:0};
  }
  return locomotion(e,e.walkPhase,Math.hypot(e.vx,e.vz),time,!!e.v?.collapsed);
 }

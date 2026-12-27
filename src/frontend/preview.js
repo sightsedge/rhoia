@@ -1,5 +1,5 @@
 import { drawEnemies } from '../combat.js';
-import { ENCOUNTERS } from '../enemy-types.js';
+import { ENCOUNTERS, unitConfig } from '../enemy-types.js';
 import { world, obj } from '../world.js';
 import { newPropWorld, PROVING_LAYOUT } from '../prop-definitions.js';
 import { drawProps } from '../prop-visuals.js';
@@ -29,11 +29,13 @@ export function menuScene(screen, config, pool = new Map()) {
   const roles =
     screen === 'encounter' ? ENCOUNTERS[config.encounter].types : [];
   const actors = roles.map((role, i) => {
-    const key = role + ':' + roles.slice(0, i).filter(r => r === role).length;
+    const overrides = ENCOUNTERS[config.encounter].units?.[i];
+    const kit = unitConfig(role, overrides);
+    const key = JSON.stringify([role, overrides, roles.slice(0, i).filter(r => r === role).length]);
     if (!pool.has(key)) pool.set(key, {
       arenaPreview: true,
       role,
-      type: role,
+      ...kit,
       phase: 0,
       vx: 0,
       vz: 0,
@@ -44,7 +46,7 @@ export function menuScene(screen, config, pool = new Map()) {
       stepZ: 0,
       flash: 0,
       mode: 'guard',
-      v: role === 'practitioner' ? { collapsed: false } : null,
+      v: kit.arnaga ? { collapsed: false } : null,
       z: 0,
       yaw: -0.52,
     });
@@ -60,7 +62,8 @@ function sceneFor(actors, screen, config) {
     draw(renderer, time) {
       const aspect =
         renderer.canvas.clientWidth / Math.max(1, renderer.canvas.clientHeight);
-      const span = Math.max(3.88, (actors.length * 1.22) / (0.39 * aspect));
+      const spacing = actors.length > 4 ? 1.22 : 1.08;
+      const span = Math.max(3.88, (actors.length * (spacing + 0.14)) / (0.39 * aspect));
       const offset = -0.228 * span * aspect;
       const frame = actors.length
         ? {
@@ -87,7 +90,7 @@ function sceneFor(actors, screen, config) {
           drawProps(renderer, props, obj);
       } else {
         for (const [i, actor] of actors.entries()) {
-          actor.x = (i - (actors.length - 1) / 2) * 1.08;
+          actor.x = (i - (actors.length - 1) / 2) * spacing;
           renderer.draw(obj('disc', actor.x, -0.055, 0, 1, 0.09, 1, '#74684c'));
           renderer.draw(
             obj('disc', actor.x, -0.015, 0, 0.97, 0.09, 0.97, '#36362b'),

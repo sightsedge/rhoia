@@ -1,3 +1,4 @@
+import {hostileToPlayer} from './combatants.js';
 // All spatial effects are expressed in world metres. The same geometry is
 // used by the Babylon depth-tested batch and the legacy 2D fallback.
 import {cinemaSample,burstSample} from './fluidity.js';
@@ -31,7 +32,19 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
  const shape=(s,x,z,d,fill,stroke,alpha=1)=>polygon(shapePoints(s,x,z,d),fill,stroke,alpha);
  const line=(a,b,color,alpha=1,width=.025)=>sink.line(a,b,color,alpha,width);
  const spark=(x,y,z,a,color,alpha,span=.12,width=.025)=>line([x,y,z],[x+Math.cos(a)*span,y+span*.85,z+Math.sin(a)*span],color,alpha,width);
- for(const e of combat.enemies){if(e.hp<=0)continue;if(e.mode==='windup'&&!(e.attackLock>0)&&!e.physics){const a=enemyAttack(e);const s={...a,shape:a.shape||'cone'},d=e.attackDir||facing(e.yaw),fill=e.special?'#e9b66535':'#dc695b36',stroke=e.special?'#f0c581':'#ec8b78',o=enemyStrikeOrigin(e);shape(s,o.x,o.z,d,fill,stroke);shape({...s,range:Math.max(s.shape==='corridor'?s.radius+.01:.05,a.range*Math.max(.05,1-e.timer/a.windup))},o.x,o.z,d,e.special?'#f2c27465':'#e36d5750',null);}}
+ for(const shot of combat.tracers||[]){
+  const alpha=Math.min(1,shot.life/.1);
+  line([shot.x,1.04,shot.z],[shot.endX,.98,shot.endZ],'#ffe9aa',alpha,.034);
+  for(let i=0;i<4;i++)spark(shot.x,1.04,shot.z,i*1.57,'#ffb961',alpha,.2);
+ }
+ for(const e of combat.enemies){
+  if(e.hp<=0||e.mode!=='windup'||e.attackLock>0||e.physics)continue;
+  const a=enemyAttack(e),s={...a,shape:a.shape||'cone'},d=e.attackDir||facing(e.yaw),o=enemyStrikeOrigin(e);
+  const ally=!hostileToPlayer(e),color=ally?'#67bcbe':e.special?'#f0c581':'#ec8b78';
+  shape(s,o.x,o.z,d,color+'35',color);
+  const range=Math.max(s.shape==='corridor'?s.radius+.01:.05,a.range*Math.max(.05,1-e.timer/a.windup));
+  shape({...s,range},o.x,o.z,d,color+'55',null);
+ }
  function aura(actor,level,playerAura=false){if(level<=1||level>=5)return;const style=LEVELS[level-1];ring(actor.x,actor.z,.64+level*.12,style.color+'15',style.color+'80');const count=level*5;
   for(let i=0;i<count;i++){const a=i*Math.PI*2/count+elapsed*(.5+level*.19),r=.52+.14*level+(playerAura?.09*Math.sin(elapsed*(2+level)+i):0),y=.25+(i%4)*.32+(playerAura?.13*Math.sin(elapsed*4+i):0);spark(actor.x+Math.cos(a)*r,y,actor.z+Math.sin(a)*r,a,style.color,playerAura?.38+level*.10:.55,.10+level*.012,level===4?.035:.024);}
  }

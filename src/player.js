@@ -6,7 +6,7 @@ import { motionStep,PLAYER_MAX_SPEED } from './instinct-math.js';
 import { M } from './geometry.js';
 import { obj, valid } from './world.js';
 // Temporary aim assistance uses the basic attack reach.
-const player={x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0,baRadius:ALMAR_BA_RADIUS};
+const player={allegiance:'player',x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0,baRadius:ALMAR_BA_RADIUS};
 function updatePlayer(dt,input,options={}){
  const scale=options.speedScale??1;
  const next=options.witness?witnessMotion(player,input,dt,PLAYER_MAX_SPEED*scale):motionStep(player,{x:input.x*scale,y:input.y*scale},dt);

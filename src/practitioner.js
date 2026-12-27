@@ -20,7 +20,7 @@ export function practitionerAttack(e,p,action=null,clear=()=>true){
 }
 export function committedPractitionerAttack(e,attack){
  const level=strainLevel(e.v),mult=attack.strain?[1,1.05,1.12,1.25][Math.min(3,level-1)]:1;
- return {...attack,strainDamage:Math.round((attack.strainDamage??attack.damage)*(attack.strain?arnagaPower(level):1)),recovery:(attack.duration-attack.windup)*mult};
+ return {...attack,reflex:attack.id==='edge'||attack.id==='arc',strainDamage:Math.round((attack.strainDamage??attack.damage)*(attack.strain?arnagaPower(level):1)),recovery:(attack.duration-attack.windup)*mult};
 }
 export function wantsRefocus(e,d,occluded=false){
  const level=strainLevel(e.v);

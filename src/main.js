@@ -55,7 +55,7 @@ function updateHUD(){
  for(const [i,p] of [...document.querySelectorAll('#witnessShards path')].entries()){const a=i*Math.PI/4,d=collapse*36;p.setAttribute('transform','translate('+Math.sin(a)*d+' '+(-Math.cos(a)*d)+') rotate('+(i*45+collapse*(i%2?45:-45))+' 50 50)');p.style.opacity=String(1-collapse);}
  if(ornate){diamond.style.setProperty('--strain-color','#efcf8b');diamond.setAttribute('aria-label','Witness '+remaining.toFixed(1)+' seconds remaining');$('#strainText').textContent='WITNESS · '+remaining.toFixed(1)+'s'+(witness&&witness.clock-witness.extensionAt<.8?'  +2s':'');$('#strainText').style.color='#efcf8b';}
  $('#hpRow').hidden=!witness&&!v.collapsed&&!v.dead&&combat.hpReveal<=0;$('#hpText').textContent='HP '+Math.floor(v.hp)+' / 100';$('#hpFill').style.width=v.hp+'%';
- $('#mission').textContent=combat.kills+' / '+combat.enemies.length+(combat.arena==='proving'?' · PROPS '+world.dynamic.broken+'/'+world.dynamic.props.length:'');
+ $('#mission').textContent=combat.kills+' / '+combat.hostileCount+(combat.arena==='proving'?' · PROPS '+world.dynamic.broken+'/'+world.dynamic.props.length:'');
  const banner=v.dead?'ALMAR HAS FALLEN':combat.cleared&&combat.messageTime>0?'ENCOUNTER CLEARED':combat.grace>0?'PREPARE YOURSELF':'';$('#progress').textContent=banner;$('#progress').hidden=!banner;
  $('#combatMessage').textContent=!v.dead&&!combat.cleared&&combat.messageTime>0&&combat.message.includes('INTERRUPTED')?combat.message:'';
  const speech=combat.speech;

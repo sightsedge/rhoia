@@ -1,3 +1,4 @@
+import {hostileToPlayer} from './combatants.js';
 import {witnessLift} from './witness.js';
 import {enemyType} from './enemy-types.js';
 import {practitionerIndicator} from './practitioner.js';
@@ -85,7 +86,15 @@ function drawActorText(characterHeight=()=>undefined){
   }
   const [x,y]=anchor,diamond=!isPlayer&&alive&&!!actor.v,bar=(!isPlayer&&alive&&!diamond);let gap=bar?(actor.type==='swordsman'?17:29):7;
   if(diamond)gap=drawPractitionerDiamond(actor,x,y);
-  if(bar){ctx.fillStyle='#191715';ctx.fillRect(x-19,y-7,38,5);ctx.fillStyle=actor.stagger>0?'#d9c6a1':'#cb796a';ctx.fillRect(x-18,y-6,36*actor.hp/actor.maxHP,3);if(actor.type!=='swordsman')writeText(enemyType(actor).label.toUpperCase(),x,y-12,'#c7bca4','600 8px system-ui',.85);}
+  if(bar){
+   const friendly=!hostileToPlayer(actor),color=friendly?'#91d8de':'#c7bca4';
+   ctx.fillStyle='#191715';ctx.fillRect(x-19,y-7,38,5);
+   ctx.fillStyle=friendly?'#67bcbe':actor.stagger>0?'#d9c6a1':'#cb796a';
+   ctx.fillRect(x-18,y-6,36*actor.hp/actor.maxHP,3);
+   const label=friendly?'ALLY':actor.mode==='reload'?'RELOADING':actor.intent==='ready'?'AIMING':
+    actor.type!=='swordsman'?enemyType(actor).label.toUpperCase():'';
+   if(label){writeText(label,x,y-12,color,'600 8px system-ui');gap=29;}
+  }
   if(selected)drawLock(x,y,diamond);
   const numbers=combat.texts.filter(t=>t.target===actor).slice(-4);
   let top=gap;

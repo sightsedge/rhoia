@@ -1,9 +1,10 @@
+import {hostileToPlayer} from './combatants.js';
 // Stay: non-homing shallow ballistic arc, no displacement, independent pin.
 import {segmentCircle,WEAPON_DIMENSIONS} from './manifestation.js';
 import {smooth,stayForm} from './martial-motion.js';
 export const STAY_SPEED=16,STAY_RADIUS=.085,STAY_ARC=.22,STAY_RELEASE_Y=1.61,STAY_HIT_Y=.88,STAY_IMPACT_CAMERA=.18;
 const clamp=t=>Math.max(0,Math.min(1,t));
-export function stayEligible(player,e,range,clear){return !!e&&e.hp>0&&!e.physics?.points&&Math.hypot(e.x-player.x,e.z-player.z)<=range+1e-8&&clear(player.x,player.z,e.x,e.z);}
+export function stayEligible(player,e,range,clear){return hostileToPlayer(e)&&e.hp>0&&!e.physics?.points&&Math.hypot(e.x-player.x,e.z-player.z)<=range+1e-8&&clear(player.x,player.z,e.x,e.z);}
 export function stayTarget(player,enemies,dir,current,range,clear){
  const targets=enemies.filter(e=>stayEligible(player,e,range,clear));
  if(!dir&&targets.includes(current))return current;

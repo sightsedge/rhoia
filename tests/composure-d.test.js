@@ -5,7 +5,7 @@ import {player} from '../src/player.js';
 import {world} from '../src/world.js';
 import {newPropWorld} from '../src/prop-definitions.js';
 import {newVitals,strainCapacity,strainCost,strainLevel,addStrain,receiveDamage,tickVitals,channelRefocus} from '../src/combat-math.js';
-import {personalDistance,standbyDistance} from '../src/enemy-tactics.js';
+import {personalDistance} from '../src/enemy-tactics.js';
 const idle={x:0,y:0};
 function setup(key='duel'){Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0,baRadius:3.2});resetCombat(key);combat.grace=100;return combat.enemies[0];}
 function step(t,input=idle){for(let i=0;i<Math.round(t*120);i++)updateCombat(1/120,input);}
@@ -14,7 +14,7 @@ test('passive recovery scaled but cannot cross a round boundary',()=>{const v=ne
 test('Refocus completion removes exactly one level and preserves progress; release grants nothing',()=>{setup();combat.v.strain=265;assert.ok(cast('focus',null));step(.8);assert.equal(combat.v.strain,265);stopRefocus();assert.equal(combat.v.strain,265);assert.ok(cast('focus',null));step(1.2);assert.equal(combat.v.strain,165);assert.equal(strainLevel(combat.v),2);assert.equal(combat.action,null);step(.5);assert.equal(combat.v.strain,165);});
 test('Collapse requires a fresh uninterrupted two-second hold',()=>{const v=newVitals(100),a={};v.strain=400;v.collapsed=true;assert.equal(channelRefocus(v,a,1.9),false);assert.equal(v.strain,400);assert.equal(channelRefocus(v,{},.2),false);assert.equal(v.strain,400);assert.equal(channelRefocus(v,a,.1),true);assert.equal(v.strain,300);assert.equal(v.collapsed,false);assert.equal(channelRefocus(v,{},.5),false);assert.equal(v.strain,300);});
 test('a breakable pot can be struck without replacing an officer lock',()=>{
- const e=setup();e.z=2;e.rank='officer';
+ const e=setup('wall');e.z=2;
  world.dynamic=newPropWorld([['pot',1,0],['stone',-1,0]]);
  const [pot,stone]=world.dynamic.props;
  assert.equal(combat.selectedTarget,null);
@@ -51,4 +51,4 @@ test('a stationary targetless buffered follow-up still executes Reave',()=>{
 });
 test('positive damage interrupts Vanguard windup; enemy strike numbers unchanged',()=>{const e=setup('wall');Object.assign(e,{x:0,z:1.4,mode:'windup',timer:1.02,attackDir:{x:0,z:-1}});assert.ok(cast('attack',{x:0,z:1}));step(.62);assert.equal(e.hp,142);assert.equal(e.mode,'guard');assert.ok(e.stagger>0);});
 test('incoming damage cancels held Refocus and floors fractional damage display',()=>{const e=setup();combat.grace=0;Object.assign(combat.v,{strain:400,collapsed:true});Object.assign(e,{x:0,z:1.2,mode:'windup',timer:.01,special:false,attackDir:{x:0,z:-1},committedAttack:{id:'attack',damage:18.75,windup:.6,range:1.65,angle:Math.PI*.66,recovery:.82}});cast('focus',null);step(.03);assert.equal(combat.action,null);assert.ok(combat.playerStagger>0);assert.equal(combat.v.hp,81.25);assert.ok(combat.texts.some(t=>t.target===player&&t.kind==='hp'&&t.value==='18'));step(.5);assert.equal(combat.action,null);});
-test('larger spacing targets reserve standby space without changing active attack reach',()=>{const a={type:'swordsman'},b={type:'vanguard'};assert.ok(Math.abs(personalDistance(a,a)-2.12)<1e-9);assert.ok(personalDistance(a,b)>2.3);assert.ok(standbyDistance(1,a)>=2.3);assert.ok(standbyDistance(4,a)>=2.6);});
+test('personal spacing accounts for the larger Vanguard body',()=>{const a={type:'swordsman'},b={type:'vanguard'};assert.ok(Math.abs(personalDistance(a,a)-2.12)<1e-9);assert.ok(personalDistance(a,b)>2.3);});

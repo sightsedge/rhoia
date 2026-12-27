@@ -98,7 +98,7 @@ test('the portrait step never renders a 3D actor or animates the background canv
   scene.draw(null, 0);
 });
 
-test('Arena entry prepares every lineup with six reusable preview rigs', () => {
+test('Arena entry prepares every lineup with reusable preview rigs', () => {
   const previews = arenaPreviews();
   let frame = [];
   const renderer = {
@@ -112,7 +112,7 @@ test('Arena entry prepares every lineup with six reusable preview rigs', () => {
   };
   previews.warm(renderer);
   const ready = new Set(frame);
-  assert.equal(ready.size, 6);
+  assert.equal(ready.size, 9);
   for (const [id, { types }] of Object.entries(ENCOUNTERS)) {
     previews.encounter(id).draw(renderer, 1);
     assert.deepEqual(frame.map(actor => actor.type), types);

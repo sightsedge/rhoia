@@ -1,3 +1,4 @@
+import {hostileToPlayer} from './combatants.js';
 export function screenDirection(x,y){const n=Math.hypot(x,y);if(n<1e-8)return null;return {x:(x+y)*Math.SQRT1_2/n,z:(-x+y)*Math.SQRT1_2/n};}
 
 export function facing(yaw){return {x:Math.sin(yaw),z:Math.cos(yaw)};}
@@ -38,7 +39,7 @@ export function arnagaPower(level){return [1,1.15,1.35,1.6][Math.min(4,Math.max(
 
 export function canStart(v,s,cd,busy){return !v.dead&&!busy&&cd<=0&&!(v.collapsed&&s.strain>0);}
 
-export function skillTarget(s,p,enemies,clear){let best=null,dist=Infinity;for(const e of enemies){if(e.hp<=0)continue;const d=Math.hypot(e.x-p.x,e.z-p.z);if(d<dist&&d<=s.range+(s.lunge||0)+.4&&clear(p.x,p.z,e.x,e.z)){dist=d;best=e;}}return best&&dist>1e-6?{x:(best.x-p.x)/dist,z:(best.z-p.z)/dist}:facing(p.yaw);}
+export function skillTarget(s,p,enemies,clear){let best=null,dist=Infinity;for(const e of enemies){if(e.hp<=0||!hostileToPlayer(e))continue;const d=Math.hypot(e.x-p.x,e.z-p.z);if(d<dist&&d<=s.range+(s.lunge||0)+.4&&clear(p.x,p.z,e.x,e.z)){dist=d;best=e;}}return best&&dist>1e-6?{x:(best.x-p.x)/dist,z:(best.z-p.z)/dist}:facing(p.yaw);}
 
 // Physical damage is used only when there is no active Arnaga defence.
 export function damagePacket(spec,power=1){return {hp:spec.damage,strain:Math.round((spec.strainDamage??spec.damage)*power)};}

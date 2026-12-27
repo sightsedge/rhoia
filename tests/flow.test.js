@@ -1,3 +1,4 @@
+import {durableTargets} from './targets.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {combat,resetCombat,cast,requestCast,pressAttack,releaseAttack,clearCombatBuffer,
@@ -13,7 +14,7 @@ const q=Math.SQRT1_2,forward={x:0,z:1},idle={x:0,y:0},up={x:-q,y:q},right={x:q,y
 const near=(a,b,eps=1e-7)=>assert.ok(Math.abs(a-b)<eps,a+' != '+b);
 function setup(key='duel'){
   Object.assign(player,{x:0,z:0,vx:0,vz:0,phase:0,distance:0,yaw:0});
-  resetCombat(key);combat.grace=100;
+  resetCombat(key);durableTargets(combat);combat.grace=100;
   for(const e of combat.enemies)Object.assign(e,{x:-6,z:5});
   return combat.enemies;
 }
@@ -161,11 +162,11 @@ test('stagger before or after commitment clears queued BA with the correct payme
     assert.equal(nextAttackStage(),1);
   }
 });
-test('rank, including a named officer override, controls only the lock and never the victims',()=>{
-  for(const rank of ['elite','officer','infantry']){
+test('classification controls the lock and never the victims',()=>{
+  for(const classification of ['arnagaOfficer','conventionalOfficer','rankAndFile']){
     const [a,b,c]=setup('baseline');
-    Object.assign(a,{x:0,z:1.1});Object.assign(b,{x:0,z:2,rank});Object.assign(c,{x:0,z:3});
-    const lock=rank==='infantry'?null:b;
+    Object.assign(a,{x:0,z:1.1});Object.assign(b,{x:0,z:2,classification});Object.assign(c,{x:0,z:3});
+    const lock=classification==='rankAndFile'?null:b;
     assert.equal(selectTarget(b),!!lock);assert.equal(combat.selectedTarget,lock);
     requestCast('attack',forward);tick(.95);
     assert.deepEqual([a.hp,b.hp,c.hp],[77,77,77]);assert.equal(combat.selectedTarget,lock);

@@ -1,3 +1,4 @@
+import {durableTargets} from './targets.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {combat,resetCombat,cast,updateCombat,selectTarget,available} from '../src/combat.js';
@@ -8,10 +9,10 @@ import {martialPose,martialQuaternion,meleeForm} from '../src/martial-motion.js'
 import {world} from '../src/world.js';
 import {newPropWorld} from '../src/prop-definitions.js';
 const f={x:0,z:1},idle={x:0,y:0},near=(a,b,e=1e-7)=>assert.ok(Math.abs(a-b)<e,a+' != '+b);
-function setup(z=7){Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0,manifestationHand:null});resetCombat('duel');combat.grace=100;const e=combat.enemies[0];Object.assign(e,{x:0,z});return e;}
+function setup(z=7){Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0,manifestationHand:null});resetCombat('duel');durableTargets(combat);combat.grace=100;const e=combat.enemies[0];Object.assign(e,{x:0,z});return e;}
 function step(t,input=idle,hz=120){for(let i=0;i<Math.round(t*hz);i++)updateCombat(1/hz,input);}
 function stage(i,dir=f){combat.combo=i-1;combat.comboTimer=1;assert.ok(cast('attack',dir));}
-test('unified 3.2m attack range and every stage lands at its exact boundary',()=>{for(let i=1;i<=3;i++){const e=setup(3.2);assert.equal(ALMAR_BA_RADIUS,3.2);assert.equal(player.baRadius,3.2);assert.equal(almarAttackSpec(i).range,3.2);e.rank='elite';assert.ok(selectTarget(e));stage(i,null);step(almarAttackSpec(i).duration+.15);assert.equal(e.hp,95-[18,22,28][i-1]);assert.equal(combat.v.strain,[3,5,8][i-1]);}const e=setup(3.2);e.rank='officer';selectTarget(e);e.z=7;step(.025);assert.equal(combat.selectedTarget,e);});
+test('unified 3.2m attack range and every stage lands at its exact boundary',()=>{for(let i=1;i<=3;i++){const e=setup(3.2);assert.equal(ALMAR_BA_RADIUS,3.2);assert.equal(player.baRadius,3.2);assert.equal(almarAttackSpec(i).range,3.2);e.classification='conventionalOfficer';assert.ok(selectTarget(e));stage(i,null);step(almarAttackSpec(i).duration+.15);assert.equal(e.hp,95-[18,22,28][i-1]);assert.equal(combat.v.strain,[3,5,8][i-1]);}const e=setup(3.2);e.classification='conventionalOfficer';selectTarget(e);e.z=7;step(.025);assert.equal(combat.selectedTarget,e);});
 test('targeted attacks stop momentum and held movement resumes after Reave',()=>{
  for(let i=1;i<=3;i++){
   const enemy=setup(2);
@@ -52,7 +53,7 @@ test('Impale gathers at the hand, then throws all three daggers from the moving 
  }
  assert.ok(heights[1]<heights[0]);
 });
-test('all stages follow an eligible moving lock during windup',()=>{for(let i=1;i<=3;i++){const e=setup(2.8);e.rank='elite';selectTarget(e);stage(i,null);step(.23);e.x=1.65;e.z=2.45;step(1.25);assert.equal(e.hp,95-[18,22,28][i-1]);}});
+test('all stages follow an eligible moving lock during windup',()=>{for(let i=1;i<=3;i++){const e=setup(2.8);e.classification='conventionalOfficer';selectTarget(e);stage(i,null);step(.23);e.x=1.65;e.z=2.45;step(1.25);assert.equal(e.hp,95-[18,22,28][i-1]);}});
 test('advancing attacks respect actor, prop and wall collisions',()=>{
  const move={x:-Math.SQRT1_2,y:Math.SQRT1_2};
  setup(.75);stage(1);step(.7,move);assert.ok(player.z<=.12+1e-8);

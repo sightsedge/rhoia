@@ -1,3 +1,4 @@
+import {EQUIPMENT} from './infantry-visuals.js';
 import {martialQuaternion} from './martial-motion.js';
 import {manifestationMeshHidden} from './manifestation.js';
 import {createAlmarAnimator} from './almar-animation.js';
@@ -73,7 +74,7 @@ export class RiggedCharacters{
     // poses. Keep Almar's skin submitted; hidden weapon meshes stay disabled.
     if(role==='almar'&&mesh.skeleton)mesh.alwaysSelectAsActiveMesh=true;
     const name=mesh.name;
-    if(manifestationMeshHidden(role,model,name))mesh.setEnabled(false);
+    if(manifestationMeshHidden(role,model,name)||EQUIPMENT[actor.weaponVisual]?.replaceWeapon&&/1H_Sword|2H_Axe|Dagger/i.test(name))mesh.setEnabled(false);
     if(name.includes('Knight_Helmet')||name.includes('Barbarian_Hat'))mesh.setEnabled(style.helmet);
     if(name.includes('_Cape'))mesh.setEnabled(style.cape);
     if(mesh.material)materials.add(mesh.material);
@@ -85,7 +86,7 @@ export class RiggedCharacters{
      if(mat.albedoTexture){mat.directIntensity=1.55;mat.emissiveTexture=mat.albedoTexture;mat.emissiveColor=new B.Color3(.24,.24,.24);}
      continue;
     }
-    if(mat.albedoColor)mat.albedoColor=new B.Color3(...style.tint);else if(mat.diffuseColor)mat.diffuseColor=new B.Color3(...style.tint);}
+    if(mat.albedoColor)mat.albedoColor=new B.Color3(...(actor.tint||style.tint));else if(mat.diffuseColor)mat.diffuseColor=new B.Color3(...(actor.tint||style.tint));}
    // Every property is captured once; clips that omit a track return to
    // the cloned rest pose rather than inheriting a stale combat rotation.
    const poseTracks=[],seenTracks=new Map();

@@ -1,3 +1,4 @@
+import {durableTargets} from './targets.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {damagePacket,receiveDamage,newVitals} from '../src/combat-math.js';
@@ -7,7 +8,7 @@ import {reactiveEvasion} from '../src/practitioner.js';
 import {combat,resetCombat,cast,updateCombat,debugDischarge} from '../src/combat.js';
 import {player} from '../src/player.js';
 const idle={x:0,y:0},forward={x:0,z:1};
-function setup(encounter='practitioner'){resetCombat(encounter);Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0});combat.grace=100;return combat.enemies[0];}
+function setup(encounter='practitioner'){resetCombat(encounter);durableTargets(combat);Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0});combat.grace=100;return combat.enemies[0];}
 function step(t){for(let i=0;i<Math.round(t*120);i++)updateCombat(1/120,idle);}
 test('approved costs and physical/strain values',()=>{assert.deepEqual(ATTACKS.map(s=>[s.damage,s.strainDamage]),[[18,6],[22,8],[28,12]]);assert.deepEqual(['beat','edge','arc'].map(k=>[SKILLS[k].strain,SKILLS[k].damage,SKILLS[k].strainDamage]),[[0,8,10],[10,24,24],[20,30,36]]);assert.deepEqual(LEVELS.slice(1).map(s=>[s.damage,s.strainDamage,s.knockback]),[[0,0,1.5],[0,0,2.5],[0,0,3.5],[0,0,0]]);});
 test('only strain scales, collapse threshold does not spill into HP',()=>{const v=newVitals();v.strain=95;const packet=damagePacket(SKILLS.arc,1.6);assert.deepEqual(packet,{hp:30,strain:58});assert.deepEqual(receiveDamage(v,packet),{kind:'strain',amount:5,levels:[5]});assert.equal(v.hp,100);assert.equal(receiveDamage(v,packet).kind,'hp');assert.equal(v.hp,70);});

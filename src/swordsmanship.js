@@ -1,3 +1,4 @@
+import {hostileToPlayer} from './combatants.js';
 import {ATTACKS} from './skills.js';
 import {facing,shapeHit} from './combat-math.js';
 import {enemyType} from './enemy-types.js';
@@ -16,7 +17,7 @@ export function attackContains(s,origin,dir,e){
 // Auto aim supplies a direction only. No target identity is carried into an attack.
 export function selectAttack(s,p,enemies,dir,clear){
  if(dir)return {dir};
- const valid=enemies.filter(e=>e.hp>0&&Math.hypot(e.x-p.x,e.z-p.z)<=s.range+(e.type&&e.type!=='swordsman'?enemyType(e).radius:TARGET_RADIUS)&&clear(p.x,p.z,e.x,e.z));
+ const valid=enemies.filter(e=>hostileToPlayer(e)&&e.hp>0&&Math.hypot(e.x-p.x,e.z-p.z)<=s.range+(e.type&&e.type!=='swordsman'?enemyType(e).radius:TARGET_RADIUS)&&clear(p.x,p.z,e.x,e.z));
  valid.sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z)||a.id-b.id);
  const target=valid[0],d=target?Math.hypot(target.x-p.x,target.z-p.z):0;
  return {dir:d>1e-6?{x:(target.x-p.x)/d,z:(target.z-p.z)/d}:facing(p.yaw)};

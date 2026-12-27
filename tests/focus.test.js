@@ -91,7 +91,7 @@ test('an evading lock can miss while two other enemies take one spatial hit apie
  Object.assign(v,{x:2.5,z:0});tick(.5);
  assert.equal(v.hp,v.maxHP);assert.equal(combat.selectedTarget,v);
  assert.equal(strike.struck.size,2);
- for(const victim of [a,b])assert.equal(victim.hp,victim.maxHP-strike.spec.damage);
+ for(const victim of [a,b])assert.equal(victim.hp,Math.max(0,victim.maxHP-strike.spec.damage));
  near(combat.v.strain,3);
 });
 

@@ -1,5 +1,13 @@
 # RHOIA changelog
 
+## 0.0.13b.2 — Instinct
+
+- Add Swordsmen, Pikemen and Gunners to the individual infantry rules. The Vanguard is a conventional officer and the Practitioner is an Arnaga-endowed officer. The Exemplar profile is available for future opponents.
+- Let several opponents attack at once when space, weapon reach and clear lanes allow. Soldiers withdraw from Witness, respond to nearby losses and press a visible opening after Collapse.
+- Resolve conventional strikes by timing and physical contact. A pike thrust, gunshot or officer strike can interrupt Almar. Brief stagger resistance leaves incoming damage intact. Only designated Arnaga techniques can prompt Reflex.
+- Keep Focus on hostile officers and Exemplars. Almar’s attacks can stagger or displace allies without costing them HP or Arnaga. Only hostile casualties count toward arena completion.
+- Add Pike Drill, Firing Drill, Infantry Drill and Instinct · Test on both existing battlegrounds. The mixed test includes a teal ally. Soldier equipment and balance are provisional.
+
 ## 0.0.13a.2 — Focus
 
 - Tap a Vanguard, Practitioner or named officer to lock on. Tap again to release or tap another eligible opponent to switch. Gold chevrons mark the selected opponent. Camera and joystick drags leave selection alone.

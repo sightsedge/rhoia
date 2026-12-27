@@ -1,7 +1,7 @@
 # RHOIA
 Mobile-first action RPG prototype by Sight's Edge.
 
-Current development build **0.0.13a.2 — Focus**, part of **0.0.13 — The Theatre of War**
+Current development build **0.0.13b.2 — Instinct**, part of **0.0.13 — The Theatre of War**
 
 In landscape, Tap to Begin requests fullscreen and starts *The Weight of Knowledge*. If fullscreen is unavailable, play continues in the browser window. Tap during the studio splash or title reveal to finish it early. Tap again to enter. Reduced motion skips the opening animation.
 
@@ -15,10 +15,16 @@ Pause freezes the encounter while browsing Controls, Settings and Debug. Control
 
 The identity artwork, SES V4, Cinzel, menu effects and a browser-compatible MP3 of the supplied theme are under `assets/identity/`. The existing engine and loader use their original CDNs. The menu and combat share one renderer and use separate actors. The menu suspends simulation and releases gameplay input. The frontend emits `arnaga:launch` with `{character, arena, encounter}` IDs after a successful handoff.
 
+## Instinct in Free Play
+
+Choose **The Arena → Almar → either battleground → Instinct · Test**. A teal ally fights alongside Almar against a swordsman, pikeman, gunner, Vanguard and Practitioner. Only the five hostiles count toward victory. The two officers accept Focus. Watch for the gunner’s aiming and reload cues.
+
+Use **The Duel**, **Pike Drill**, **Firing Drill**, **Against the Wall** or **Duel of Composure** to isolate an opponent. **Infantry Drill** puts four conventional soldiers in the arena. See [Instinct](docs/instinct.md) for the provisional weapon values and integration points.
+
 ## Run locally
 Serve the repository root over HTTP, e.g. `python -m http.server 8000`, then open http://localhost:8000. Do not open index.html as a local file: ES modules require HTTP on most browsers.
 
-Landscape only: portrait and backgrounding pause gameplay; landscape resumes unless manually paused. Touch and drag anywhere in the lower-left movement area. The larger joystick appears centered at the touch origin and remains there until the next touch. Keyboard controls remain for developer testing only. Defeat three swordsmen who guard, circle and selectively engage using the same momentum solver as Almar. Special attacks track briefly then commit to a collision-checked lunge. Hold the Strain diamond for one full second (two in Collapse) to lower one Strain level without draining progress within the level. Release or damage cancels without benefit. Passive recovery is 13⅓ units/s. Eight-direction Reflex prompts only collision-clear escape routes. When a force-induced ragdoll launches Almar, allow one second for the continuous cinematic ease-in, watch the 1.2-second animated four-corner pattern on the enlarged diamond, then trace it within two seconds. Keep the left joystick held during Recovery or Reflex: it continues tracking and resumes control as soon as the physical/action lock ends to land standing at the original collision-resolved destination. Almar has 100 Arnaga units per Strain round. At Strain I or II, an imminent special strike may trigger Arnaga Reflex: follow the swipe prompt to evade for Strain; failing damages actual HP. Drag empty space on the right to look around; release to return to Almar. Press Attack to start a strike. Hold to repeat Pierce, Reave and Impale, or tap again during a strike to queue one follow-up. Each wind-up plants Almar. Steer with the joystick during the strike to step in any direction. Sliding your thumb off Attack keeps the chain going until you release. Tap a Vanguard or Practitioner to lock on. Tap that opponent again to unlock, or tap another eligible opponent to switch. Drag a directional skill to aim it and release over × to cancel. Normal camera framing is PC-centred and fixed-zoom. Refocus is a self-channel. The Babylon 8.47.2 library is loaded from cdnjs; no build step or npm install required. Internet is needed for the Babylon library until it is bundled.
+Landscape only: portrait and backgrounding pause gameplay; landscape resumes unless manually paused. Touch and drag anywhere in the lower-left movement area. The larger joystick appears centered at the touch origin and remains there until the next touch. Keyboard controls remain for developer testing only. Watch each opponent’s wind-up. Soldiers can attack simultaneously when they have clear lanes. Move off a committed line to evade a thrust or shot. Hold the Strain diamond for one full second (two in Collapse) to lower one Strain level without draining progress within the level. Release or damage cancels without benefit. Passive recovery is 13⅓ units/s. Eight-direction Reflex prompts only collision-clear escape routes. When a force-induced ragdoll launches Almar, allow one second for the continuous cinematic ease-in, watch the 1.2-second animated four-corner pattern on the enlarged diamond, then trace it within two seconds. Keep the left joystick held during Recovery or Reflex: it continues tracking and resumes control as soon as the physical/action lock ends to land standing at the original collision-resolved destination. Almar has 100 Arnaga units per Strain round. At Strain I or II, a practitioner’s Solid Edge or Arc may trigger Arnaga Reflex. Follow the swipe prompt to evade for Strain. Failing costs HP. Drag empty space on the right to look around; release to return to Almar. Press Attack to start a strike. Hold to repeat Pierce, Reave and Impale, or tap again during a strike to queue one follow-up. Each wind-up plants Almar. Steer with the joystick during the strike to step in any direction. Sliding your thumb off Attack keeps the chain going until you release. Tap a Vanguard or Practitioner to lock on. Tap that opponent again to unlock, or tap another eligible opponent to switch. Drag a directional skill to aim it and release over × to cancel. Normal camera framing is PC-centred and fixed-zoom. Refocus is a self-channel. The Babylon 8.47.2 library is loaded from cdnjs; no build step or npm install required. Internet is needed for the Babylon library until it is bundled.
 
 ## Source
 - src/main.js handles startup, the game loop and HUD
@@ -33,7 +39,11 @@ Landscape only: portrait and backgrounding pause gameplay; landscape resumes unl
 - src/combat.js: combat simulation, enemies and waves
 - src/combat-math.js: pure targeting and locked Strain levels
 - src/strain-config.js: level visuals, discharge and dialogue
-- src/enemy-tactics.js: spacing and attack slots
+- src/combatants.js defines combat permissions, allegiance and AI settings
+- src/enemy-types.js defines weapon profiles, units and Free Play lineups
+- src/enemy-tactics.js handles local perception, fear, movement decisions and spacing
+- src/weapon-contact.js resolves the first obstruction in a committed shot
+- src/infantry-visuals.js attaches temporary weapons and optional standards
 - src/voice.js: temporary browser speech synthesis
 - src/skill-input.js handles Attack, Refocus and skill gestures
 - src/target-input.js distinguishes taps on projected opponents from joystick and camera drags
@@ -74,11 +84,11 @@ The joystick keeps its 15% dead zone. During BAP, easing off immediately reduces
 
 With no lock, the stick sets the strike direction. With the stick centered, each wind-up aims at a nearby visible opponent or keeps Almar’s current facing. He can strike empty space.
 
-Tap a Vanguard, Practitioner or named officer to focus them. Gold chevrons mark the selected opponent. Tap them again to unlock or tap another eligible opponent to switch. Swordsmen, Skirmishers and props cannot be locked. Distance alone never clears a lock. A defeated, removed or invalid opponent loses the marker.
+Tap a Vanguard, Practitioner or named officer to focus them. Gold chevrons mark the selected opponent. Tap them again to unlock or tap another eligible opponent to switch. Rank-and-file soldiers, allies and props cannot be locked. Distance alone never clears a lock. A defeated, removed or invalid opponent loses the marker.
 
-While locked, Almar faces the opponent through each wind-up. The strike commits as BAP starts. The stick controls whether he advances, retreats, steps sideways or holds position. He never chases. The opponent can evade or move out of reach, and everyone else in the strike path can still take damage.
+While locked, Almar faces the opponent through each wind-up. The strike commits as BAP starts. The stick controls whether he advances, retreats, steps sideways or holds position. He never chases. The opponent can evade or move out of reach, and other hostiles in the strike path can still take damage. Allied fighters can stagger or be pushed without losing HP or Arnaga.
 
-Arnaga is spent once as BAP begins, including on a miss or ordinary parry. A wind-up interrupted by damage or Clash is free. A pending Discharge or Collapse takes precedence over the next strike. Collapse disables basic attacks until Refocus.
+Arnaga is spent once as BAP begins, including on a miss or ordinary parry. A wind-up interrupted by stagger or Clash is free. A pending Discharge or Collapse takes precedence over the next strike. Collapse disables basic attacks until Refocus.
 
 ## Almar’s skills
 
