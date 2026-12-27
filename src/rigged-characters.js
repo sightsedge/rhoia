@@ -190,7 +190,17 @@ export class RiggedCharacters{
  }
  headHeight(actor){const item=this.instances.get(actor);return item?CHARACTER_ROLES[item.role].height:undefined;}
  status(actor){const item=this.instances.get(actor);return this.assets.size+'/4 RIGS · '+(item?.model==='Almar'?'ALMAR CUSTOM':item?'ALMAR FALLBACK':'PRIMITIVE ALMAR')+' · '+(item?.anatomy?'ANATOMY OK':'PHYSICS PROXY');}
- end(){for(const [actor,item] of this.instances)if(!item.seen){this.disposeInstance(item);this.instances.delete(actor);}}
+ end(){
+  for(const [actor,item] of this.instances)if(!item.seen){
+   if(actor.arenaPreview)item.root.setEnabled(false);
+   else {this.disposeInstance(item);this.instances.delete(actor);}
+  }
+ }
+ releasePreviews(){
+  for(const [actor,item] of this.instances)if(actor.arenaPreview){
+   this.disposeInstance(item);this.instances.delete(actor);
+  }
+ }
  disposeInstance(item){
   // The cloned entry owns its animation groups, skeletons and meshes. The
   // material clones are kept separate from shared atlas textures.

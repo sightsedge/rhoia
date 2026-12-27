@@ -10,7 +10,7 @@ import { combat, resetCombat } from '../src/combat.js';
 import { world } from '../src/world.js';
 import { ENCOUNTERS } from '../src/enemy-types.js';
 import { PROVING_LAYOUT } from '../src/prop-definitions.js';
-import { menuScene } from '../src/frontend/preview.js';
+import { arenaPreviews, menuScene } from '../src/frontend/preview.js';
 
 test('The Arena exposes real lineups and one playable Exemplar', () => {
   assert.deepEqual(
@@ -96,4 +96,28 @@ test('the portrait step never renders a 3D actor or animates the background canv
   const scene = menuScene('character', newSelection());
   assert.equal(scene.animated, false);
   scene.draw(null, 0);
+});
+
+test('Arena entry prepares every lineup with six reusable preview rigs', () => {
+  const previews = arenaPreviews();
+  let frame = [];
+  const renderer = {
+    canvas: { clientWidth: 1280, clientHeight: 896 },
+    begin() { frame = []; },
+    draw() {},
+    drawCharacter(actor) {
+      frame.push(actor);
+      return true;
+    },
+  };
+  previews.warm(renderer);
+  const ready = new Set(frame);
+  assert.equal(ready.size, 6);
+  for (const [id, { types }] of Object.entries(ENCOUNTERS)) {
+    previews.encounter(id).draw(renderer, 1);
+    assert.deepEqual(frame.map(actor => actor.type), types);
+    assert.equal(new Set(frame).size, types.length);
+    assert.ok(frame.every(actor => actor.arenaPreview && ready.has(actor)));
+    assert.ok(Math.abs(frame.reduce((sum, actor) => sum + actor.x, 0)) < 1e-6);
+  }
 });

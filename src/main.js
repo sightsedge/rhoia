@@ -1,4 +1,4 @@
-import { menuScene } from './frontend/preview.js';
+import { arenaPreviews, menuScene } from './frontend/preview.js';
 import {withDeadline} from './frontend/loading.js';
 import {identity} from './frontend/identity.js';
 import { drawWorld,world } from './world.js';
@@ -165,23 +165,33 @@ function setMenu(open){
  document.body.classList.toggle('front',open);
  $('#gameplay').inert=open;
 }
+let previews;
+function releaseArena(){
+ renderer?.characters?.releasePreviews();
+ previews=null;
+}
 const engineReady=boot();
 const frontend=identity({
  ready:engineReady,
  resume(){setPaused(false);},
  vitals:()=>combat.v,
- preview(screen,config){menu=menuScene(screen,config);menuDirty=true;},
- async preparePreview(){
+ preview(screen,config){
+  if(screen==='main')releaseArena();
+  menu=screen==='encounter'&&previews?previews.encounter(config.encounter):menuScene(screen,config);
+  menuDirty=true;
+ },
+ async prepareArena(){
   if(!await engineReady)return;
   try{
-   renderMenu();
+   previews=arenaPreviews();
+   previews.warm(renderer);
    await waitForScene();
-   renderMenu();
   }catch(error){
-   console.warn('Preview could not be prepared',error);
+   console.warn('Arena could not be prepared',error);
   }
  },
  async start(config){
+  releaseArena();
   startingEncounter=true;
   setMenu(false);
   encounter=config.encounter;arena=config.arena;

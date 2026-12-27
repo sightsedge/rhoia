@@ -29,7 +29,7 @@ export function identity({
   enterCombat,
   exit,
   preview,
-  preparePreview,
+  prepareArena,
   resume,
   vitals,
 }) {
@@ -44,7 +44,7 @@ export function identity({
   const art = artwork();
   const credits = creditsRoll(reduced);
   const windows = panels({ resume, vitals, quit, leave: () => leave('main') });
-  const play = freePlay({ show, launch, preview, refreshPreview });
+  const play = freePlay({ show, launch, preview });
   const focusMain = (i) => art.focus(scenes[i]);
   const main = new Wheel(
     $('main-wheel'),
@@ -83,33 +83,26 @@ export function identity({
     $('start').focus({ preventScroll: true });
   }
 
-  function showLoading(message) {
-    loading.textContent = message;
-    loading.hidden = false;
-    curtain.hidden = false;
-  }
-
-  function hideLoading() {
-    curtain.hidden = true;
-    loading.hidden = true;
-  }
-
-  async function refreshPreview(screen, config) {
-    if (busy) return;
-    busy = true;
-    root.inert = true;
-    curtain.hidden = false;
-    const timer = setTimeout(() => showLoading('Preparing the preview…'), 140);
-    try {
-      preview(screen, config);
-      await preparePreview();
-    } finally {
-      clearTimeout(timer);
-      hideLoading();
-      root.inert = false;
-      busy = false;
-      activeWheel?.element.querySelector('[data-pos="0"]')?.focus({ preventScroll: true });
+  // CSS owns the delay, including cold starts before JavaScript is ready.
+  // Only play the closing beat if the drawing actually reached the screen.
+  async function finishLoading() {
+    const opacity = Number(getComputedStyle(loading).opacity);
+    if (!reduced.matches && opacity > 0) {
+      // Finish any remaining strokes during the light pulse instead of
+      // making the player wait for the full tracing animation.
+      for (const animation of loading.getAnimations({ subtree: true })) {
+        if (animation.animationName === 'load-unfold') animation.playbackRate = 12;
+      }
+      await Promise.all([
+        animate(loading.querySelector('svg'), [{ opacity: 0.82 }, { opacity: 1 }], 340, 'ease-out'),
+        animate(loading, [
+          { opacity },
+          { opacity: 1, offset: 0.4 },
+          { opacity: 0 },
+        ], 340, 'linear'),
+      ]);
     }
+    loading.hidden = true;
   }
 
   async function show(id, prepare) {
@@ -125,25 +118,29 @@ export function identity({
       await animate(previous, [{ opacity: 1 }, { opacity: 0 }], 240);
     }
     if (previous) previous.hidden = true;
-    const loadingTimer = setTimeout(() => showLoading('Preparing the screen…'), 140);
-    curtain.hidden = false;
+    const enteringArena = current === 'main' && id === 'select';
+    const insideArena = ['select', 'review'].includes(current) && ['select', 'review'].includes(id);
+    if (!insideArena) {
+      curtain.hidden = false;
+      loading.hidden = false;
+    }
     current = root.dataset.screen = id;
     activeWheel = id === 'main' ? main : null;
     const next = $(id);
     try {
       if (id !== 'select') preview(id);
       const prepared = prepare?.();
-      if (prepared?.then) await prepared;
+      if (enteringArena) await Promise.all([prepared, prepareArena()]);
+      else if (prepared?.then) await prepared;
       else if (prepare) activeWheel = prepared;
       if (id === 'main') await focusMain(main.index);
       if (id === 'title') await art.focus('campaign');
-      if ((id === 'select' && next.dataset.stage !== 'character') || id === 'review') {
-        await preparePreview();
-      }
       art.compose(id);
     } finally {
-      clearTimeout(loadingTimer);
-      hideLoading();
+      if (!insideArena) {
+        await finishLoading();
+        curtain.hidden = true;
+      }
     }
     next.hidden = false;
     if (id !== 'main' && id !== 'title') {
@@ -255,7 +252,8 @@ export function identity({
   ]);
   void startup.then(async () => {
     await art.focus('campaign');
-    hideLoading();
+    await finishLoading();
+    curtain.hidden = true;
     $('start').disabled = false;
   });
 
@@ -269,7 +267,7 @@ export function identity({
     fadeMusic(reduced.matches ? 0 : 0.85);
     await animate(curtain, [{ opacity: 0 }, { opacity: 1 }], 900);
     music(false);
-    const waiting = setTimeout(() => showLoading('Preparing the encounter…'), 140);
+    loading.hidden = false;
     let available = false;
     try {
       if (await ready) {
@@ -280,15 +278,14 @@ export function identity({
       console.warn('Encounter preparation failed', error);
       exit();
       preview('review');
-      await preparePreview();
+      await prepareArena();
     } finally {
-      clearTimeout(waiting);
-      loading.hidden = true;
+      await finishLoading();
     }
     if (!available) {
       busy = false;
       root.inert = false;
-      hideLoading();
+      curtain.hidden = true;
       music(true);
       $('frontError').hidden = false;
       return;
@@ -300,7 +297,7 @@ export function identity({
     );
     await animate(curtain, [{ opacity: 1 }, { opacity: 0 }], 500, 'ease-out');
     root.hidden = true;
-    hideLoading();
+    curtain.hidden = true;
     root.inert = false;
     enterCombat();
     busy = false;

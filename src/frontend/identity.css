@@ -1393,31 +1393,93 @@ button.gold,
   }
 }
 
-#curtain {
-  display: grid;
-  place-items: center;
-  color: var(--brass);
-  font: 500 16px var(--display);
-  letter-spacing: 0.12em;
-}
-
+/* Inline artwork can start before the module graph or 3D engine arrives. */
 #curtain {
   z-index: 4;
-  background: #080a09;
+  background: #080808;
 }
 #loadingArena {
+  position: absolute;
+  inset: 0;
   display: grid;
+  place-content: center;
   justify-items: center;
-  gap: 18px;
-  text-align: center;
+  gap: 4vh;
+  color: #ddba7e;
+  background: radial-gradient(ellipse 66vh 60vh at 50% 45%, #2b2216, #14120e 48%, #080808);
+  animation: load-appear 240ms ease-out 800ms backwards;
 }
 #loadingArena::before {
   content: '';
-  width: 15px;
-  height: 15px;
-  border: 1px solid var(--brass);
-  transform: rotate(45deg);
-  animation: breathe 1.8s ease-in-out infinite;
+  position: absolute;
+  inset: 0;
+  opacity: .065;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='144' height='144'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.83' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23n)' opacity='.7' d='M0 0H144V144H0Z'/%3E%3C/svg%3E");
+}
+#loadingArena svg {
+  width: min(55vh, 78vw);
+  height: min(55vh, 78vw);
+  opacity: .82;
+  background: radial-gradient(circle at 50% 39.6%, #ffc55f45, transparent 13%);
+}
+#loadingArena span {
+  display: flex;
+  align-items: center;
+  gap: 1.3em;
+  color: #e6d2a9;
+  font: 500 clamp(12px, 2.5vh, 24px)/1.25 var(--type);
+  text-transform: uppercase;
+  letter-spacing: .42em;
+}
+#loadingArena span::before, #loadingArena span::after {
+  content: '';
+  width: 4em;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #c8a26a99);
+}
+#loadingArena span::after {
+  margin-left: -.42em;
+  transform: rotate(180deg);
+}
+.load-body, .load-trace {
+  clip-path: circle(61% at 50% 39.6%);
+  animation: load-unfold 1.25s ease-in-out 800ms backwards;
+}
+.load-trace {
+  opacity: .58;
+  animation-duration: 1.5s;
+}
+.load-body { color: #f7e3b8; }
+.load-outer, .load-inner {
+  transform-origin: 500px 500px;
+  animation: load-turn 68s linear 800ms infinite;
+}
+.load-inner {
+  opacity: .74;
+  animation-duration: 102s;
+  animation-direction: reverse;
+}
+.load-heart {
+  color: #fff0bd;
+  transform-origin: 500px 396px;
+  animation: load-pulse 2.4s ease-in-out 800ms infinite;
+}
+@keyframes load-appear {
+  from { visibility: hidden; opacity: 0; }
+  to { visibility: visible; opacity: 1; }
+}
+@keyframes load-unfold {
+  from { clip-path: circle(0% at 50% 39.6%); }
+}
+@keyframes load-turn { to { transform: rotate(360deg); } }
+@keyframes load-pulse {
+  50% { opacity: .52; transform: scale(.78); }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Keep the wait threshold, with a static diagram. */
+  #frontend #loadingArena {
+    animation: load-appear 1ms steps(1) 800ms backwards !important;
+  }
 }
 #settings .settings-build {
   position: absolute;

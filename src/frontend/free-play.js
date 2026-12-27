@@ -3,7 +3,7 @@ import { Wheel } from './wheel.js';
 import { cue } from './audio.js';
 import { choice, newSelection, stages } from './catalog.js';
 const $ = (id) => document.getElementById(id);
-export function freePlay({ show, launch, preview, refreshPreview }) {
+export function freePlay({ show, launch, preview }) {
   const config = newSelection();
   let index = 0,
     editing = false;
@@ -27,12 +27,11 @@ export function freePlay({ show, launch, preview, refreshPreview }) {
       $('select-title').textContent = 'Choose ' + stage.name;
       $('steps').textContent = ['I', 'II', 'III'][i] + ' / III';
       $('select-next').textContent = edit || i === 2 ? 'Review' : 'Next';
-      function update(item, refresh = false) {
+      function update(item) {
         config[stage.key] = item.id;
         $('option-name').textContent = item.label;
         $('option-desc').textContent = item.description;
-        const paint = refresh ? refreshPreview : preview;
-        paint(stage.key, getConfig());
+        preview(stage.key, getConfig());
       }
       const selected = choice(stage, config);
       if (roster) {
@@ -49,7 +48,7 @@ export function freePlay({ show, launch, preview, refreshPreview }) {
         stage.items.indexOf(selected),
         (j) => {
           cue('focus');
-          update(stage.items[j], true);
+          update(stage.items[j]);
         },
         advance,
       );

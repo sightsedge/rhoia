@@ -1,5 +1,11 @@
 # RHOIA changelog
 
+## 0.0.12g.1 — Arena previews
+
+- Reveal the animated anatomical diagram on waits over 800 ms, with a static reduced-motion version.
+- Prepare the battleground props and shared encounter rigs alongside portraits on Arena entry.
+- Keep selection visible and interactive while browsing. Release preview rigs on exit or launch.
+
 ## 0.0.12g — Frontend loading
 
 - Settle title artwork before playback and simplify the touch-device title reveal to avoid flicker.
