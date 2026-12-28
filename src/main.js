@@ -141,7 +141,7 @@ function setRenderer(name){if($('#rendererName').textContent!==name){$('#rendere
 async function boot(){
  $('#notice').textContent='Loading Babylon.js…';
  try{
-  try{const B=await loadBabylon();renderer=new BabylonRenderer($('#scene'),B);$('#notice').textContent='Loading rigged characters…';const loaded=await renderer.loadCharacters();setRenderer('BABYLON '+BABYLON_VERSION+' · '+(loaded?loaded+'/4 RIGS':'PRIMITIVE FALLBACK'));}
+  try{const B=await loadBabylon();renderer=new BabylonRenderer($('#scene'),B);$('#notice').textContent='Loading rigged characters…';const loaded=await renderer.loadCharacters();setRenderer('BABYLON '+BABYLON_VERSION+' · '+(loaded?loaded+'/'+renderer.characters.total+' RIGS':'PRIMITIVE FALLBACK'));}
   catch(error){console.warn('Babylon startup failed',error);renderer?.dispose?.();try{renderer=new Renderer(freshCanvas());setRenderer('LEGACY WEBGL');}catch(error){renderer=new SoftwareRenderer(freshCanvas());setRenderer('LEGACY CANVAS');}}
   $('#notice').textContent='';ready=true;reset();menuDirty=true;requestAnimationFrame(frame);return true;
  }catch(error){$('#notice').textContent='Unable to start 3D: '+error.message;$('#notice').classList.add('error');return false;}

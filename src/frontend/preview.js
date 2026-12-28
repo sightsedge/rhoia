@@ -34,6 +34,7 @@ export function menuScene(screen, config, pool = new Map()) {
     const key = JSON.stringify([role, overrides, roles.slice(0, i).filter(r => r === role).length]);
     if (!pool.has(key)) pool.set(key, {
       arenaPreview: true,
+      id: i,
       role,
       ...kit,
       phase: 0,
@@ -62,13 +63,15 @@ function sceneFor(actors, screen, config) {
     draw(renderer, time) {
       const aspect =
         renderer.canvas.clientWidth / Math.max(1, renderer.canvas.clientHeight);
-      const spacing = actors.length > 4 ? 1.22 : 1.08;
-      const span = Math.max(3.88, (actors.length * (spacing + 0.14)) / (0.39 * aspect));
+      const hasStandard = actors.some(actor => actor.attachments.some(a => a.kind === 'standard'));
+      const spacing = actors.length > 4 || hasStandard ? 1.22 : 1.08;
+      // Keep the 4.5 m mast in frame and the bases above the caption.
+      const span = Math.max(hasStandard ? 8.45 : 3.88, (actors.length * (spacing + 0.14)) / (0.39 * aspect));
       const offset = -0.228 * span * aspect;
       const frame = actors.length
         ? {
             eye: [offset, 1.25, span * 1.65],
-            target: [offset, span * 0.11, 0],
+            target: [offset, span * 0.10, 0],
             fov: 0.59,
           }
         : arena

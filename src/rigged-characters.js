@@ -1,3 +1,5 @@
+import {createZentianAnimator} from './zentian-motion.js';
+import {loadLivery,dressZentian} from './zentian-livery.js';
 import {EQUIPMENT} from './infantry-visuals.js';
 import {martialQuaternion} from './martial-motion.js';
 import {manifestationMeshHidden} from './manifestation.js';
@@ -34,33 +36,42 @@ export class RiggedCharacters{
    const response=await timeout(fetch(new URL('manifest.json',assetBase)),12000);
    if(!response.ok)throw Error('Character manifest '+response.status);
    const manifest=await response.json();
+   this.total=Object.keys(manifest).length;
+   const livery=timeout(loadLivery(B,this.scene,assetBase),12000)
+    .catch(error=>{this.errors.push('Livery: '+error.message);return null;});
    await Promise.all(Object.entries(manifest).map(async([name,spec])=>{
     let container;
     try{
-     container=await timeout(B.SceneLoader.LoadAssetContainerAsync(assetBase.href,spec.file,this.scene),18000);
+     const file=new URL(spec.file,assetBase);
+     container=await timeout(B.SceneLoader.LoadAssetContainerAsync(new URL('.',file).href,file.pathname.split('/').at(-1),this.scene),18000);
      const required=spec.animationSet?spec.clips:REQUIRED;
      if(!container.skeletons?.length||!required.every(clip=>container.animationGroups?.some(a=>nameMatches(a.name,clip))))throw Error('Missing skeleton or required clips');
      this.assets.set(name,{container,spec});
     }catch(error){container?.dispose?.();this.errors.push(name+': '+error.message);console.warn('Character asset unavailable',name,error);}
    }));
+   this.livery=await livery;
   }catch(error){this.errors.push(error.message);console.warn('Rigged characters unavailable',error);}
   return this.assets.size;
  }
  begin(){for(const i of this.instances.values())i.seen=false;}
  create(actor,role){
   const style=CHARACTER_ROLES[role];if(!style||this.failedActors.has(actor))return null;
-  const model=(role==='almar'?[style.model]:[style.model,style.fallback]).find(m=>m&&this.assets.has(m)&&!this.failedModels.has(role+':'+m)),asset=this.assets.get(model);if(!asset)return null;
+  const mismatch=style.weapon&&actor.weaponVisual&&actor.weaponVisual!==style.weapon;
+  const candidates=role==='almar'?[style.model]:mismatch?[style.fallback]:[style.model,style.fallback];
+  const model=candidates.find(m=>m&&this.assets.has(m)&&!this.failedModels.has(role+':'+m)),asset=this.assets.get(model);if(!asset)return null;
   const B=this.B,prefix='rig:'+role+':'+(++this.serial)+'|';let entry,root;
   try{
-   // Use actual mesh clones, not GPU instances, so each actor owns its skeleton.
-   entry=asset.container.instantiateModelsToScene(name=>prefix+name,true,{doNotInstantiate:true});
+   // Every actor needs its own skeleton. Ordinary infantry can share the
+   // imported atlas materials, with private copies only for custom colours.
+   const zentian=asset.spec.animationSet==='Zentian';
+   entry=asset.container.instantiateModelsToScene(name=>prefix+name,!zentian,{doNotInstantiate:true});
    root=new B.TransformNode(prefix+'world',this.scene);
    for(const node of entry.rootNodes)node.parent=root;
    let scale=style.height/asset.spec.height;root.scaling.setAll(scale);
    const groups=new Map();
    for(const name of asset.spec.clips){const group=entry.animationGroups.find(a=>nameMatches(a.name,name));if(group){group.stop();groups.set(name,group);}}
-   if(!groups.has('Idle')||!entry.skeletons.length)throw Error('Could not clone character rig');
-   const authored=role==='almar'&&!!asset.spec.animationSet;
+   if(!groups.has(asset.spec.ready||'Idle')||!entry.skeletons.length)throw Error('Could not clone character rig');
+   const authored=zentian||role==='almar'&&!!asset.spec.animationSet;
    const materials=new Set();
    // Linked glTF joint nodes drive the skin and any rigid head accessories.
    const headBone=!authored&&entry.skeletons.flatMap(s=>s.bones).find(b=>b.name.split('|').at(-1).toLowerCase()==='head');
@@ -71,15 +82,16 @@ export class RiggedCharacters{
    for(const mesh of root.getChildMeshes(false)){
     mesh.isPickable=false;
     // Skinned bounds from the rest pose can become stale in procedural
-    // poses. Keep Almar's skin submitted; hidden weapon meshes stay disabled.
-    if(role==='almar'&&mesh.skeleton)mesh.alwaysSelectAsActiveMesh=true;
+    // poses. Keep authored skins submitted while respecting hidden meshes.
+    if(authored&&mesh.skeleton)mesh.alwaysSelectAsActiveMesh=true;
     const name=mesh.name;
     if(manifestationMeshHidden(role,model,name)||EQUIPMENT[actor.weaponVisual]?.replaceWeapon&&/1H_Sword|2H_Axe|Dagger/i.test(name))mesh.setEnabled(false);
     if(name.includes('Knight_Helmet')||name.includes('Barbarian_Hat'))mesh.setEnabled(style.helmet);
     if(name.includes('_Cape'))mesh.setEnabled(style.cape);
-    if(mesh.material)materials.add(mesh.material);
+    if(mesh.material&&!zentian)materials.add(mesh.material);
    }
-   for(const mat of materials){
+   const uniform=zentian&&dressZentian(B,this.scene,root,actor,this.livery,materials);
+   if(!zentian)for(const mat of materials){
     if(authored){
      // The arena has no environment map. Return a little colour to the
      // shaded tunic and face, using the existing textures and cutout.
@@ -98,15 +110,17 @@ export class RiggedCharacters{
    }
    const item={role,model,asset,root,entry,groups,materials,scale,headNode,headRest,headScale:headRest?proportion.headScale:1,poseTracks,
     clip:null,key:null,since:0,lastTime:0,seen:true,blend:null,blendTime:0,gait:null,logicalGait:'',staggerStart:0,staggerLast:0,visualYaw:null};
-   item.anatomy=bindAnatomicalRig(B,root,entry,role);if(!item.anatomy){this.errors.push(role+': incomplete anatomical mapping');if(role==='almar')throw Error('Custom Almar requires mapped joints for Martial Form');}addPhysicsTracks(item);
+   item.anatomy=bindAnatomicalRig(B,root,entry,role);if(!item.anatomy){this.errors.push(role+': incomplete anatomical mapping');if(authored)throw Error('Custom rig requires mapped joints');}addPhysicsTracks(item);
    root.position.y=-asset.spec.minY*scale;item.groundReference=footHeight(item);item.physicsOwned=false;
-   if(authored)item.almar=createAlmarAnimator(B,item);
+   if(zentian)item.zentian=createZentianAnimator(B,item,uniform.bearer);
+   else if(authored)item.almar=createAlmarAnimator(B,item);
    this.instances.set(actor,item);return item;
   }catch(error){entry?.dispose?.();root?.dispose?.();this.errors.push(role+': '+error.message);this.failedModels.add(role+':'+model);console.warn('Rig clone unavailable',error);if(style.fallback&&model!==style.fallback)return this.create(actor,role);this.failedActors.add(actor);return null;}
  }
  draw(actor,role,state,time){
   const item=this.instances.get(actor)||this.create(actor,role);if(!item)return false;
   item.seen=true;
+  if(item.zentian)return item.zentian.draw(actor,state,time);
   if(item.almar)return item.almar.draw(actor,state,time);
   if(role==='almar'&&state.condition)state=playerCharacterState(actor,state.pose,state.condition,time);
   // The outgoing rendered pose is still intact here. Capture it only on a
@@ -190,7 +204,7 @@ export class RiggedCharacters{
   return true;
  }
  headHeight(actor){const item=this.instances.get(actor);return item?CHARACTER_ROLES[item.role].height:undefined;}
- status(actor){const item=this.instances.get(actor);return this.assets.size+'/4 RIGS · '+(item?.model==='Almar'?'ALMAR CUSTOM':item?'ALMAR FALLBACK':'PRIMITIVE ALMAR')+' · '+(item?.anatomy?'ANATOMY OK':'PHYSICS PROXY');}
+ status(actor){const item=this.instances.get(actor);return this.assets.size+'/'+this.total+' RIGS · '+(item?.model==='Almar'?'ALMAR CUSTOM':item?'ALMAR FALLBACK':'PRIMITIVE ALMAR')+' · '+(item?.anatomy?'ANATOMY OK':'PHYSICS PROXY');}
  end(){
   for(const [actor,item] of this.instances)if(!item.seen){
    if(actor.arenaPreview)item.root.setEnabled(false);
@@ -206,7 +220,7 @@ export class RiggedCharacters{
   // The cloned entry owns its animation groups, skeletons and meshes. The
   // material clones are kept separate from shared atlas textures.
   item.entry.dispose();item.root.dispose();
-  for(const mat of item.materials)mat.dispose(false,false);
+  for(const mat of item.materials)mat.dispose(false,!!item.zentian);
  }
- dispose(){for(const item of this.instances.values())this.disposeInstance(item);this.instances.clear();for(const {container} of this.assets.values())container.dispose();this.assets.clear();}
+ dispose(){this.livery?.mask.dispose();for(const item of this.instances.values())this.disposeInstance(item);this.instances.clear();for(const {container} of this.assets.values())container.dispose();this.assets.clear();}
 }

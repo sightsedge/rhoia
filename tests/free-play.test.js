@@ -112,7 +112,7 @@ test('Arena entry prepares every lineup with reusable preview rigs', () => {
   };
   previews.warm(renderer);
   const ready = new Set(frame);
-  assert.equal(ready.size, 9);
+  assert.equal(ready.size, 10);
   for (const [id, { types }] of Object.entries(ENCOUNTERS)) {
     previews.encounter(id).draw(renderer, 1);
     assert.deepEqual(frame.map(actor => actor.type), types);

@@ -8,10 +8,10 @@ export const ENEMY_TYPES={
 };
 // Distances are metres and all durations are simulation seconds.
 const foot=ENEMY_TYPES.swordsman;
-ENEMY_TYPES.pikeman={...foot,label:'Pikeman',weapon:'pike',hp:15,visual:'swordsman',
+ENEMY_TYPES.pikeman={...foot,label:'Pikeman',weapon:'pike',hp:15,
  locomotion:{...foot.locomotion,maxSpeed:3.1},
  regular:{windup:.69,reach:3,range:3.28,shape:'line',width:.34,damage:17,stagger:.23},recovery:.94};
-ENEMY_TYPES.gunner={...foot,label:'Gunner',weapon:'gun',hp:12,visual:'swordsman',
+ENEMY_TYPES.gunner={...foot,label:'Gunner',weapon:'gun',hp:12,
  locomotion:{...foot.locomotion,maxSpeed:3.05},
  regular:{windup:.85,reach:9.2,range:10,shape:'line',width:.12,damage:22,stagger:.24},recovery:.33};
 const weapon=(profile,options)=>({
@@ -23,18 +23,23 @@ export const WEAPONS={
  heavy:weapon(ENEMY_TYPES.vanguard,{special:ENEMY_TYPES.vanguard.special}),
  skirmish:weapon(ENEMY_TYPES.skirmisher,{special:ENEMY_TYPES.skirmisher.special}),
  pike:weapon(ENEMY_TYPES.pikeman,{min:1.45,preferred:2.56,execution:.16}),
- gun:weapon(ENEMY_TYPES.gunner,{min:3.25,preferred:7,ready:.42,execution:.09,reload:2.6})
+ gun:weapon(ENEMY_TYPES.gunner,{min:3.25,preferred:7,ready:.42,execution:.09,reload:3.6})
 };
 export function enemyType(e){return ENEMY_TYPES[e?.type]||foot;}
 export function loadout(e){return e.loadout||WEAPONS[e.weapon||enemyType(e).weapon];}
+const armed={sword:'swordsman',pike:'pikeman',gun:'gunner'};
 export function unitConfig(type,overrides={}){
  const spec=enemyType({type}),classification=overrides.classification??spec.classification;
  const weapon=overrides.weapon??spec.weapon,defaults=WEAPONS[weapon],tune=overrides.tuning;
  const kit=tune?{...defaults,...tune,regular:{...defaults.regular,...tune.regular},
   special:tune.special?{...defaults.special,...tune.special}:
    tune.special===undefined?defaults.special:null}:defaults;
+ // The three field kits carry their weapons. An explicit visual override
+ // still selects another body, independently of loadout and permissions.
+ const fieldKit=armed[spec.weapon]===type;
+ const visual=fieldKit?armed[overrides.weaponVisual??weapon]:spec.visual;
  return {type,faction:'unassigned',allegiance:'opposition',attachments:[],permissions:{},
-  visual:spec.visual||type,weaponVisual:weapon,classification,weapon,courage:.5,
+  visual:visual||type,weaponVisual:weapon,classification,weapon,courage:.5,
   ...overrides,loadout:kit,arnaga:endowedClass(classification)};
 }
 export function conventionalAttack(e){
@@ -55,7 +60,8 @@ export const ENCOUNTERS={
  proving:{label:'The Proving Grounds',description:'4 archetypes · reactive props',types:['swordsman','vanguard','skirmisher','practitioner']},
  pike:{label:'Pike Drill',description:'1 Pikeman',types:['pikeman'],positions:[[0,5]]},
  gun:{label:'Firing Drill',description:'1 Gunner',types:['gunner'],positions:[[0,7]]},
- infantry:{label:'Infantry Drill',description:'2 Swordsmen · Pikeman · Gunner',
+ infantry:{label:'Infantry Drill',description:'2 Swordsmen · Pikeman · Gunner · 1 standard',
+  units:{0:{attachments:[{kind:'standard'}]}},
   types:['swordsman','swordsman','pikeman','gunner'],positions:[[-2,4.8],[2,4.8],[0,5.7],[3.4,7]]},
  instinct:{label:'Instinct · Test',description:'Three infantry · Vanguard · Practitioner · 1 ally',
   types:['swordsman','pikeman','gunner','vanguard','practitioner','swordsman'],

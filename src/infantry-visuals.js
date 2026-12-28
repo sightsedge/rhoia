@@ -1,5 +1,4 @@
-// Temporary equipment drawn against the live rig. A replacement visual
-// kit can supply its own mesh sockets and clips without changing an attack.
+// Fallback equipment for legacy rendering and rigs without baked weapons.
 import {M} from './geometry.js';
 import {obj} from './world.js';
 import {hostileToPlayer} from './combatants.js';
@@ -22,8 +21,10 @@ export const EQUIPMENT={
   for(const z of [.08,.58,1.08])part('cyl',0,.088,z,.11,.067,.11,'#d8b56f',0,Math.PI/2);
  }}
 };
-export function drawEquipment(r,e){
+export function drawEquipment(r,e,integrated=false){
  if(e.hp<=0||e.physics?.points)return;
+ if(!hostileToPlayer(e))r.draw(obj('disc',e.x,.066,e.z,.98,.016,.83,'#448e92',e.yaw));
+ if(integrated)return;
  const kit=EQUIPMENT[e.weaponVisual],yaw=e.yaw;
  if(kit){
   const attack=e.committedAttack??loadout(e).regular,gun=e.weaponVisual==='gun';
@@ -36,11 +37,12 @@ export function drawEquipment(r,e){
   const thrust=gun?0:aim*.24;
   kit.draw(r,M.trs(x+Math.sin(yaw)*thrust,y,z+Math.cos(yaw)*thrust,1,1,1,yaw,pitch),e);
  }
- if(!hostileToPlayer(e))r.draw(obj('disc',e.x,.066,e.z,.98,.016,.83,'#448e92',yaw));
  for(const attachment of e.attachments||[]){
   if(attachment.kind!=='standard')continue;
   const root=M.trs(e.x,0,e.z,1,1,1,yaw);
-  r.draw(obj('cyl',0,1.68,-.3,.045,2.16,.045,'#916739'),root);
-  r.draw(obj('cube',.26,2.42,-.3,.51,.57,.028,attachment.color||'#994b36'),root);
+  r.draw(obj('cyl',0,2.68,-.3,.045,3.42,.045,'#916739'),root);
+  r.draw(obj('cone',0,4.39,-.3,.12,.18,.12,'#c89650'),root);
+  r.draw(obj('cube',.46,4.22,-.3,1.15,.038,.038,'#916739'),root);
+  r.draw(obj('cube',.52,3.01,-.3,.865,2.31,.022,attachment.field||attachment.color||'#cdbb9b'),root);
  }
 }

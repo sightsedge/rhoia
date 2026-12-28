@@ -22,7 +22,7 @@ function frameRotation(initial,points,key){
  const angle=Math.atan2(dot(axis,cross(u,v)),dot(u,v)),twist=[...mul(axis,Math.sin(angle/2)),Math.cos(angle/2)];
  return unitQ(qmul(twist,base));
 }
-function worldTransform(B,node){
+export function worldTransform(B,node){
  const m=node.computeWorldMatrix(true),s=new B.Vector3(),q=new B.Quaternion(),p=new B.Vector3();m.decompose(s,q,p);return {p:v3(p),q:quat(q),s:v3(s)};
 }
 export function bindAnatomicalRig(B,root,entry,role){
@@ -46,7 +46,7 @@ export function captureRigPose(B,item,actor){
  actor.rigPose={x:actor.x,z:actor.z,points};
  rig.reference={points,rotations};
 }
-function setWorld(B,node,p,q){
+export function setWorld(B,node,p,q){
  const parent=node.parent;
  if(parent?.computeWorldMatrix){
   const m=parent.computeWorldMatrix(true),invM=m.clone();invM.invert();

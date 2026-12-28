@@ -47,7 +47,7 @@ test('classification bounds each reaction independently of affiliation, visual k
   e.permissions={focus:false,stagger:false};assert.ok(!canLock(e)&&!permits(e,'reflex')&&!permits(e,'stagger'));
   assert.equal(permits(e,'parry'),!!e.v);
  }
- assert.equal(loadout({type:'gunner'}).reload,2.6);
+ assert.equal(loadout({type:'gunner'}).reload,3.6);
 });
 test('Focus excludes ordinary infantry and allies, including allied officers',()=>{
  const [s,p,g,v,m,ally]=start('instinct');
@@ -168,7 +168,7 @@ test('gunners ready, commit, fire once, recover, reload, then raise their weapon
  tick(.73);assert.equal(c.v.strain,22);assert.ok(c.tracers.length);assert.equal(e.mode,'execution');
  tick(.2);assert.equal(e.mode,'recovery');
  tick(.3);assert.equal(e.mode,'reload');assert.ok(e.reload>2);
- tick(2.45);assert.equal(e.attackCount,1);tick(.8);assert.equal(e.attackCount,2);assert.equal(e.mode,'windup');
+ tick(3.45);assert.equal(e.attackCount,1);tick(.8);assert.equal(e.attackCount,2);assert.equal(e.mode,'windup');
 });
 test('a last-moment sidestep can evade the committed shot or thrust',()=>{
  for(const type of ['gun','pike']){
@@ -176,7 +176,7 @@ test('a last-moment sidestep can evade the committed shot or thrust',()=>{
   windup(e,.1);tick(.05);player.x=1.1;tick(.07);
   assert.equal(c.v.strain,0);assert.ok(Math.abs(e.attackDir.x)<1e-6);
   assert.equal(e.mode,'execution');
-  if(type==='gun')assert.ok(c.tracers.length);
+  if(type==='gun'){assert.ok(c.tracers.length);assert.equal(e.reload,3.6);}
  }
 });
 test('fire checks the first body, hard cover and a friendly stepping into the lane late',()=>{

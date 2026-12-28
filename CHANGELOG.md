@@ -1,5 +1,11 @@
 # RHOIA changelog
 
+## 0.0.13b.2.2 — Ranks
+
+- Equip the three infantry roles with the Zentian formation models in Arena previews and battle. They use drawn weapons and ready stances. The Vanguard, Practitioner and Skirmisher keep their current models.
+- Give the first swordsman in Infantry Drill a back-mounted standard. The attachment fits all three kits and falls independently of the bearer. Only the cloth takes the allied uniform colour.
+- Match sword and pike contact to the committed strike. Align gunfire with the muzzle on frame 6 and lengthen the gameplay reload from 2.60 to 3.60 seconds. Loading continues during movement and pauses when interrupted.
+
 ## 0.0.13b.2.1 — Poise
 
 After an enemy hit staggers Almar, he resists further hit stagger for 1.2 seconds from the moment he regains control. All attackers share that window. Hits still deal damage and cannot extend the window. Tap Attack during stagger to queue one strike or hold to chain.

@@ -1,4 +1,20 @@
-# Provisional character assets
+# Character assets
+
+## Zentian infantry
+
+These are the project's Zentian Standard kit formation exports (LOD1), in metres, with +Y up and +Z forward. Bind height is 1.77 m. They retain the repaired rear cuirass and carry a sword, pike or arquebus. Their drawn-weapon stances replace a relaxed idle.
+
+| Model | Body and weapon triangles | Clips | Opening stance |
+| --- | ---: | ---: | --- |
+| Swordsman | 4,070 | 17 | Ready_A |
+| Pikeman | 4,036 | 18 | Ready |
+| Gunner | 4,053 | 18 | Ready |
+
+The optional 168-triangle standard attaches at `SOCKET_Standard`. Its pole reaches about 4.5 m above the floor and the 2.31 m linen hangs from the crossbar. The banner releases on frame 4 of a fall, as do the pike and gun. The sword releases on frame 6. The body follows the live ragdoll solver.
+
+Keep the three GLBs and six shared maps together in `Zentian/`. To rebuild, install `sharp` for offline packing and run `node tools/zentian/pack.mjs /path/to/Standard/Mobile` from the repository root with the extracted Zentian Standard kit. The packing step combines the common armour with three 64-pixel weapon strips and adjusts the UVs. It leaves joint transforms and animation keys intact. Run `node --test tests/zentian.test.js` to check the game copies against combat timing.
+
+## Provisional KayKit characters
 
 KayKit – Character Pack: Adventurers by Kay Lousberg. CC0 1.0 Universal.
 

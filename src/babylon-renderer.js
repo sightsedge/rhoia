@@ -50,6 +50,7 @@ export class BabylonRenderer {
   }
   async loadCharacters(){return this.characters.load();}
   drawCharacter(actor,role,state,time){return this.characters.draw(actor,role,state,time);}
+  integratedEquipment(actor){return !!this.characters.instances.get(actor)?.zentian;}
   characterHeight(actor){return this.characters.headHeight(actor);}
   characterStatus(actor){return this.characters.status(actor)+' · '+(this.effects.failed?'FX OFF':'WORLD FX');}
   begin(cam){

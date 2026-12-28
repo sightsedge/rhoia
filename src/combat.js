@@ -185,6 +185,7 @@ function damageEnemy(e,packet,stagger,attacker=player){
  e.flash=.18;
  const duration=stagger*enemyType(e).stagger;
  if(e.hp===0||staggerAllowed(e,duration)){
+  e.hitFrom=directionTo(e,attacker);
   if(e.hp===0)e.pin=null;
   stopStrike(e);e.stagger=Math.max(e.stagger,duration);
   if(e.pin)e.mode='pinned';
@@ -685,7 +686,7 @@ function executeStrike(e,attack){
    stopStrike(e);e.attackCD=.25;
    return;
   }
-  combat.tracers.push({x:e.x,z:e.z,endX:shot.x,endZ:shot.z,life:.14});
+  combat.tracers.push({x:e.x,z:e.z,yaw:e.yaw,visual:e.visual,endX:shot.x,endZ:shot.z,life:.14});
   e.reload=loadout(e).reload;
   if(shot.body)hitByUnit(e,shot.body,attack);
  }else{
@@ -836,7 +837,8 @@ function updateEnemies(dt,slowOnly=false){
   }
   if(e.reload>0){
    e.mode='reload';e.reload=Math.max(0,e.reload-dt);
-   if(e.reload<=1e-8){e.reload=0;stopStrike(e);}
+   // Loading may overlap footwork, never the next ready or attack window.
+   if(e.reload<=1e-8){e.reload=0;stopStrike(e);continue;}
   }
   if(e.mode==='parry'||e.mode==='counter'){
    stopEnemy(e,dt,false);e.timer-=dt;
@@ -953,7 +955,9 @@ export function updateCombat(dt,input={x:0,y:0}){
   let remaining=ticking&&a?.id==='attack'?(a.hit?a.duration:a.windup)-a.t:Infinity;
   // Simulation events keep their clocks independently of perception ticks.
   if(ticking&&combat.grace<=0)for(const e of combat.enemies){
-   if(e.hp>0&&e.timer>1e-8&&!e.pin&&!locked(e)&&!e.stagger&&['windup','execution','recovery'].includes(e.mode))remaining=Math.min(remaining,e.timer);
+   if(e.hp<=0||e.pin||locked(e)||e.stagger)continue;
+   if(e.timer>1e-8&&['windup','execution','recovery'].includes(e.mode))remaining=Math.min(remaining,e.timer);
+   else if(e.reload>1e-8&&e.mode!=='dodge')remaining=Math.min(remaining,e.reload);
   }
   const slice=remaining>1e-8?Math.min(dt,remaining):dt;
   updateCombatSlice(slice,input);dt-=slice;
@@ -1131,7 +1135,7 @@ function drawArchetype(r,e){
 export function drawEnemies(r,time,actors=combat.enemies){
  for(const e of actors){
   const rigged=r.drawCharacter?.(e,e.visual||e.type||'swordsman',enemyCharacterState(e,time),time);
-  drawEquipment(r,e);
+  drawEquipment(r,e,rigged&&r.integratedEquipment?.(e));
   if(rigged){if(e.hp>0)r.draw(obj('disc',e.x,.045,e.z,e.type==='vanguard'?1.12:.79,.022,e.type==='vanguard'?.91:.67,'#2b2724'));continue;}
   if(e.physics?.points){drawPhysicsProxy(r,e,e.type||'swordsman');continue;}
   if(e.hp<=0)continue;if(e.pin&&drawPinnedProxy(r,e,e.type||'swordsman'))continue;if(e.type&&e.type!=='swordsman'){drawArchetype(r,e);continue;}
@@ -1142,6 +1146,7 @@ export function drawEnemies(r,time,actors=combat.enemies){
   r.draw(obj('sphere',e.x,1.15+bob,e.z,.40,.43,.4,'#aa8a70'));
   r.draw(obj('cube',e.x,1.29+bob,e.z,.43,.22,.42,'#55443e',e.yaw));
   for(const s of [-1,1]){const x=e.x+Math.cos(e.yaw)*s*.18+e.stepX*stride*s*.16,z=e.z-Math.sin(e.yaw)*s*.18+e.stepZ*stride*s*.16,forward=e.stepX*Math.sin(e.yaw)+e.stepZ*Math.cos(e.yaw),sideways=e.stepX*Math.cos(e.yaw)-e.stepZ*Math.sin(e.yaw);r.draw(obj('cube',x,.24+Math.max(0,stride*s)*.06,z,.19,.43,.22,'#443c38',e.yaw,stride*s*.32*forward,stride*s*.24*sideways));}
+  if(e.weaponVisual==='pike'||e.weaponVisual==='gun')continue;
   const raised=['guard','windup','commit'].includes(e.mode);r.draw(obj('cube',e.x+Math.cos(e.yaw)*.36+Math.sin(e.yaw)*.19,.82+(raised?.14:0),e.z-Math.sin(e.yaw)*.36+Math.cos(e.yaw)*.19,.09,.7,.12,'#b6ada1',e.yaw+(wind?-.9*wind:follow?1.05*follow:0),raised?.9+wind*.6:follow?1.35:.35));
  }
 }

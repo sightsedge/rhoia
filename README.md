@@ -1,7 +1,7 @@
 # RHOIA
 Mobile-first action RPG prototype by Sight's Edge.
 
-Current development build **0.0.13b.2.1 — Poise**, part of **0.0.13 — The Theatre of War**
+Current development build **0.0.13b.2.2 — Ranks**, part of **0.0.13 — The Theatre of War**
 
 In landscape, Tap to Begin requests fullscreen and starts *The Weight of Knowledge*. If fullscreen is unavailable, play continues in the browser window. Tap during the studio splash or title reveal to finish it early. Tap again to enter. Reduced motion skips the opening animation.
 
@@ -14,6 +14,12 @@ Pair Almar with either the original stone arena or The Proving Grounds and any r
 Pause freezes the encounter while browsing Controls, Settings and Debug. Controls shows Almar’s attack chain, skills, movement and recovery. Both Settings screens share the same controls. Debug holds the active renderer, frame rate, fullscreen, encounter picker and restart. Start Encounter loads a preset with its default layout. Restart keeps the current lineup and arena. The Proving Grounds also enables collider and Discharge tools.
 
 The identity artwork, SES V4, Cinzel, menu effects and a browser-compatible MP3 of the supplied theme are under `assets/identity/`. The existing engine and loader use their original CDNs. The menu and combat share one renderer and use separate actors. The menu suspends simulation and releases gameplay input. The frontend emits `arnaga:launch` with `{character, arena, encounter}` IDs after a successful handoff.
+
+## 0.0.13b.2.2 — Ranks
+
+Choose **The Arena → Almar → either battleground → Infantry Drill** to see the Zentian swordsmen, pikeman and gunner. The first swordsman carries a long, blank standard on his back. It can go on any of the three kits. The bearer still uses his own weapon, permissions and hit volume.
+
+**Firing Drill** isolates the gunner. Watch for the muzzle flash, recoil and two ramrod strokes. The reload takes 3.60 seconds after recovery. A gunner can back away while loading. Interrupting him suspends the reload and leaves the weapon empty. With a clear lane, successive shots land about 5.3 seconds apart.
 
 ## 0.0.13b.2.1 — Poise
 
@@ -49,7 +55,9 @@ Landscape only: portrait and backgrounding pause gameplay; landscape resumes unl
 - src/enemy-types.js defines weapon profiles, units and Free Play lineups
 - src/enemy-tactics.js handles local perception, fear, movement decisions and spacing
 - src/weapon-contact.js resolves the first obstruction in a committed shot
-- src/infantry-visuals.js attaches temporary weapons and optional standards
+- src/zentian-motion.js samples battle stances, movement, weapon actions and equipment drops
+- src/zentian-livery.js applies cloth dyes and optional standard designs
+- src/infantry-visuals.js draws ally markers and fallback equipment
 - src/voice.js: temporary browser speech synthesis
 - src/skill-input.js handles Attack, Refocus and skill gestures
 - src/target-input.js distinguishes taps on projected opponents from joystick and camera drags
