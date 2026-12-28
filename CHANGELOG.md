@@ -1,5 +1,11 @@
 # RHOIA changelog
 
+## 0.0.13b.2.1 — Poise
+
+After an enemy hit staggers Almar, he resists further hit stagger for 1.2 seconds from the moment he regains control. All attackers share that window. Hits still deal damage and cannot extend the window. Tap Attack during stagger to queue one strike or hold to chain.
+
+Conventional weapons can interrupt wind-up and Recovery. During BAP only Arnaga practitioners can stagger Almar with a strike. Clash, parry, forced movement, Discharge and Collapse retain priority.
+
 ## 0.0.13b.2 — Instinct
 
 - Add Swordsmen, Pikemen and Gunners to the individual infantry rules. The Vanguard is a conventional officer and the Practitioner is an Arnaga-endowed officer. The Exemplar profile is available for future opponents.

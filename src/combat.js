@@ -54,7 +54,7 @@ function spawnEncounter(){
  combat.grace=1.8;
 }
 export function resetCombat(encounter='baseline',arena=encounter){
- player.staggerUntil=0;player.baRadius=ALMAR_BA_RADIUS;player.manifestationHand=null;player.physics=null;player.rigPose=null;player.attackLock=0;player.recoil=null;player.pendingDischarge=null;
+ player.staggerUntil=0;player.poisePending=false;player.baRadius=ALMAR_BA_RADIUS;player.manifestationHand=null;player.physics=null;player.rigPose=null;player.attackLock=0;player.recoil=null;player.pendingDischarge=null;
  Object.assign(combat,{reaction:null,encounter:Object.hasOwn(ENCOUNTERS,encounter)?encounter:'baseline',v:newVitals(100),cooldowns:Object.fromEntries(Object.keys(PLAYER_SKILLS).map(k=>[k,0])),action:null,witness:null,witnessEnd:null,baRecovery:null,attackHeld:false,fan:null,enemies:[],javelins:[],stayImpact:null,manifestationFade:null,effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,playerStagger:0,combo:0,comboTimer:0,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,recovery:null,reflexTrail:null,hpReveal:0,tracers:[],observations:[],eventId:0,friendlyFire:INSTINCT.friendlyFire});Object.assign(combat,{selectedTarget:null,clock:0,riposte:null,riposteUntil:0,buffer:null,contacts:[]});combat.arena=arena==='proving'?'proving':'baseline';resetProps(combat.arena);spawnEncounter();
 }
 function message(s){combat.message=s;combat.messageTime=1.7;}
@@ -135,7 +135,9 @@ export function available(id){
 export function canBuffer(id){if(combat.witness){const w=combat.witness,a=combat.action;return (id==='attack'||id==='dominance')&&!w.queued&&w.remaining>1e-8&&(w.phase==='activation'||a?.id==='dominance'&&a.t+1e-8>=a.windup+a.spec.sweep);}
  if(id==='witness'||id==='dominance'||!PLAYER_SKILLS[id]||id==='focus'||id==='stay'&&!stayPreview().target)return false;
  const a=combat.action;
- if(!a||combat.v.dead||combat.reflex||combat.recovery||locked(player)||combat.playerStagger>0||player.pendingDischarge)return false;
+ if(combat.v.dead||combat.reflex||combat.recovery||locked(player)||player.pendingDischarge)return false;
+ if(combat.playerStagger>0)return id==='attack'&&!combat.v.collapsed;
+ if(!a)return false;
  if(id==='attack'&&a.id==='attack')return !combat.v.collapsed;
  return a.hit&&a.duration-a.t<=ENGAGEMENT.buffer&&!(combat.cooldowns[id]>ENGAGEMENT.buffer)&&(!combat.v.collapsed||!(id==='attack'?almarAttackSpec(nextAttackStage()):SKILLS[id])?.strain);
 }
@@ -148,8 +150,9 @@ export function requestCast(id,dir,input={x:0,y:0}){
  if(cast(id,dir,input,target))return true;
  if(!canBuffer(id))return false;
  // A tap owns one following BAP. Never expire it halfway through a wind-up.
- const chain=id==='attack'&&combat.action.id==='attack';
- combat.buffer={id,dir,target,input:{...input},expires:chain?Infinity:combat.clock+ENGAGEMENT.buffer+.06};
+ const afterStagger=id==='attack'&&combat.playerStagger>0;
+ const chain=id==='attack'&&combat.action?.id==='attack';
+ combat.buffer={id,dir,target,input:{...input},afterStagger,expires:chain||afterStagger?Infinity:combat.clock+ENGAGEMENT.buffer+.06};
  return true;
 }
 export function pressAttack(input){
@@ -164,7 +167,11 @@ function effect(id,x,z,dir,stage=0){combat.effects.push({id,x,z,dir,stage,life:.
 function damageText(target,kind,amount){if(amount>0)combat.texts.push({target,kind,value:String(Math.floor(amount)),life:.75,color:kind==='strain'?'#e5c58a':'#e99a8b'});}
 function staggerAllowed(actor,duration){
  if(duration<=0||combat.clock+1e-8<(actor.staggerUntil??0))return false;
- actor.staggerUntil=combat.clock+duration+(actor.staggerResistance??INSTINCT.staggerWindow);
+ if(actor===player){
+  // Start the shared window only once control returns, including overlapping locks.
+  if(player.poisePending)return false;
+  player.poisePending=true;
+ }else actor.staggerUntil=combat.clock+duration+(actor.staggerResistance??INSTINCT.staggerWindow);
  return true;
 }
 function damageEnemy(e,packet,stagger,attacker=player){
@@ -476,7 +483,8 @@ function hitPlayer(packet,e,stagger=INSTINCT.staggerDuration){
  if(combat.witness){const v=combat.v,amount=Math.min(v.hp,packet.hp*WITNESS.damageScale);directHP(v,amount);combat.hpReveal=3;damageText(player,'hp',amount);if(v.dead){combat.witness=null;combat.action=null;combat.buffer=null;player.vx=player.vz=0;startDeath(player,'almar',directionTo(e,player));message('ALMAR HAS FALLEN');}return;}
  const v=combat.v,was=v.collapsed,result=receiveDamage(v,packet),levels=result.levels;if(result.amount<=0)return;if(was)combat.hpReveal=3;
  const focusing=combat.action?.id==='focus';
- const interrupt=staggerAllowed(player,stagger);
+ const committed=combat.action?.id==='attack'&&combat.action.phase==='bap';
+ const interrupt=(!committed||!!e.v)&&staggerAllowed(player,stagger);
  // A conventional cut still hits the Arnaga defence. A hit alone
  // neither stops a manifestation nor grants immunity to the next hit.
  if(focusing){combat.refocusInterrupt=.45;message('REFOCUS INTERRUPTED');}
@@ -1049,7 +1057,12 @@ function updateCombatStep(dt,input){
  tickPresentation(dt);
  if(combat.witness){tickWitness(dt,input);if(combat.grace>0)combat.grace=Math.max(0,combat.grace-dt);else updateEnemies(dt);tickProps(dt);flushPending();if(!combat.cleared&&combat.enemies.every(e=>e.hp<=0||!hostileToPlayer(e))){combat.cleared=true;message('ENCOUNTER CLEARED');}return;}
  const a=combat.action;
- if(combat.recovery||physicsBusy(player)||combat.playerStagger>0||locked(player)&&a?.id!=='reflex'){if(a||combat.baRecovery){combat.action=null;resetCombo();}combat.buffer=null;combat.playerStagger=Math.max(0,combat.playerStagger-dt);player.vx=player.vz=0;}
+ if(combat.recovery||physicsBusy(player)||combat.playerStagger>0||locked(player)&&a?.id!=='reflex'){
+  if(a||combat.baRecovery){combat.action=null;resetCombo();}
+  if(!combat.buffer?.afterStagger||combat.recovery||locked(player))combat.buffer=null;
+  combat.playerStagger=Math.max(0,combat.playerStagger-dt);
+  player.vx=player.vz=0;
+ }
  else if(a){
   a.t+=dt;
   if(a.id==='dodge'){
@@ -1085,6 +1098,10 @@ function updateCombatStep(dt,input){
   updatePlayer(dt,{x:input.x*m,y:input.y*m});
  }
  flushPending();
+ if(player.poisePending&&!combat.v.dead&&!locked(player)&&combat.playerStagger<=0&&!combat.reflex&&!combat.recovery){
+  player.poisePending=false;
+  player.staggerUntil=combat.clock+INSTINCT.poiseWindow;
+ }
  if(!combat.action&&!locked(player)&&combat.playerStagger<=0&&!combat.reflex){
   const b=combat.buffer;
   if(b){combat.buffer=null;cast(b.id,b.dir,b.id==='attack'?input:b.input,b.target);}

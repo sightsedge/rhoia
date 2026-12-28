@@ -37,7 +37,7 @@ Almar pays once at BAP entry. Allies can absorb contact, stagger and move under 
 | Pikeman | 15 | 3.00 m | 0.69 s | 0.16 s | 0.94 s | 17 |
 | Gunner | 12 | 9.20 m | 0.85 s | 0.09 s | 0.33 s | 22 |
 
-These are regular attacks. A gunner requires 0.42 s of readiness and 2.60 s to reload. Pike thrusts and gunfire can stagger protected practitioners. After a stagger, the default 0.48 s resistance window suppresses another stagger while damage continues. An individual actor can override it with `staggerResistance`.
+These are regular attacks. A gunner requires 0.42 s of readiness and 2.60 s to reload. Pike thrusts and gunfire can stagger protected practitioners. NPCs retain their 0.48 s post-stagger window and can override it with `staggerResistance`.
 
 ## Unit and asset integration
 

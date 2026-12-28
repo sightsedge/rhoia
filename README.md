@@ -1,7 +1,7 @@
 # RHOIA
 Mobile-first action RPG prototype by Sight's Edge.
 
-Current development build **0.0.13b.2 — Instinct**, part of **0.0.13 — The Theatre of War**
+Current development build **0.0.13b.2.1 — Poise**, part of **0.0.13 — The Theatre of War**
 
 In landscape, Tap to Begin requests fullscreen and starts *The Weight of Knowledge*. If fullscreen is unavailable, play continues in the browser window. Tap during the studio splash or title reveal to finish it early. Tap again to enter. Reduced motion skips the opening animation.
 
@@ -14,6 +14,12 @@ Pair Almar with either the original stone arena or The Proving Grounds and any r
 Pause freezes the encounter while browsing Controls, Settings and Debug. Controls shows Almar’s attack chain, skills, movement and recovery. Both Settings screens share the same controls. Debug holds the active renderer, frame rate, fullscreen, encounter picker and restart. Start Encounter loads a preset with its default layout. Restart keeps the current lineup and arena. The Proving Grounds also enables collider and Discharge tools.
 
 The identity artwork, SES V4, Cinzel, menu effects and a browser-compatible MP3 of the supplied theme are under `assets/identity/`. The existing engine and loader use their original CDNs. The menu and combat share one renderer and use separate actors. The menu suspends simulation and releases gameplay input. The frontend emits `arnaga:launch` with `{character, arena, encounter}` IDs after a successful handoff.
+
+## 0.0.13b.2.1 — Poise
+
+After an enemy hit staggers Almar, he resists further hit stagger for 1.2 seconds from the moment he regains control. All attackers share that window. Hits still deal damage and cannot extend the window. Tap Attack during stagger to queue one strike or hold to chain.
+
+Conventional weapons can interrupt wind-up and Recovery. During BAP only Arnaga practitioners can stagger Almar with a strike. Clash, parry, forced movement, Discharge and Collapse retain priority.
 
 ## Instinct in Free Play
 
