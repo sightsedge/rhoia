@@ -14,6 +14,25 @@ The optional 168-triangle standard attaches at `SOCKET_Standard`. Its pole reach
 
 Keep the three GLBs and six shared maps together in `Zentian/`. To rebuild, install `sharp` for offline packing and run `node tools/zentian/pack.mjs /path/to/Standard/Mobile` from the repository root with the extracted Zentian Standard kit. The packing step combines the common armour with three 64-pixel weapon strips and adjusts the UVs. It leaves joint transforms and animation keys intact. Run `node --test tests/zentian.test.js` to check the game copies against combat timing.
 
+## Zentian officers
+
+The project's three LOD1 command models share a 1.917 m helmet height in bind pose. Their plumes extend above that height. Each GLB carries one skinned primitive, two drawn-weapon stances and 23 other actions, including eight directional dodges. The mantle and crest follow the imported animation. Handheld equipment releases 0.20 seconds into a fall.
+
+| Model | Triangles including equipment | Weapon actions |
+| --- | ---: | --- |
+| Vanguard | 5,782 | Chop, Slash, Thrust |
+| Halberdier | 5,785 | Hew, Sweep, Point |
+| Fusilier | 5,895 | Sabre_Cut, Sabre_Sweep, Pistol_Shot |
+
+Keep all four `Command*` texture files beside these GLBs. The 1024 × 1600 atlas preserves the Vanguard sword strip and appends a 64-pixel strip shared by the halberd, sabre, scabbard and pistol.
+
+Run the following from the repository root with the original short-sleeved Ranks swordsman already packed. Supply the three extracted Mobile directories in the order shown. The offline tool uses `sharp` and keeps the supplied kits intact. It restores the infantry sleeve geometry and skin UVs at officer scale, removes the two extra cloth cuffs and retains each weapon's grip, rig and keyframes.
+
+```sh
+node tools/zentian/pack-officers.mjs Vanguard/Mobile Halberdier/Mobile Fusilier/Mobile
+node --test tests/officers.test.js
+```
+
 ## Provisional KayKit characters
 
 KayKit – Character Pack: Adventurers by Kay Lousberg. CC0 1.0 Universal.

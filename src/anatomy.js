@@ -1,7 +1,7 @@
 // Stable anatomical contract. Native bone names/axes are an asset concern;
 // gameplay and physics use these semantic joint names, in world metres.
-export const BODY_MASS={almar:65,swordsman:85,pikeman:81,gunner:76,vanguard:120,skirmisher:58,practitioner:75};
-export const BODY_HEIGHT={almar:1.74,swordsman:1.80,pikeman:1.80,gunner:1.80,vanguard:2,skirmisher:1.65,practitioner:1.82};
+export const BODY_MASS={almar:65,swordsman:85,pikeman:81,gunner:76,vanguard:120,halberdier:120,fusilier:120,skirmisher:58,practitioner:75};
+export const BODY_HEIGHT={almar:1.74,swordsman:1.80,pikeman:1.80,gunner:1.80,vanguard:1.917,halberdier:1.917,fusilier:1.917,skirmisher:1.65,practitioner:1.82};
 export const ANATOMY={
  pelvis:['Pelvis','hips','mixamorig:Hips'],spine:['Spine','spine','mixamorig:Spine'],chest:['Chest','chest','mixamorig:Spine2'],head:['Head','head','mixamorig:Head'],
  shoulderL:['UpperArm_L','upperarm.l','mixamorig:LeftArm'],elbowL:['Forearm_L','lowerarm.l','mixamorig:LeftForeArm'],handL:['Hand_L','hand.l','mixamorig:LeftHand'],

@@ -1,4 +1,4 @@
-import {drawEquipment} from './infantry-visuals.js';
+import {drawEquipment,EQUIPMENT} from './infantry-visuals.js';
 import {traceShot} from './weapon-contact.js';
 import {ENGAGEMENT,engagementTarget,directionTo,RECOVERY,locked,lockRecovery,tickRecovery,swordContact,canParry,riposteSpec,facingEachOther,reachableTarget,lockableTarget} from './engagement.js';
 import {WITNESS,newWitness,extendWitness,dominanceSample,dominanceSamples,dominanceHit,witnessVisuals} from './witness.js';
@@ -42,7 +42,7 @@ export function createCombatant(type,id,x,z,overrides={}){
   attackCD:overrides.attackCD??INSTINCT.readiness,side:id%2?1:-1,walkPhase:0,walkBlend:0,
   speech:null,barkDelay:0,barks:0,special:false,lungeRemaining:0,stepX:0,stepZ:0,attackCount:0,
   fear:0,intent:'observe',thinkIn:(id*.618%1)*(config.thinkInterval??INSTINCT.think),lastThought:0,
-  opponent:null,plan:{intent:'observe'},ready:0,reload:0,near:[],visibleUnits:[]};
+  opponent:null,plan:{intent:'observe'},ready:0,reload:0,rounds:config.loadout.rounds??0,near:[],visibleUnits:[]};
 }
 function spawnEncounter(){
  const lineup=ENCOUNTERS[combat.encounter];
@@ -687,7 +687,8 @@ function executeStrike(e,attack){
    return;
   }
   combat.tracers.push({x:e.x,z:e.z,yaw:e.yaw,visual:e.visual,endX:shot.x,endZ:shot.z,life:.14});
-  e.reload=loadout(e).reload;
+  if(attack.consumesRound)e.rounds--;
+  else e.reload=loadout(e).reload;
   if(shot.body)hitByUnit(e,shot.body,attack);
  }else{
   if(e.v&&attack.strain){
@@ -761,7 +762,9 @@ function tryEvasion(e,dt,d){
  const route=escapeRoute(e,player,react?a:null,(x,z,r)=>enemyValid(e,x,z,r),clear,distance);
  if(!route)return false;
  e.dodgeVisualYaw=e.yaw;e.mode='dodge';e.timer=SKILLS.dodge.duration;
- e.skillCD.dodge=SKILLS.dodge.cd;e.attackDir=route.dir;e.yaw=Math.atan2(route.dir.x,route.dir.z);
+ // Directional officer clips keep the original facing while travelling along attackDir.
+ e.skillCD.dodge=SKILLS.dodge.cd;e.attackDir=route.dir;
+ if(enemyType(e).classification!==CLASS.officer)e.yaw=Math.atan2(route.dir.x,route.dir.z);
  e.lungeRemaining=route.distance;e.vx=e.vz=e.ready=e.threatTime=0;e.committedAttack=null;
  return true;
 }
@@ -785,7 +788,7 @@ function followPlan(e,dt,target,scene){
   case 'attack':break;
   default:stopEnemy(e,dt);return;
  }
- const attack=e.v?practitionerAttack(e,target,target===player?combat.action:null,clear):conventionalAttack(e);
+ const attack=e.v?practitionerAttack(e,target,target===player?combat.action:null,clear):conventionalAttack(e,d);
  if(!attack||d>attack.reach){
   e.ready=0;enemyMove(e,x,z,dt,speed);return;
  }
@@ -1117,7 +1120,7 @@ function updateCombatStep(dt,input){
  if(!combat.cleared&&combat.enemies.every(e=>e.hp<=0||!hostileToPlayer(e))){combat.cleared=true;message('ENCOUNTER CLEARED');}
 }
 function drawArchetype(r,e){
- const practitioner=!!e.v,heavy=e.type==='vanguard',scale=heavy?1.30:practitioner?1.10:.92,profile=enemyType(e),stride=Math.sin(e.walkPhase)*e.walkBlend,bob=Math.abs(stride)*.045,wind=e.mode==='windup'?Math.max(0,Math.min(1,1-e.timer/enemyAttack(e).windup)):0,follow=e.mode==='recovery'?e.timer/profile.recovery:0;
+ const profile=enemyType(e),practitioner=!!e.v,heavy=profile.classification===CLASS.officer,scale=heavy?1.30:practitioner?1.10:.92,stride=Math.sin(e.walkPhase)*e.walkBlend,bob=Math.abs(stride)*.045,wind=e.mode==='windup'?Math.max(0,Math.min(1,1-e.timer/enemyAttack(e).windup)):0,follow=e.mode==='recovery'?e.timer/profile.recovery:0;
  const color=e.flash>0?'#f3d4b6':e.stagger>0?'#a28d70':heavy?'#62665c':practitioner?'#586365':'#75634b',root=M.trs(e.x,bob,e.z,scale,scale,scale,e.yaw,e.v?.collapsed?.20:wind*.09,0),d=(...args)=>r.draw(obj(...args),root);
  r.draw(obj('disc',e.x,.045,e.z,heavy?1.12:.68,.022,heavy?.91:.58,'#2b2724'));
  const forward=e.stepX*Math.sin(e.yaw)+e.stepZ*Math.cos(e.yaw),side=e.stepX*Math.cos(e.yaw)-e.stepZ*Math.sin(e.yaw);
@@ -1127,7 +1130,7 @@ function drawArchetype(r,e){
  else if(practitioner){d('sphere',0,1.33,-.055,.43,.27,.39,'#4b453d');d('taper',0,.67,-.18,.63,.88,.22,'#425761',0,.14);d('cube',0,1.02,0,.68,.16,.4,'#a49d83');for(const s of [-1,1])d('cube',s*.34,.78,.08,.19,.38,.20,'#65716a',0,wind*.35);}
  else{d('cone',0,1.31,-.04,.46,.37,.43,'#454d3d');d('cube',0,1.12,.15,.35,.12,.10,'#5c5846');d('taper',0,.66,-.19,.58,.83,.18,'#56634e',0,.12);for(const s of [-1,1])d('cube',s*.31,.79,.08,.16,.38,.17,'#565443',0,wind*.3);}
  const swing=wind?-1.4*wind:follow?1.35*follow:0,hand=M.mul(root,M.trs(heavy?.38:.32,.79,.22,1,1,1,swing,heavy?1.12+wind*.55:.8+wind*.7,0));const weapon=(...args)=>r.draw(obj(...args),hand);
- if(e.weaponVisual==='pike'||e.weaponVisual==='gun')return;
+ if(EQUIPMENT[e.weaponVisual]?.replaceWeapon)return;
  if(heavy){weapon('cube',0,.38,0,.10,1.0,.10,'#584c3e');weapon('cube',0,.91,0,.52,.27,.30,'#a1a398');weapon('cube',0,.91,0,.21,.32,.33,'#777e73');}
  else if(practitioner){const glow=e.special&&e.mode==='windup'?.7:0;weapon('cube',0,.10,0,.075,.29,.075,'#514638');weapon('cube',0,.25,0,.29,.075,.09,'#c0a16b');weapon('cube',0,.75,0,.10,.91,.05,glow?LEVELS[strainLevel(e.v)-1].color:'#c4cbca',0,0,0,glow);weapon('cone',0,1.27,0,.10,.15,.06,'#d0d4c9');}
  else {weapon('cube',0,.06,0,.07,.20,.07,'#574838');weapon('cube',0,.17,0,.22,.06,.08,'#bbab86');weapon('cube',0,.43,0,.075,.48,.05,'#b9c1b7');weapon('cone',0,.71,0,.075,.10,.05,'#c9cfc2');}
@@ -1136,7 +1139,11 @@ export function drawEnemies(r,time,actors=combat.enemies){
  for(const e of actors){
   const rigged=r.drawCharacter?.(e,e.visual||e.type||'swordsman',enemyCharacterState(e,time),time);
   drawEquipment(r,e,rigged&&r.integratedEquipment?.(e));
-  if(rigged){if(e.hp>0)r.draw(obj('disc',e.x,.045,e.z,e.type==='vanguard'?1.12:.79,.022,e.type==='vanguard'?.91:.67,'#2b2724'));continue;}
+  if(rigged){
+   const large=enemyType(e).classification===CLASS.officer;
+   if(e.hp>0)r.draw(obj('disc',e.x,.045,e.z,large?1.12:.79,.022,large?.91:.67,'#2b2724'));
+   continue;
+  }
   if(e.physics?.points){drawPhysicsProxy(r,e,e.type||'swordsman');continue;}
   if(e.hp<=0)continue;if(e.pin&&drawPinnedProxy(r,e,e.type||'swordsman'))continue;if(e.type&&e.type!=='swordsman'){drawArchetype(r,e);continue;}
   const c=e.flash>0?'#f3d4b6':e.mode==='windup'?'#bd6754':e.mode==='commit'?'#946053':e.mode==='retreat'?'#665953':'#774b42',body=e.stagger>0?'#a28d70':c;
@@ -1146,7 +1153,7 @@ export function drawEnemies(r,time,actors=combat.enemies){
   r.draw(obj('sphere',e.x,1.15+bob,e.z,.40,.43,.4,'#aa8a70'));
   r.draw(obj('cube',e.x,1.29+bob,e.z,.43,.22,.42,'#55443e',e.yaw));
   for(const s of [-1,1]){const x=e.x+Math.cos(e.yaw)*s*.18+e.stepX*stride*s*.16,z=e.z-Math.sin(e.yaw)*s*.18+e.stepZ*stride*s*.16,forward=e.stepX*Math.sin(e.yaw)+e.stepZ*Math.cos(e.yaw),sideways=e.stepX*Math.cos(e.yaw)-e.stepZ*Math.sin(e.yaw);r.draw(obj('cube',x,.24+Math.max(0,stride*s)*.06,z,.19,.43,.22,'#443c38',e.yaw,stride*s*.32*forward,stride*s*.24*sideways));}
-  if(e.weaponVisual==='pike'||e.weaponVisual==='gun')continue;
+  if(EQUIPMENT[e.weaponVisual]?.replaceWeapon)continue;
   const raised=['guard','windup','commit'].includes(e.mode);r.draw(obj('cube',e.x+Math.cos(e.yaw)*.36+Math.sin(e.yaw)*.19,.82+(raised?.14:0),e.z-Math.sin(e.yaw)*.36+Math.cos(e.yaw)*.19,.09,.7,.12,'#b6ada1',e.yaw+(wind?-.9*wind:follow?1.05*follow:0),raised?.9+wind*.6:follow?1.35:.35));
  }
 }

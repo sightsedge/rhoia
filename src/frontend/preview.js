@@ -64,9 +64,10 @@ function sceneFor(actors, screen, config) {
       const aspect =
         renderer.canvas.clientWidth / Math.max(1, renderer.canvas.clientHeight);
       const hasStandard = actors.some(actor => actor.attachments.some(a => a.kind === 'standard'));
-      const spacing = actors.length > 4 || hasStandard ? 1.22 : 1.08;
+      const polearm = actors.some(actor => actor.visual === 'halberdier');
+      const spacing = actors.length > 4 || hasStandard || polearm ? 1.22 : 1.08;
       // Keep the 4.5 m mast in frame and the bases above the caption.
-      const span = Math.max(hasStandard ? 8.45 : 3.88, (actors.length * (spacing + 0.14)) / (0.39 * aspect));
+      const span = Math.max(hasStandard ? 8.45 : polearm ? 4.35 : 3.88, (actors.length * (spacing + 0.14)) / (0.39 * aspect));
       const offset = -0.228 * span * aspect;
       const frame = actors.length
         ? {

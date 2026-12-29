@@ -1,7 +1,7 @@
 # RHOIA
 Mobile-first action RPG prototype by Sight's Edge.
 
-Current development build **0.0.13b.2.2 — Ranks**, part of **0.0.13 — The Theatre of War**
+Current development build **0.0.13b.2.3 — Officers**, part of **0.0.13 — The Theatre of War**
 
 In landscape, Tap to Begin requests fullscreen and starts *The Weight of Knowledge*. If fullscreen is unavailable, play continues in the browser window. Tap during the studio splash or title reveal to finish it early. Tap again to enter. Reduced motion skips the opening animation.
 
@@ -14,6 +14,12 @@ Pair Almar with either the original stone arena or The Proving Grounds and any r
 Pause freezes the encounter while browsing Controls, Settings and Debug. Controls shows Almar’s attack chain, skills, movement and recovery. Both Settings screens share the same controls. Debug holds the active renderer, frame rate, fullscreen, encounter picker and restart. Start Encounter loads a preset with its default layout. Restart keeps the current lineup and arena. The Proving Grounds also enables collider and Discharge tools.
 
 The identity artwork, SES V4, Cinzel, menu effects and a browser-compatible MP3 of the supplied theme are under `assets/identity/`. The existing engine and loader use their original CDNs. The menu and combat share one renderer and use separate actors. The menu suspends simulation and releases gameplay input. The frontend emits `arnaga:launch` with `{character, arena, encounter}` IDs after a successful handoff.
+
+## 0.0.13b.2.3 — Officers
+
+Choose **The Arena → Almar → either battleground → Officer Drill** to fight the three short-sleeved Zentian officers together. All three can be selected for Focus and can dodge. They carry conventional weapons and cannot parry or trigger Reflex.
+
+For individual fights, choose **Against the Wall** for the sword-wielding Vanguard, **Halberd Drill** for the Halberdier or **Fusilier Drill** for the Fusilier. The Halberdier alternates a descending cut, a wide sweep and a straight thrust. The Fusilier has one pistol round. Step out of his firing line after he finishes tracking and watch him close with the sabre.
 
 ## 0.0.13b.2.2 — Ranks
 
@@ -98,7 +104,7 @@ The joystick keeps its 15% dead zone. During BAP, easing off immediately reduces
 
 With no lock, the stick sets the strike direction. With the stick centered, each wind-up aims at a nearby visible opponent or keeps Almar’s current facing. He can strike empty space.
 
-Tap a Vanguard, Practitioner or named officer to focus them. Gold chevrons mark the selected opponent. Tap them again to unlock or tap another eligible opponent to switch. Rank-and-file soldiers, allies and props cannot be locked. Distance alone never clears a lock. A defeated, removed or invalid opponent loses the marker.
+Tap an officer or Practitioner to focus them. Gold chevrons mark the selected opponent. Tap them again to unlock or tap another eligible opponent to switch. Rank-and-file soldiers, allies and props cannot be locked. Distance alone never clears a lock. A defeated, removed or invalid opponent loses the marker.
 
 While locked, Almar faces the opponent through each wind-up. The strike commits as BAP starts. The stick controls whether he advances, retreats, steps sideways or holds position. He never chases. The opponent can evade or move out of reach, and other hostiles in the strike path can still take damage. Allied fighters can stagger or be pushed without losing HP or Arnaga.
 

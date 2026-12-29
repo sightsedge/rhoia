@@ -90,7 +90,7 @@ export class RiggedCharacters{
     if(name.includes('_Cape'))mesh.setEnabled(style.cape);
     if(mesh.material&&!zentian)materials.add(mesh.material);
    }
-   const uniform=zentian&&dressZentian(B,this.scene,root,actor,this.livery,materials);
+   const uniform=zentian&&dressZentian(B,this.scene,root,actor,this.livery,materials,!!asset.spec.standardTriangles);
    if(!zentian)for(const mat of materials){
     if(authored){
      // The arena has no environment map. Return a little colour to the
@@ -222,5 +222,5 @@ export class RiggedCharacters{
   item.entry.dispose();item.root.dispose();
   for(const mat of item.materials)mat.dispose(false,!!item.zentian);
  }
- dispose(){this.livery?.mask.dispose();for(const item of this.instances.values())this.disposeInstance(item);this.instances.clear();for(const {container} of this.assets.values())container.dispose();this.assets.clear();}
+ dispose(){this.livery?.mask.dispose();this.livery?.command.dispose();for(const item of this.instances.values())this.disposeInstance(item);this.instances.clear();for(const {container} of this.assets.values())container.dispose();this.assets.clear();}
 }

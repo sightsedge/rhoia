@@ -1,4 +1,4 @@
-import {enemyType,loadout} from './enemy-types.js';
+import {enemyType,loadout,weaponAction} from './enemy-types.js';
 import {CLASS,INSTINCT,hostile,relationship} from './combatants.js';
 
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -38,7 +38,8 @@ export class Neighbours {
 
 export const SPACE={padding:1.5,anticipation:.32,lanePrediction:.22};
 export function personalDistance(a,b){
- return enemyType(a).radius+enemyType(b).radius+SPACE.padding+((a.type==='vanguard'||b.type==='vanguard') ? .20 : 0);
+ const left=enemyType(a),right=enemyType(b);
+ return left.radius+right.radius+SPACE.padding+Math.max(left.spacing||0,right.spacing||0);
 }
 export function separation(e,others){
  let x=0,z=0;
@@ -145,8 +146,9 @@ export function decide(e,nearby,scene,elapsed){
  }
  if(soldier&&!exposed&&e.fear>=INSTINCT.caution&&d<kit.preferred+1.2)return {intent:'withdraw'};
  if(d<kit.min)return {intent:'withdraw'};
- if(order?.intent==='hold'&&d>kit.regular.reach)return {intent:'observe'};
- const range=e.v?4.25:kit.regular.reach;
+ const reach=kit.sidearm||kit.point?weaponAction(e,d).reach:kit.regular.reach;
+ if(order?.intent==='hold'&&d>reach)return {intent:'observe'};
+ const range=e.v?4.25:reach;
  if(!line||!attackLane(e,foe,nearby)){
   // A blocked lane calls for a short side-step, never a reserved slot.
   return {intent:'reposition',side:e.side};

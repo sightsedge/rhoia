@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import sharp from 'sharp';
+import {readModel,writeModel} from './glb.mjs';
 
 const input=process.argv[2];
 if(!input)throw Error('Expected the Standard kit Mobile directory');
@@ -17,33 +18,14 @@ const width=1024, body=960, band=64, height=body+3*band;
 const roles=['Swordsman','Pikeman','Gunner'];
 const ready=['Ready_A','Ready','Ready'];
 const atlases=[[],[],[]];
-const pad4=n=>(n+3)&~3;
-
-function glb(g,bin){
- const text=Buffer.from(JSON.stringify(g));
- const size=pad4(text.length);
- const data=Buffer.alloc(28+size+bin.length);
- data.write('glTF');data.writeUInt32LE(2,4);data.writeUInt32LE(data.length,8);
- data.writeUInt32LE(size,12);data.write('JSON',16);
- data.fill(32,20,20+size);text.copy(data,20);
- data.writeUInt32LE(bin.length,20+size);data.write('BIN',24+size);bin.copy(data,28+size);
- return data;
-}
-
 for(const [i,role] of roles.entries()){
- const file=fs.readFileSync(path.join(input,'Zentian_Standard_'+role+'_LOD1.glb'));
- const end=20+file.readUInt32LE(12);
- const g=JSON.parse(file.subarray(20,end)),data=file.subarray(end+8);
- const view=v=>data.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength);
- const images=new Set();
+ const {g,view}=readModel(path.join(input,'Zentian_Standard_'+role+'_LOD1.glb'));
  if(g.images.length!==names.length)throw Error('Unexpected textures');
  for(const [index,image] of g.images.entries()){
   const bytes=view(g.bufferViews[image.bufferView]);
   if(index<3)atlases[index].push(bytes);
   else if(i===0)fs.writeFileSync(path.join(target,names[index]),bytes);
   else if(!bytes.equals(fs.readFileSync(path.join(target,names[index]))))throw Error('Different standard textures');
-  images.add(image.bufferView);
-  g.images[index]={name:names[index],uri:names[index]};
  }
  const bodyMesh=g.meshes[0].primitives[0];
  const uv=g.accessors[bodyMesh.attributes.TEXCOORD_0];
@@ -55,22 +37,7 @@ for(const [i,role] of roles.entries()){
  }
  delete uv.min;delete uv.max;
  g.materials[0].extras.dyeMask='DyeMask.png';
- const offsets=new Map(),views=[];
- let length=0;
- for(const [id,v] of g.bufferViews.entries()){
-  if(images.has(id))continue;
-  offsets.set(id,views.length);
-  views.push({...v,byteOffset:length});length+=pad4(v.byteLength);
- }
- const buf=Buffer.alloc(length);
- for(const [old,id] of offsets)view(g.bufferViews[old]).copy(buf,views[id].byteOffset);
- for(const a of g.accessors){
-  if(!offsets.has(a.bufferView))throw Error('Unmapped accessor');
-  a.bufferView=offsets.get(a.bufferView);
- }
- g.bufferViews=views;g.buffers=[{byteLength:length}];
- const bytes=glb(g,buf);
- fs.writeFileSync(path.join(target,role+'.glb'),bytes);
+ const bytes=writeModel(path.join(target,role+'.glb'),g,view,names);
  manifest['Zentian_'+role]={
   file:'Zentian/'+role+'.glb',animationSet:'Zentian',ready:ready[i],height:1.77,minY:0,
   triangles:g.accessors[bodyMesh.indices].count/3,

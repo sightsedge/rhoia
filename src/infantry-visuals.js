@@ -6,6 +6,25 @@ import {loadout} from './enemy-types.js';
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>{const u=clamp(x);return u*u*(3-2*u);};
 export const EQUIPMENT={
+ heavy:{replaceWeapon:true,clip:'2H_Melee_Attack_Chop',draw(r,root){
+  r.draw(obj('cube',0,0,.13,.32,.045,.06,'#d8b56f'),root);
+  r.draw(obj('taper',0,0,.65,.078,1.04,.038,'#dce1df',0,Math.PI/2),root);
+ }},
+ halberd:{replaceWeapon:true,clip:'2H_Melee_Attack_Slice',draw(r,root){
+  r.draw(obj('cyl',0,0,.33,.056,2.06,.056,'#916139',0,Math.PI/2),root);
+  r.draw(obj('taper',.12,0,1.23,.27,.30,.065,'#aebbc2',0,Math.PI/2),root);
+  r.draw(obj('cone',0,0,1.49,.105,.36,.08,'#e2e7dc',0,Math.PI/2),root);
+ }},
+ sabrePistol:{replaceWeapon:true,clip:'1H_Melee_Attack_Slice_Diagonal',draw(r,root,e){
+  r.draw(obj('cube',0,0,.1,.22,.052,.055,'#d8b56f'),root);
+  r.draw(obj('cube',0,0,.45,.068,.044,.74,'#dce1df'),root);
+  r.draw(obj('cone',.025,0,.89,.088,.23,.047,'#dce1df',.24,Math.PI/2),root);
+  const firing=e.committedAttack?.shot;
+  const [x,y,z]=e.rigPose?.points.handL||[e.x-Math.cos(e.yaw)*.32,.96,e.z+Math.sin(e.yaw)*.32];
+  const left=M.trs(x,y,z,1,1,1,e.yaw,firing?0:.8);
+  r.draw(obj('cube',0,0,0,.065,.18,.074,'#83563a'),left);
+  r.draw(obj('cyl',0,.08,.14,.071,.38,.071,'#d2aa67',0,Math.PI/2),left);
+ }},
  pike:{replaceWeapon:true,clip:'1H_Melee_Attack_Stab',draw(r,root){
   const part=(...args)=>r.draw(obj(...args),root);
   part('cyl',0,0,.75,.061,2.93,.061,'#976439',0,Math.PI/2);

@@ -1,5 +1,5 @@
 /**
- * Zentian infantry • Babylon.js WebGL PBR material plugin
+ * Zentian uniforms • Babylon.js WebGL PBR material plugin
  * Pass BABYLON, the imported PBRMaterial and one shared RGB mask loaded with invertY = false.
  * Create one instance per distinct palette material, before its first draw. Apply the same
  * material to every instance of that unit type. Only the three masked regions are recoloured.
@@ -112,23 +112,25 @@ function paintStandard(source, options={}) {
  ctx.restore();return bitmap
 }
 
-// Share the dye mask and decoded linen source across every preview and battle.
+// Share the two dye masks and decoded linen source across every preview and battle.
 export async function loadLivery(B,scene,base){
  const linen=new Image();linen.src=new URL('Zentian/Linen.jpg',base).href;
- const url=new URL('Zentian/DyeMask.png',base).href;
- let mask;
- const ready=new Promise((resolve,reject)=>{
-  mask=new B.Texture(url,scene,false,false,B.Texture.TRILINEAR_SAMPLINGMODE,resolve,
-   message=>reject(new Error(message)));
- });
- mask.gammaSpace=false;
- try{await Promise.all([linen.decode(),ready]);}
- catch(error){mask.dispose();throw error;}
- return {mask,linen};
+ const livery={linen};
+ function loadMask(key,file){
+  return new Promise((resolve,reject)=>{
+   const url=new URL('Zentian/'+file,base).href;
+   const map=new B.Texture(url,scene,false,false,B.Texture.TRILINEAR_SAMPLINGMODE,resolve,
+    message=>reject(new Error(message)));
+   map.gammaSpace=false;livery[key]=map;
+  });
+ }
+ try{await Promise.all([linen.decode(),loadMask('mask','DyeMask.png'),loadMask('command','CommandDye.png')]);}
+ catch(error){livery.mask?.dispose();livery.command?.dispose();throw error;}
+ return livery;
 }
 
-export function dressZentian(B,scene,root,actor,livery,materials){
- const standard=actor.attachments?.find(a=>a.kind==='standard');
+export function dressZentian(B,scene,root,actor,livery,materials,hasStandard){
+ const standard=hasStandard&&actor.attachments?.find(a=>a.kind==='standard');
 
  for(const mesh of root.getChildMeshes(false)){
   let mat=mesh.material;
@@ -152,7 +154,7 @@ export function dressZentian(B,scene,root,actor,livery,materials){
    mat.albedoTexture.dispose();
    mat.albedoTexture=texture;
   }else if(custom){
-   const dye=createZentianDyes(B,mat,livery.mask);
+   const dye=createZentianDyes(B,mat,hasStandard?livery.mask:livery.command);
    const {cloth,sash,edging}=actor.dyes||{};
    dye.setPalette(cloth||(actor.tint&&new B.Color3(...actor.tint).toHexString()),sash,edging);
   }

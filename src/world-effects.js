@@ -26,9 +26,11 @@ export function shapePoints(s,x,z,d,y=GROUND_Y+.003){
  if(s.shape==='cone'){const a=Math.atan2(d.z,d.x),pts=[[x,y,z]];for(let i=0;i<=28;i++){const q=a-s.angle/2+s.angle*i/28;pts.push([x+Math.cos(q)*s.range,y,z+Math.sin(q)*s.range]);}return pts;}
  return ringPoints(x,z,1.15,y);
 }
-export function gunMuzzle({x,z,yaw}){
+// Local SOCKET_Muzzle at each fire marker, in the arena's right-handed frame.
+export function gunMuzzle({x,z,yaw,visual}){
  const c=Math.cos(yaw),s=Math.sin(yaw);
- return [x-.17091*c+1.20976*s,1.46551,z+.17091*s+1.20976*c];
+ const [lateral,height,forward]=visual==='fusilier'?[.09216,1.56451,1.12014]:[-.17091,1.46551,1.20976];
+ return [x+lateral*c+forward*s,height,z-lateral*s+forward*c];
 }
 export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,stayPreview,aimDirection,enemyStrikeOrigin}){
  const polygon=(points,fill,stroke,alpha=1,dash=false)=>sink.polygon(points,fill,stroke,alpha,dash);
@@ -38,8 +40,7 @@ export function emitWorldEffects(sink,{combat,player,aiming,elapsed=0,readInput,
  const spark=(x,y,z,a,color,alpha,span=.12,width=.025)=>line([x,y,z],[x+Math.cos(a)*span,y+span*.85,z+Math.sin(a)*span],color,alpha,width);
  for(const shot of combat.tracers||[]){
   const alpha=Math.min(1,shot.life/.1);
-  // SOCKET_Muzzle in the Fire clip at frame 6. The hit ray stays in combat.
-  const [x,y,z]=shot.visual==='gunner'?gunMuzzle(shot):[shot.x,1.04,shot.z];
+  const [x,y,z]=shot.visual==='gunner'||shot.visual==='fusilier'?gunMuzzle(shot):[shot.x,1.04,shot.z];
   line([x,y,z],[shot.endX,.98,shot.endZ],'#ffe9aa',alpha,.034);
   for(let i=0;i<4;i++)spark(x,y,z,i*1.57,'#ffb961',alpha,.2);
  }

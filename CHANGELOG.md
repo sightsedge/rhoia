@@ -1,5 +1,11 @@
 # RHOIA changelog
 
+## 0.0.13b.2.3 — Officers
+
+- Replace the Vanguard placeholder and add the Halberdier and Fusilier. All three use the short shirt, fitted shoulder armour and animated mantle and plume. The infantry assets stay as shipped in Ranks.
+- Add Halberd Drill, Fusilier Drill and Officer Drill to both Arena maps. Keep the original Vanguard encounters.
+- Time the halberd and sabre strikes to the weapon edges. A Fusilier fires one pistol round when he has a clear shot, then closes for melee. His pistol and sabre drop separately when he falls.
+
 ## 0.0.13b.2.2 — Ranks
 
 - Equip the three infantry roles with the Zentian formation models in Arena previews and battle. They use drawn weapons and ready stances. The Vanguard, Practitioner and Skirmisher keep their current models.

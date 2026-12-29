@@ -7,6 +7,20 @@ import {blendLocalPose,captureLocalPose,captureRigPose,renderRagdoll,
 
 const clamp=x=>Math.max(0,Math.min(1,x));
 const cycle=x=>x-Math.floor(x);
+// Each kit uses the same timing for a primary attack, a wide sweep and
+// a third take. Only the Fusilier fires, and only on a committed shot.
+const officers={
+ vanguard:['Chop','Slash','Thrust'],
+ halberdier:['Hew','Sweep','Point'],
+ fusilier:['Sabre_Cut','Sabre_Sweep','Pistol_Shot']
+};
+const dodges=['Forward','Forward_Right','Right','Back_Right','Backward','Back_Left','Left','Forward_Left'];
+function officerDodge(actor,state){
+ const dir=actor.attackDir,yaw=state.visualYaw??actor.yaw;
+ const relative=dir?Math.atan2(dir.x,dir.z)-yaw:0;
+ const heading=(Math.round(relative*4/Math.PI)%8+8)%8;
+ return {clip:'Dodge_'+dodges[heading],progress:state.progress,yaw};
+}
 const contact={Chop:18/36,Slash:18/35,Thrust:21/39,Jab:16/30};
 
 export function hitSide(actor){
@@ -34,6 +48,17 @@ export function strikeSample(actor,role){
   return {clip:'Fire',progress:pre?clamp(1-actor.timer/lead)*6/27:(6+21*tail)/27};
  }
  const preferred=actor.clips?.attack;
+ const takes=officers[role];
+ if(takes){
+  const thrust=role==='halberdier'?a.shape==='line':role==='vanguard'&&actor.attackCount%3===0;
+  const sweep=actor.special||a.id==='arc';
+  // A cosmetic override cannot cause or hide a pistol discharge.
+  const override=takes.includes(preferred)&&preferred!=='Pistol_Shot';
+  const clip=a.shot&&role==='fusilier'?'Pistol_Shot':override?preferred:takes[sweep?1:thrust?2:0];
+  const impact=clip===takes[1]?1.22:1.02;
+  const marker=impact/(impact+.12+1.40);
+  return {clip,progress:pre?marker*clamp(t/a.windup):marker+(1-marker)*tail};
+ }
  const available=role==='pikeman'?['Thrust','Jab']:['Chop','Slash','Thrust'];
  const clip=available.includes(preferred)?preferred:role==='pikeman'?
    (actor.attackCount%2?'Thrust':'Jab'):
@@ -48,24 +73,26 @@ export function gaitSample(actor,role,distance,previous){
  const backwards=actor.vx*Math.sin(actor.yaw)+actor.vz*Math.cos(actor.yaw)<-speed*.45;
  const run=speed>(previous==='Run'?1.85:2.1);
  const rout=actor.intent==='retreat'||actor.intent==='rout';
- const clip=rout?'Rout':backwards&&role!=='swordsman'?'Withdraw':run&&!backwards?'Run':'Walk';
+ const clip=rout?'Rout':backwards&&(role==='pikeman'||role==='gunner')?'Withdraw':run&&!backwards?'Run':'Walk';
  // Travel of the lower supporting toe, measured in metres over one cycle.
- const stride=clip==='Walk'||clip==='Withdraw'?1.59:role==='swordsman'?1.344:1.275;
+ const walking=clip==='Walk'||clip==='Withdraw';
+ const stride=officers[role]?(walking?1.7198:1.3726):walking?1.59:role==='swordsman'?1.344:1.275;
  const reverse=backwards&&clip==='Walk';
  return {clip,progress:cycle((reverse?-distance:distance)/stride),yaw:rout?Math.atan2(actor.vx,actor.vz):actor.yaw};
 }
 
 export function rankSample(actor,role,state,time,previous){
- const side=hitSide(actor);
+ const side=hitSide(actor),dualReady=role==='swordsman'||!!officers[role];
  if(actor.hp<=0)return {clip:'Death_'+(side==='Front'?'Back':side==='Back'?'Front':'Side'),oneShot:true};
- if(state.recover)return {clip:role==='swordsman'?'Ready_A':'Ready',progress:0};
+ if(state.recover)return {clip:dualReady?'Ready_A':'Ready',progress:0};
  if(state.physical||state.staggerRemaining>0){
   const heavy=state.physical||state.staggerRemaining>=.45||previous?.startsWith('Stagger_');
   const clip=heavy?(side==='Front'||side==='Back'?'Stagger_Back':'Stagger_Side'):'Hit_'+side;
   return {clip,progress:state.progress??0};
  }
+ if(officers[role]&&actor.mode==='dodge'&&state.clip?.startsWith('Dodge_'))return officerDodge(actor,state);
  const gait=gaitSample(actor,role,(actor.walkPhase||0)/8,previous);
- if(!actor.pin&&!actor.attackLock){
+ if(!actor.pin&&!(actor.attackLock>1e-8)){
   if(['windup','execution','recovery'].includes(actor.mode))return strikeSample(actor,role);
   if(role==='gunner'&&actor.mode==='reload'){
    return {clip:'Reload',progress:clamp(1-actor.reload/loadout(actor).reload),legs:gait};
@@ -73,7 +100,7 @@ export function rankSample(actor,role,state,time,previous){
   if(role==='gunner'&&actor.ready>0)return {clip:'Raise',progress:clamp(actor.ready/.7)};
   if(gait)return gait;
  }
- const clip=role==='swordsman'?((actor.id??0)%2?'Ready_B':'Ready_A'):
+ const clip=dualReady?((actor.id??0)%2?'Ready_B':'Ready_A'):
    role==='pikeman'&&actor.attackCount%2===1?'Brace':'Ready';
  const duration=clip==='Brace'||clip==='Ready_B'?1.9:2.1;
  return {clip,progress:cycle(time/duration+(actor.id??0)*.381966)};
@@ -104,8 +131,11 @@ function clipsFor(item,bearer){
 export function createZentianAnimator(B,item,bearer){
  const {root,role}=item,clips=clipsFor(item,bearer);
  const nodes=new Map(root.getDescendants(false).map(n=>[nameOf(n),n]));
- const weapon=nodes.get({swordsman:'SOCKET_Grip_R',pikeman:'SOCKET_Pike',gunner:'SOCKET_Arquebus'}[role]);
- const mast=bearer&&nodes.get('Standard_Mast');
+ const weapon=nodes.get(({pikeman:'SOCKET_Pike',gunner:'SOCKET_Arquebus'})[role]||'SOCKET_Grip_R');
+ const release=(officers[role]||role==='swordsman') ? .20 : 4/30;
+ const equipment=[[weapon,release]];
+ if(role==='fusilier')equipment.push([nodes.get('SOCKET_Grip_L'),release]);
+ if(bearer)equipment.push([nodes.get('Standard_Mast'),4/30]);
  let fall=null,lastStagger=0,staggerLength=0,gait=null,legBlend=null;
  function sample(key,u){
   resetLocalPose(item);
@@ -130,8 +160,8 @@ export function createZentianAnimator(B,item,bearer){
     const take=clips.get(fall.clip),u=clamp(age/take.seconds);
     sample(fall.clip,u);
     fall.drops.length=0;
-    for(const node of [weapon,mast]){
-     if(node&&age>=(node===weapon&&role==='swordsman'?6:4)/30)
+    for(const [node,releaseTime] of equipment){
+     if(node&&age>=releaseTime)
       fall.drops.push({node,...worldTransform(B,node)});
     }
     fall.settled=u===1;

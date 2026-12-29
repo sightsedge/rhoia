@@ -1,3 +1,4 @@
+import {BODY_HEIGHT} from './anatomy.js';
 import {EQUIPMENT} from './infantry-visuals.js';
 // Presentation only. Combat positions, actions, windups and collisions remain
 // authoritative; imported clips are sampled by simulation progress, never root motion.
@@ -7,12 +8,15 @@ import {enemyAttack} from './instinct-math.js';
 import {selectGait,dodgeClip,strikeEase} from './character-motion.js';
 import {physicalState} from './body-physics.js';
 const clamp=n=>Math.max(0,Math.min(1,n));
+const officer={fallback:'Barbarian',height:BODY_HEIGHT.vanguard,helmet:true,cape:true,tint:[.87,.85,.77]};
 export const CHARACTER_ROLES={
  almar:{model:'Almar',fallback:'Knight',height:1.74,helmet:false,cape:true,tint:[1,1,1]},
  swordsman:{model:'Zentian_Swordsman',weapon:'sword',fallback:'Knight',height:1.77,helmet:true,cape:false,tint:[.90,.73,.68]},
  pikeman:{model:'Zentian_Pikeman',weapon:'pike',fallback:'Knight',height:1.77,helmet:true,cape:false,tint:[.90,.73,.68]},
  gunner:{model:'Zentian_Gunner',weapon:'gun',fallback:'Knight',height:1.77,helmet:true,cape:false,tint:[.90,.73,.68]},
- vanguard:{model:'Barbarian',height:2.00,helmet:true,cape:true,tint:[.87,.85,.77]},
+ vanguard:{...officer,model:'Zentian_Vanguard',weapon:'heavy'},
+ halberdier:{...officer,model:'Zentian_Halberdier',weapon:'halberd'},
+ fusilier:{...officer,model:'Zentian_Fusilier',weapon:'sabrePistol'},
  skirmisher:{model:'Rogue_Hooded',height:1.65,helmet:true,cape:true,tint:[.80,.91,.82]},
  practitioner:{model:'Knight',height:1.82,helmet:false,cape:true,tint:[.68,.87,1.0]}
 };
