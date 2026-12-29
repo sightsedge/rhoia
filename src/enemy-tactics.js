@@ -131,8 +131,16 @@ export function decide(e,nearby,scene,elapsed){
  const {foe,closest,line,exposed,overwhelming}=perceive(e,nearby,scene,elapsed);
  e.opponent=foe;
  const order=e.order,kit=loadout(e);
- if(order?.point&&['regroup','withdraw','retreat','reposition'].includes(order.intent))
+ if(order?.point&&['rout','regroup','withdraw','retreat','reposition'].includes(order.intent))
   return {intent:order.intent,goal:order.point};
+ if(order?.intent==='station'&&!overwhelming&&e.fear<INSTINCT.caution){
+  const offset=gap(e,order.point);
+  if(!foe||offset>order.leash||gap(e,foe)>kit.regular.reach)
+   return {intent:'advance',goal:order.point};
+ }
+ // Never abandon the line to pursue a distant opponent on another flank.
+ if(order?.intent==='engage'&&!overwhelming&&(!foe||gap(e,foe)>Math.max(4.5,kit.regular.reach)))
+  return {intent:'regroup',goal:order.station};
  if(!foe)return closest&&gap(e,closest)>3?{intent:'regroup',goal:closest}:{intent:'observe'};
  const d=gap(e,foe);
  const soldier=e.classification===CLASS.infantry;

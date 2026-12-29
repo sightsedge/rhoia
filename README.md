@@ -1,7 +1,7 @@
 # RHOIA
 Mobile-first action RPG prototype by Sight's Edge.
 
-Current development build **0.0.13b.2.3 — Officers**, part of **0.0.13 — The Theatre of War**
+Current development build **0.0.13b.3 — Cohesion**, part of **0.0.13 — The Theatre of War**
 
 In landscape, Tap to Begin requests fullscreen and starts *The Weight of Knowledge*. If fullscreen is unavailable, play continues in the browser window. Tap during the studio splash or title reveal to finish it early. Tap again to enter. Reduced motion skips the opening animation.
 
@@ -14,6 +14,16 @@ Pair Almar with either the original stone arena or The Proving Grounds and any r
 Pause freezes the encounter while browsing Controls, Settings and Debug. Controls shows Almar’s attack chain, skills, movement and recovery. Both Settings screens share the same controls. Debug holds the active renderer, frame rate, fullscreen, encounter picker and restart. Start Encounter loads a preset with its default layout. Restart keeps the current lineup and arena. The Proving Grounds also enables collider and Discharge tools.
 
 The identity artwork, SES V4, Cinzel, menu effects and a browser-compatible MP3 of the supplied theme are under `assets/identity/`. The existing engine and loader use their original CDNs. The menu and combat share one renderer and use separate actors. The menu suspends simulation and releases gameplay input. The frontend emits `arnaga:launch` with `{character, arena, encounter}` IDs after a successful handoff.
+
+## 0.0.13b.3 — Cohesion
+
+In The Arena, select either battleground and **Cohesion Drill**. Six teal allies face six opponents. Each unit has two pikemen, a swordsman on the flank, a gunner, a Vanguard and a swordsman bearing the standard. Move away from the centre to watch the two units fight independently.
+
+The allied column deploys into line as it advances. Look for **DISRUPTED**, **ROUT** and **RALLY** above the formation. Compare targeting the officer with scattering the ranks using Make Way. A surviving standard can help rally a unit after its officer falls. The standard bearer remains ordinary infantry.
+
+Squadron morale governs willingness to fight. Cohesion measures how closely the survivors can hold their assigned positions. Personal fear remains local. None of these changes damage, HP or movement stats. A rout leaves survivors alive and the victory count unchanged.
+
+Only the drill opts into squadron control. The provisional formation offsets, movement objectives, thresholds and four decisions per second are in `src/cohesion.js`. Instinct still owns spacing, firing lanes, weapon timing and interruption. Each unit receives intent between actions, including after an order changes mid-strike.
 
 ## 0.0.13b.2.3 — Officers
 

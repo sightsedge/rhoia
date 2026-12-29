@@ -1,5 +1,12 @@
 # RHOIA changelog
 
+## 0.0.13b.3 — Cohesion
+
+- Add Cohesion Drill on both existing battlegrounds. Two six-person units advance and engage independently of Almar.
+- Deploy a marching column into a fighting line with forward pikes, a sword flank, a gunner on the wing and a protected standard.
+- Officers direct advances. A surviving officer or standard can rally routed soldiers once clear of immediate danger.
+- Track formation integrity and shared morale separately from individual fear. Losses, visible manifestations, Discharge and Collapse affect battlefield decisions.
+
 ## 0.0.13b.2.3 — Officers
 
 - Replace the Vanguard placeholder and add the Halberdier and Fusilier. All three use the short shirt, fitted shoulder armour and animated mantle and plume. The infantry assets stay as shipped in Ranks.

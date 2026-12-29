@@ -1,3 +1,4 @@
+import {drill} from './cohesion.js';
 import {CLASS,endowedClass} from './combatants.js';
 const rad=d=>d*Math.PI/180;
 export const ENEMY_TYPES={
@@ -93,5 +94,6 @@ export const ENCOUNTERS={
  halberd:{label:'Halberd Drill',description:'1 Halberdier',types:['halberdier'],positions:[[-2.5,4.1]]},
  fusilier:{label:'Fusilier Drill',description:'1 Fusilier',types:['fusilier'],positions:[[-5.4,2.45]]},
  officers:{label:'Officer Drill',description:'Halberdier · Vanguard · Fusilier',
-  types:['halberdier','vanguard','fusilier'],positions:[[.8,3.6],[-2.45,3.15],[-5.1,1.3]]}
+  types:['halberdier','vanguard','fusilier'],positions:[[.8,3.6],[-2.45,3.15],[-5.1,1.3]]},
+ cohesion:drill()
 };

@@ -1,3 +1,4 @@
+import {deploy,updateSquadrons} from './cohesion.js';
 import {drawEquipment,EQUIPMENT} from './infantry-visuals.js';
 import {traceShot} from './weapon-contact.js';
 import {ENGAGEMENT,engagementTarget,directionTo,RECOVERY,locked,lockRecovery,tickRecovery,swordContact,canParry,riposteSpec,facingEachOther,reachableTarget,lockableTarget} from './engagement.js';
@@ -50,6 +51,7 @@ function spawnEncounter(){
   const [x,z]=lineup.positions?.[i]??(lineup.types.length===1?[0,4]:spawns[i]);
   return createCombatant(type,i,x,z,lineup.units?.[i]);
  });
+ combat.squadrons=deploy(lineup,combat.enemies);
  combat.hostileCount=combat.enemies.filter(hostileToPlayer).length;
  combat.grace=1.8;
 }
@@ -775,7 +777,7 @@ function followPlan(e,dt,target,scene){
  const {x,z}=directionTo(e,goal),d=Math.hypot(goal.x-e.x,goal.z-e.z);
  const speed=profile.locomotion.maxSpeed;
  if(plan.goal){
-  if(d<.3)stopEnemy(e,dt);else enemyMove(e,x,z,dt,speed);
+  if(d<.3)stopEnemy(e,dt,!e.order?.point);else enemyMove(e,x,z,dt,speed,!e.order?.point);
   return;
  }
  switch(plan.intent){
@@ -805,6 +807,7 @@ function updateEnemies(dt,slowOnly=false){
  const scene={player,witness:!!combat.witness,events:combat.observations,time:combat.clock,
   exposed:!!(combat.playerStagger>0||player.physics||combat.action?.id==='focus'||combat.baRecovery),
   visible:(a,b)=>tacticalClear(a.x,a.z,b.x,b.z)};
+ if(!slowOnly)updateSquadrons(combat,scene,grid);
  for(const e of combat.enemies){
   if(e.hp<=0||e===combat.reflex?.attacker||slowOnly&&e.mode!=='guard')continue;
   grid.around(e,INSTINCT.neighbourhood,e.near);
@@ -861,6 +864,7 @@ function updateEnemies(dt,slowOnly=false){
   const dx=target?target.x-e.x:0,dz=target?target.z-e.z:0,d=target?Math.hypot(dx,dz):Infinity;
   const ux=dx/Math.max(.001,d),uz=dz/Math.max(.001,d),profile=enemyType(e);
   if(target&&d>.001)e.yaw=trackAngle(e.yaw,Math.atan2(dx,dz),dt,profile.faceRate);
+  if(e.order?.intent==='rout'&&e.mode!=='focus'){followPlan(e,dt,target,scene);continue;}
   if(target===player&&canParry(e,player,combat.action,clear)){
    e.mode='parry';e.timer=combat.action.windup-combat.action.t+.18;e.vx=e.vz=0;
    e.lungeRemaining=0;e.committedAttack=null;continue;
