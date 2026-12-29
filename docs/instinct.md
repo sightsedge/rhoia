@@ -39,11 +39,13 @@ Almar pays once at BAP entry. Allies can absorb contact, stagger and move under 
 | Swordsman | 14 | 1.35 m | 0.60 s | 0.12 s | 0.82 s | 18 |
 | Pikeman | 15 | 3.00 m | 0.69 s | 0.16 s | 0.94 s | 17 |
 | Gunner | 12 | 9.20 m | 0.85 s | 0.09 s | 0.33 s | 22 |
-| Vanguard | 160 | 1.65 m | 1.02 s | 0.12 s | 1.40 s | 24 |
-| Halberdier | 160 | 1.90 m | 1.02 s | 0.12 s | 1.40 s | 25 |
-| Fusilier | 160 | 1.55 m | 1.02 s | 0.12 s | 1.40 s | 21 |
+| Vanguard | 108 | 1.65 m | 1.02 s | 0.12 s | 1.40 s | 24 |
+| Halberdier | 86 | 1.90 m | 1.02 s | 0.12 s | 1.40 s | 25 |
+| Fusilier | 68 | 1.55 m | 1.02 s | 0.12 s | 1.40 s | 21 |
 
-These are regular attacks. A gunner takes 0.42 s to ready his weapon before wind-up. A fired shot costs 0.09 s in execution, 0.33 s in recovery and 3.60 s to reload (108 frames at 30 fps). Movement can overlap loading. Stagger, pinning and knockdown suspend the remaining time. A miss consumes a round. Holding fire for a friendly in the lane preserves it. Pike thrusts and gunfire can stagger protected practitioners. NPCs retain their 0.48 s post-stagger window and can override it with `staggerResistance`.
+The table lists regular attacks. In Asymmetry, a melee hit from rank-and-file against rank-and-file deals half base HP damage rounded up. This leaves a swordsman alive after one ordinary thrust. Almar, practitioners, officers and shots use the full damage rules. The third Swordsman attack thrusts 1.90 m along a 0.36 m line. The Vanguard thrusts 2.20 m along a 0.45 m line.
+
+These timings use simulation seconds. A gunner takes 0.42 s to ready his weapon before wind-up. A fired shot costs 0.09 s in execution, 0.33 s in recovery and 3.60 s to reload (108 frames at 30 fps). Movement can overlap loading. Stagger, pinning and knockdown suspend the remaining time. A miss consumes a round. Holding fire for a friendly in the lane preserves it. Pike thrusts and gunfire can stagger protected practitioners. NPCs retain their 0.48 s post-stagger window and can override it with `staggerResistance`.
 
 Officer sweeps take 1.22 seconds to wind up. The Halberdier's third strike is a 2.22 m thrust along a 0.44 m line. A Fusilier may raise his pistol from 2.75 to 6.50 m. The shot travels up to 7 m and deals 20 base damage. He carries one round and keeps it if interrupted or forced to hold fire. The first discharge spends it for the rest of the fight, even on a miss.
 
@@ -73,7 +75,7 @@ const officer = {
 - Infantry and officers select a matching equipped rig from `CHARACTER_ROLES` by default. Explicit `visual` and `weaponVisual` overrides still work. A mismatched or missing rig uses the legacy equipment path. Officer weapon keys are `heavy`, `halberd` and `sabrePistol`. The two-handed grip and off-hand pistol are part of their respective rigs.
 - Select a sword attack with `Chop`, `Slash` or `Thrust`, or a pike attack with `Thrust` or `Jab`. Leaving the override unset uses the normal sequence. A gunner raises, aims and fires once per commitment.
 - `dyes` accepts hex colours for `cloth`, `sash` and `edging`. The default standard has blank linen and bronze trim. Optional attachment properties include `field`, `accent`, `pattern` (Plain, Stripe, Split or Border) and `crest` (a decoded image or the Sun example). The attachment leaves weapon behaviour and classification unchanged.
-- `INSTINCT` controls perception cadence, search radius, grid size, probe steps, event lifetime, fear thresholds and stagger resistance. `SPACE` controls spacing and lane prediction. The default 0.12 s decision interval is offset per soldier. Each actor can override `thinkInterval` and `sight`. Movement, contacts and attack clocks continue between decisions.
+- `INSTINCT` controls perception cadence, search radius, grid size, probe steps, event lifetime, fear thresholds and stagger resistance. `SPACE` controls spacing and lane prediction. The default 0.12 s decision interval is offset per soldier. Marching infantry can use 0.20 s between decisions beyond 7 m from their opponent and clear of nearby hostiles. Each actor can override `thinkInterval` and `sight`. Movement, contacts and attack clocks continue between decisions.
 - Individuals remember nearby visible casualties, Discharges and Collapse. Courage, isolation, nearby officers and visible openings affect local fear. Fear changes decisions only. Optional `order.target`, `order.intent` and `order.point` supply local intent. Formation, command, morale and routing belong to Cohesion.
 
-Run `node --test tests/instinct.test.js tests/zentian.test.js tests/officers.test.js` for the Instinct checks and `npm test` for the full suite.
+Run `node --test tests/instinct.test.js tests/zentian.test.js tests/officers.test.js tests/asymmetry.test.js` for the Instinct checks and `npm test` for the full suite.

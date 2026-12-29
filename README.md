@@ -1,7 +1,7 @@
 # RHOIA
 Mobile-first action RPG prototype by Sight's Edge.
 
-Current development build **0.0.13b.3 — Cohesion**, part of **0.0.13 — The Theatre of War**
+Current development build **0.0.13b.4 — Asymmetry**, part of **0.0.13 — The Theatre of War**
 
 In landscape, Tap to Begin requests fullscreen and starts *The Weight of Knowledge*. If fullscreen is unavailable, play continues in the browser window. Tap during the studio splash or title reveal to finish it early. Tap again to enter. Reduced motion skips the opening animation.
 
@@ -15,6 +15,25 @@ Pause freezes the encounter while browsing Controls, Settings and Debug. Control
 
 The identity artwork, SES V4, Cinzel, menu effects and a browser-compatible MP3 of the supplied theme are under `assets/identity/`. The existing engine and loader use their original CDNs. The menu and combat share one renderer and use separate actors. The menu suspends simulation and releases gameplay input. The frontend emits `arnaga:launch` with `{character, arena, encounter}` IDs after a successful handoff.
 
+## 0.0.13b.4 — Asymmetry
+
+Choose **The Arena → Almar → either battleground**. Start with **Infantry Line**, then compare the same formation under two different commanders in **Officer’s Line** and **Arnaga Escort**. The larger previews show representative weapons and commanders. Counts exclude Almar.
+
+| Encounter | Hostile | Allied | What to try |
+| --- | ---: | ---: | --- |
+| Infantry Line | 6 | 0 | Break through two pikes and reach the gunner. |
+| Pincer | 12 | 0 | Move off the axis of two opposing advances before they meet. |
+| Officer’s Line | 6 | 0 | Focus the Vanguard, then compare breaking the standard first. |
+| Arnaga Escort | 6 | 0 | Track the practitioner’s wind-up through the infantry. |
+| Relief | 12 | 6 | Support the allied Vanguard against a Halberdier and Fusilier. |
+| Asymmetry | 12 | 12 | Fight alongside a practitioner against another on the opposite flank. |
+
+Teal uniforms and standards identify allies. In the new formations, practitioners wear the Vanguard kit with a violet sash and retain their Strain diamond. Only hostile officers and practitioners accept Focus. An infantry line without an officer follows standing orders while its standard stays with the formation. Removing an officer from a commanded squadron still disrupts its advance.
+
+A clean Pierce kills any ordinary soldier. A blade or pike hit between rank-and-file soldiers deals half HP damage, rounded up. Shots and officer strikes retain full force. The Fusilier, Halberdier and Vanguard have 68, 86 and 108 HP respectively. From Pierce, those totals take three, four and five clean hits. Almar’s attack costs, Poise window and protection for friendly units are unchanged.
+
+Run `npm test` for the regression suite and `npm run bench:asymmetry` for progressive headless measurements. The benchmark times ten seconds of stationary held attacks at 60 simulation steps per second across one to 24 NPCs. It also checks two seconds of simultaneous falls. Mean and 95th percentile step times exclude rendering. On a phone, repeat **Pincer**, **Relief** and **Asymmetry** on both battlegrounds. Check sustained camera panning, movement during held attacks, knockdowns, a return to the menu and a second launch.
+
 ## 0.0.13b.3 — Cohesion
 
 In The Arena, select either battleground and **Cohesion Drill**. Six teal allies face six opponents. Each unit has two pikemen, a swordsman on the flank, a gunner, a Vanguard and a swordsman bearing the standard. Move away from the centre to watch the two units fight independently.
@@ -23,7 +42,7 @@ The allied column deploys into line as it advances. Look for **DISRUPTED**, **RO
 
 Squadron morale governs willingness to fight. Cohesion measures how closely the survivors can hold their assigned positions. Personal fear remains local. None of these changes damage, HP or movement stats. A rout leaves survivors alive and the victory count unchanged.
 
-Only the drill opts into squadron control. The provisional formation offsets, movement objectives, thresholds and four decisions per second are in `src/cohesion.js`. Instinct still owns spacing, firing lanes, weapon timing and interruption. Each unit receives intent between actions, including after an order changes mid-strike.
+Squadron control applies to Cohesion Drill and the six Asymmetry encounters. The provisional formation offsets, movement objectives, thresholds and four decisions per second are in `src/cohesion.js`. Instinct still owns spacing, firing lanes, weapon timing and interruption. Each unit receives intent between actions, including after an order changes mid-strike.
 
 ## 0.0.13b.2.3 — Officers
 
@@ -52,7 +71,7 @@ Use **The Duel**, **Pike Drill**, **Firing Drill**, **Against the Wall** or **Du
 ## Run locally
 Serve the repository root over HTTP, e.g. `python -m http.server 8000`, then open http://localhost:8000. Do not open index.html as a local file: ES modules require HTTP on most browsers.
 
-Landscape only: portrait and backgrounding pause gameplay; landscape resumes unless manually paused. Touch and drag anywhere in the lower-left movement area. The larger joystick appears centered at the touch origin and remains there until the next touch. Keyboard controls remain for developer testing only. Watch each opponent’s wind-up. Soldiers can attack simultaneously when they have clear lanes. Move off a committed line to evade a thrust or shot. Hold the Strain diamond for one full second (two in Collapse) to lower one Strain level without draining progress within the level. Release or damage cancels without benefit. Passive recovery is 13⅓ units/s. Eight-direction Reflex prompts only collision-clear escape routes. When a force-induced ragdoll launches Almar, allow one second for the continuous cinematic ease-in, watch the 1.2-second animated four-corner pattern on the enlarged diamond, then trace it within two seconds. Keep the left joystick held during Recovery or Reflex: it continues tracking and resumes control as soon as the physical/action lock ends to land standing at the original collision-resolved destination. Almar has 100 Arnaga units per Strain round. At Strain I or II, a practitioner’s Solid Edge or Arc may trigger Arnaga Reflex. Follow the swipe prompt to evade for Strain. Failing costs HP. Drag empty space on the right to look around; release to return to Almar. Press Attack to start a strike. Hold to repeat Pierce, Reave and Impale, or tap again during a strike to queue one follow-up. Each wind-up plants Almar. Steer with the joystick during the strike to step in any direction. Sliding your thumb off Attack keeps the chain going until you release. Tap a Vanguard or Practitioner to lock on. Tap that opponent again to unlock, or tap another eligible opponent to switch. Drag a directional skill to aim it and release over × to cancel. Normal camera framing is PC-centred and fixed-zoom. Refocus is a self-channel. The Babylon 8.47.2 library is loaded from cdnjs; no build step or npm install required. Internet is needed for the Babylon library until it is bundled.
+Landscape only: portrait and backgrounding pause gameplay; landscape resumes unless manually paused. Touch and drag anywhere in the lower-left movement area. The larger joystick appears centered at the touch origin and remains there until the next touch. Keyboard controls remain for developer testing only. Watch each opponent’s wind-up. Soldiers can attack simultaneously when they have clear lanes. Move off a committed line to evade a thrust or shot. Hold the Strain diamond for one full second (two in Collapse) to lower one Strain level without draining progress within the level. Release or damage cancels without benefit. Passive recovery is 13⅓ units/s. Eight-direction Reflex prompts only collision-clear escape routes. When a force-induced ragdoll launches Almar, allow one second for the continuous cinematic ease-in, watch the 1.2-second animated four-corner pattern on the enlarged diamond, then trace it within two seconds. Keep the left joystick held during Recovery or Reflex: it continues tracking and resumes control as soon as the physical/action lock ends to land standing at the original collision-resolved destination. Almar has 100 Arnaga units per Strain round. At Strain I or II, a practitioner’s Solid Edge or Arc may trigger Arnaga Reflex. Follow the swipe prompt to evade for Strain. Failing costs HP. Drag empty space on the right to look around; release to return to Almar. Press Attack to start a strike. Hold to repeat Pierce, Reave and Impale, or tap again during a strike to queue one follow-up. Each wind-up plants Almar. Steer with the joystick during the strike to step in any direction. Sliding your thumb off Attack keeps the chain going until you release. Tap a hostile officer or practitioner to lock on. Tap that opponent again to unlock, or tap another eligible opponent to switch. Drag a directional skill to aim it and release over × to cancel. Normal camera framing is PC-centred and fixed-zoom. Refocus is a self-channel. The Babylon 8.47.2 library is loaded from cdnjs; no build step or npm install required. Internet is needed for the Babylon library until it is bundled.
 
 ## Source
 - src/main.js handles startup, the game loop and HUD

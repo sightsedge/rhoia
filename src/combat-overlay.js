@@ -85,7 +85,13 @@ function drawActorText(characterHeight=()=>undefined){
    continue;
   }
   const [x,y]=anchor,diamond=!isPlayer&&alive&&!!actor.v,bar=(!isPlayer&&alive&&!diamond);let gap=bar?(actor.type==='swordsman'?17:29):7;
-  if(diamond)gap=drawPractitionerDiamond(actor,x,y);
+  if(diamond){
+   gap=drawPractitionerDiamond(actor,x,y);
+   if(!hostileToPlayer(actor)){
+    writeText('ALLY',x,y-gap,'#91d8de','600 8px system-ui');
+    gap+=12;
+   }
+  }
   if(bar){
    const friendly=!hostileToPlayer(actor),color=friendly?'#91d8de':'#c7bca4';
    ctx.fillStyle='#191715';ctx.fillRect(x-19,y-7,38,5);

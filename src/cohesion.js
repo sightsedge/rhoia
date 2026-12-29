@@ -68,11 +68,15 @@ function observe(s,live,scene,dt,command,flag,nearby){
  }
  const fear=mean(live,'fear');
  const witness=scene.witness&&live.some(e=>gap(e,player)<COHESION.signal&&visible(e,player));
- const manifestation=nearby.find(o=>o.v&&o.mode==='windup'&&o.special&&
-  live.some(e=>visible(e,o)));
- let presence=0;
- if(witness)presence=hostile(live[0],player)?-.19:.13;
- else if(manifestation)presence=hostile(live[0],manifestation)?-.08:.06;
+ // In a mixed fight both sides may manifest at once. Apply each side's
+ // influence once, independently of the order in the spatial grid.
+ let friendly=false,opposing=false;
+ if(!witness)for(const o of nearby){
+  if(!o.v||o.mode!=='windup'||!o.special||!live.some(e=>visible(e,o)))continue;
+  if(hostile(live[0],o))opposing=true;else friendly=true;
+ }
+ const presence=witness?(hostile(live[0],player)?-.19:.13):
+  (friendly ? .06 : 0)-(opposing ? .08 : 0);
  // Attrition limits how much confidence proximity alone can restore.
  const losses=1-live.length/s.members.length;
  const support=(command ? .022 : 0)+(flag ? .016 : 0);
@@ -90,6 +94,10 @@ function issue(s,scene,grid,combat){
  const middle=centre(live);
  const command=active(s.officer)&&!s.officer.stagger&&gap(s.officer,middle)<cfg.command;
  const flag=active(s.bearer)&&gap(s.bearer,middle)<cfg.command;
+ // Infantry-only lines can carry out a prearranged march while their
+ // standard is visible. Losing an officer never grants standing orders.
+ const drilled=s.standingOrders&&!s.officer&&flag;
+ const directed=command||drilled;
  const nearby=grid.around(middle,cfg.signal);
  const contact=nearby.some(o=>hostile(live[0],o)&&
   live.some(e=>gap(e,o)<cfg.contact&&scene.visible(e,o)));
@@ -131,8 +139,8 @@ function issue(s,scene,grid,combat){
  }
  // Give the files time to reform after a rout before they close again.
  s.command=s.state==='routed'?'retreat':s.state==='regrouping'?'rally':
-  !command||s.state==='disrupted'?'hold':contact?'engage':'advance';
- if(s.state==='formed'&&command&&s.cohesion>=cfg.regroup){
+  !directed||s.state==='disrupted'?'hold':contact?'engage':'advance';
+ if(s.state==='formed'&&directed&&s.cohesion>=cfg.regroup){
   const distance=gap(s.anchor,s.objective),step=Math.min(1,cfg.march*dt/Math.max(.001,distance));
   s.anchor.x+=(s.objective.x-s.anchor.x)*step;
   s.anchor.z+=(s.objective.z-s.anchor.z)*step;
@@ -144,12 +152,12 @@ function issue(s,scene,grid,combat){
   const routed=s.state==='routed',broken=s.state==='disrupted';
   const bearer=e===s.bearer;
   const point=station(s,i,routed?s.home:s.anchor);
-  const hears=command&&gap(e,s.officer)<=cfg.command;
+  const hears=directed&&gap(e,command?s.officer:s.bearer)<=cfg.command;
   if(routed)e.order={intent:'rout',point};
   else if(s.state==='regrouping')e.order={intent:'regroup',point};
   else if(broken&&e!==rally&&gap(e,rally)>2.8)e.order={intent:'regroup',point:{x:rally.x,z:rally.z}};
   else if(broken)e.order={intent:'hold'};
-  else if(!command&&!contact)e.order={intent:'hold'};
+  else if(!directed&&!contact)e.order={intent:'hold'};
   else if(bearer||s.state==='formed'||!hears||gap(e,point)>4)
    e.order={intent:'station',point,leash:bearer ? .9 : 1.8};
   else e.order={intent:'engage',station:point};

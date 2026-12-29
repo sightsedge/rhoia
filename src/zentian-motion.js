@@ -1,3 +1,4 @@
+import {RANK_RENDER} from './rank-visibility.js';
 // All clip positions are fractions of the authored take. The combat clock
 // controls contact, interruption, recoil and the last stroke of the ramrod.
 import {loadout} from './enemy-types.js';
@@ -33,7 +34,7 @@ export function hitSide(actor){
 export function strikeSample(actor,role){
  const a=enemyAttack(actor),kit=loadout(actor);
  const pre=actor.mode==='windup',after=actor.mode==='recovery';
- const follow=(a.execution??kit.execution)+(a.recovery??kit.recovery);
+ const follow=(a.execution??(actor.v?0:kit.execution))+(a.recovery??kit.recovery);
  const left=actor.timer+(after?0:(a.recovery??kit.recovery));
  const t=pre?a.windup-actor.timer:a.windup+follow-left;
  const tail=clamp(1-left/Math.max(.001,follow));
@@ -50,8 +51,8 @@ export function strikeSample(actor,role){
  const preferred=actor.clips?.attack;
  const takes=officers[role];
  if(takes){
-  const thrust=role==='halberdier'?a.shape==='line':role==='vanguard'&&actor.attackCount%3===0;
-  const sweep=actor.special||a.id==='arc';
+  const thrust=actor.v?a.id==='edge'||a.stage===1||a.stage===3:a.shape==='line';
+  const sweep=actor.v?a.id==='arc'||a.stage===2:actor.special;
   // A cosmetic override cannot cause or hide a pistol discharge.
   const override=takes.includes(preferred)&&preferred!=='Pistol_Shot';
   const clip=a.shot&&role==='fusilier'?'Pistol_Shot':override?preferred:takes[sweep?1:thrust?2:0];
@@ -62,7 +63,7 @@ export function strikeSample(actor,role){
  const available=role==='pikeman'?['Thrust','Jab']:['Chop','Slash','Thrust'];
  const clip=available.includes(preferred)?preferred:role==='pikeman'?
    (actor.attackCount%2?'Thrust':'Jab'):
-   (actor.special?'Slash':actor.attackCount%3===0?'Thrust':'Chop');
+   (actor.special?'Slash':a.shape==='line'?'Thrust':'Chop');
  const marker=contact[clip];
  return {clip,progress:pre?marker*clamp(t/Math.max(.001,a.windup)):marker+(1-marker)*tail};
 }
@@ -143,6 +144,7 @@ export function createZentianAnimator(B,item,bearer){
  }
  function ragdoll(actor,state,time){
   const body=state.physical;
+  item.restingBody=null;
   if(!item.anatomy.reference){
    sample(item.asset.spec.ready,0);
    captureRigPose(B,item,actor);
@@ -169,11 +171,13 @@ export function createZentianAnimator(B,item,bearer){
   }
   if(!renderRagdoll(B,item,body))return false;
   if(fall)for(const {node,p,q} of fall.drops)setWorld(B,node,p,q);
+  if(body.mode==='corpse'&&fall?.settled)item.restingBody=body;
   item.wasRagdoll=true;item.clip=fall?.clip||'Ragdoll';item.blend=null;
   return true;
  }
- function draw(actor,state,time){
+ function draw(actor,state,time,distant=false){
   root.setEnabled(true);
+  if(state.ragdoll&&state.physical.mode==='corpse'&&item.restingBody===state.physical)return true;
   root.position.set(actor.x,0,actor.z);
   root.rotation.set(0,actor.yaw,0);
   if(state.ragdoll)return ragdoll(actor,state,time);
@@ -206,6 +210,12 @@ export function createZentianAnimator(B,item,bearer){
    item.clip=pose.clip;item.key=key;item.since=time;
   }
   const age=Math.max(0,time-item.since);
+  // The root has already advanced. Use the current simulation phase at
+  // the next sample, so the stride never accumulates timing error.
+  const idle=distant&&actor.mode==='guard'&&actor.hp>0&&!actor.ready&&
+   !state.physical&&!state.pinned&&!stagger&&!item.blend&&!actor.attackLock;
+  if(idle&&item.lastSample!=null&&time>=item.lastSample&&time-item.lastSample<RANK_RENDER.interval)return true;
+  item.lastSample=idle?time:null;
   const u=pose.oneShot?age/clip.seconds:stagger?1-stagger/staggerLength:pose.progress;
   sample(pose.clip,u);
   if(pose.legs)clips.get(pose.legs.clip).write(pose.legs.progress,true);

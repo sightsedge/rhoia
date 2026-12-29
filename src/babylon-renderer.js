@@ -60,7 +60,7 @@ export class BabylonRenderer {
     this.camera.fov=frame.fov;
     this.camera.position.set(...frame.eye);
     this.camera.setTarget(new this.B.Vector3(...frame.target));
-    this.cursor=0;this.characters.begin();this.effects.begin(frame.eye);
+    this.cursor=0;this.characters.begin(cam.menuFrame?null:frame);this.effects.begin(frame.eye);
   }
   material(color,glow){
     const key=color.join(',')+':'+glow;

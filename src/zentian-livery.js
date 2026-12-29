@@ -115,7 +115,7 @@ function paintStandard(source, options={}) {
 // Share the two dye masks and decoded linen source across every preview and battle.
 export async function loadLivery(B,scene,base){
  const linen=new Image();linen.src=new URL('Zentian/Linen.jpg',base).href;
- const livery={linen};
+ const livery={linen,variants:new Map()};
  function loadMask(key,file){
   return new Promise((resolve,reject)=>{
    const url=new URL('Zentian/'+file,base).href;
@@ -129,7 +129,18 @@ export async function loadLivery(B,scene,base){
  return livery;
 }
 
-export function dressZentian(B,scene,root,actor,livery,materials,hasStandard){
+// Keep one material per source atlas and palette. A preview and a live rig
+// may overlap during loading, so only the last owner releases its textures.
+export function releaseUniforms(livery,uniforms){
+ for(const entry of uniforms){
+  if(--entry.users===0){
+   livery.variants.delete(entry.key);
+   entry.material.dispose(false,true);
+  }
+ }
+ uniforms.clear();
+}
+export function dressZentian(B,scene,root,actor,livery,uniforms,hasStandard){
  const standard=hasStandard&&actor.attachments?.find(a=>a.kind==='standard');
 
  for(const mesh of root.getChildMeshes(false)){
@@ -140,8 +151,19 @@ export function dressZentian(B,scene,root,actor,livery,materials,hasStandard){
   const custom=livery&&(banner?standard.color||standard.field||standard.pattern||standard.crest:
    actor.dyes||actor.tint);
   if(custom){
-   mat=mesh.material=mat.clone(mesh.name+' colours');
-   materials.add(mat);
+   // Decoded crest images do not serialize their pixels. Keep those
+   // attachments private even when the rest of the palette matches.
+   const customCrest=banner&&standard.crest&&typeof standard.crest==='object';
+   const key=customCrest?Symbol():JSON.stringify([mat.uniqueId,hasStandard,banner?standard:[actor.dyes,actor.tint]]);
+   let entry=livery.variants.get(key);
+   const reused=!!entry;
+   if(!entry){
+    entry={key,material:mat.clone(mesh.name+' colours'),users:0};
+    livery.variants.set(key,entry);
+   }
+   if(!uniforms.has(entry)){entry.users++;uniforms.add(entry);}
+   mat=mesh.material=entry.material;
+   if(reused)continue;
   }
   mat.directIntensity=1.75;
   if(banner&&custom){

@@ -42,7 +42,13 @@ for(const arena of ['baseline','proving']){
   }
   assert.equal(b.formation,'line');assert.ok(a.anchor.z<5&&b.anchor.z> -5);
   assert.ok(contact);
-  for(const s of [a,b])assert.ok(s.members.some(e=>e.attackCount>0));
+  for(const s of [a,b]){
+   assert.ok(s.members.some(e=>e.attackCount>0));
+   assert.ok(s.members.some(e=>e.hp<e.maxHP));
+  }
+  // Cover can block both opening shots. Allow time for the second
+  // conventional melee contact after the first exchange.
+  for(let i=0;i<120;i++)updateCombat(1/60);
   assert.ok(c.enemies.some(e=>e.hp===0));
  });
 }

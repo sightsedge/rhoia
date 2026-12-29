@@ -70,11 +70,17 @@ export function applyContactImpulse(actor,role,jx,jz){
  actor.vx=actor.vz=0;return true;
 }
 function distanceConstraint(a,b,target,strength=1){
- const delta=sub(b.p,a.p),d=len(delta),w=a.inv+b.inv;if(d<1e-8||!w)return;
- const correction=mul(delta,(d-target)/d*strength/w);
- a.p=add(a.p,mul(correction,a.inv));b.p=sub(b.p,mul(correction,b.inv));
+ const x=b.p[0]-a.p[0],y=b.p[1]-a.p[1],z=b.p[2]-a.p[2];
+ const d=Math.sqrt(x*x+y*y+z*z),w=a.inv+b.inv;
+ if(d<1e-8||!w)return;
+ const k=(d-target)/d*strength/w,ka=k*a.inv,kb=k*b.inv;
+ a.p[0]+=x*ka;a.p[1]+=y*ka;a.p[2]+=z*ka;
+ b.p[0]-=x*kb;b.p[1]-=y*kb;b.p[2]-=z*kb;
 }
-function minimumDistance(a,b,min){if(len(sub(a.p,b.p))<min)distanceConstraint(a,b,min,.8);}
+function minimumDistance(a,b,min){
+ const x=b.p[0]-a.p[0],y=b.p[1]-a.p[1],z=b.p[2]-a.p[2];
+ if(x*x+y*y+z*z<min*min)distanceConstraint(a,b,min,.8);
+}
 function limitHinge(p,h){
  const a=p[h.a],b=p[h.b],c=p[h.c],d=len(sub(a.p,c.p));
  if(d<h.min)distanceConstraint(a,c,h.min,.9);
@@ -90,10 +96,14 @@ function limitHinge(p,h){
  }
 }
 export function projectWorld(pos,r,world){
- const p=pos.slice();p[1]=Math.max(r,p[1]);
+ return projectInPlace(pos.slice(),r,world);
+}
+function projectInPlace(p,r,world){
+ p[1]=Math.max(r,p[1]);
  p[0]=clamp(p[0],-world.bounds.x+r,world.bounds.x-r);p[2]=clamp(p[2],-world.bounds.z+r,world.bounds.z-r);
  for(const c of world.colliders){
   const dx=p[0]-c.x,dz=p[2]-c.z;
+  if(Math.abs(dx)>=c.hx+r||Math.abs(dz)>=c.hz+r)continue;
   const qx=clamp(dx,-c.hx,c.hx),qz=clamp(dz,-c.hz,c.hz),ex=dx-qx,ez=dz-qz,d=Math.hypot(ex,ez);
   if(d>=r)continue;
   if(d>1e-8){p[0]+=(r-d)*ex/d;p[2]+=(r-d)*ez/d;}
@@ -103,29 +113,45 @@ export function projectWorld(pos,r,world){
  p[0]=clamp(p[0],-world.bounds.x+r,world.bounds.x-r);p[2]=clamp(p[2],-world.bounds.z+r,world.bounds.z-r);
  return p;
 }
-function capsuleContact(a,b,world){
+// Use one scratch point per step for the two segment samples. Only current
+// positions are mutable during constraint solving, never the previous pose.
+function capsuleContact(a,b,world,q){
  const r=Math.min(a.r,b.r)*.85;
- for(const t of [.33,.67]){const p=add(mul(a.p,1-t),mul(b.p,t)),q=projectWorld(p,r,world),delta=sub(q,p),w=(1-t)*(1-t)*a.inv+t*t*b.inv;
-  if(len(delta)>1e-8&&w){a.p=add(a.p,mul(delta,(1-t)*a.inv/w));b.p=add(b.p,mul(delta,t*b.inv/w));}
+ for(let i=0;i<2;i++){
+  const t=i===0 ? .33 : .67,u=1-t;
+  const x=q[0]=a.p[0]*u+b.p[0]*t,y=q[1]=a.p[1]*u+b.p[1]*t,z=q[2]=a.p[2]*u+b.p[2]*t;
+  projectInPlace(q,r,world);
+  const dx=q[0]-x,dy=q[1]-y,dz=q[2]-z;
+  if(dx*dx+dy*dy+dz*dz<=1e-16)continue;
+  const w=u*u*a.inv+t*t*b.inv;
+  if(!w)continue;
+  const ka=u*a.inv/w,kb=t*b.inv/w;
+  a.p[0]+=dx*ka;a.p[1]+=dy*ka;a.p[2]+=dz*ka;
+  b.p[0]+=dx*kb;b.p[1]+=dy*kb;b.p[2]+=dz*kb;
  }
 }
 function ragStep(s,world,dt){
- const p=s.points,old={};
+ const p=s.points,sample=[0,0,0];
  // The native hip labels can have opposite lateral signs in different assets.
  const initial=s.initial,side=norm(sub(initial.hipR,initial.hipL)),up=norm(sub(initial.chest,initial.pelvis));
  p._forwardSign=dot(cross(side,up),[Math.sin(s.yaw),0,Math.cos(s.yaw)])<0?-1:1;
- for(const k of JOINTS){const j=p[k];old[k]=j.p.slice();const v=mul(sub(j.p,j.prev),Math.exp(-2.15*dt));j.prev=j.p.slice();j.p=add(add(j.p,v),[0,-9.81*dt*dt,0]);}
+ const drag=Math.exp(-2.15*dt);
+ for(const k of JOINTS){
+  const j=p[k],pos=j.p,prev=j.prev;
+  j.prev=pos;
+  j.p=[pos[0]+(pos[0]-prev[0])*drag,pos[1]+(pos[1]-prev[1])*drag-9.81*dt*dt,pos[2]+(pos[2]-prev[2])*drag];
+ }
  for(let i=0;i<8;i++){
   for(const c of s.constraints)distanceConstraint(p[c.a],p[c.b],c.length);
   for(const h of s.hinges)limitHinge(p,h);
   for(const c of s.self)minimumDistance(p[c.a],p[c.b],c.min);
-  for(const [a,b] of SEGMENTS)capsuleContact(p[a],p[b],world);
-  for(const k of JOINTS)p[k].p=projectWorld(p[k].p,p[k].r,world);
+  for(const [a,b] of SEGMENTS)capsuleContact(p[a],p[b],world,sample);
+  for(const k of JOINTS)projectInPlace(p[k].p,p[k].r,world);
  }
  let speed=0,ground=0;
- for(const k of JOINTS){const j=p[k],v=sub(j.p,old[k]),onGround=j.p[1]<=j.r+.003;
+ for(const k of JOINTS){const j=p[k],v=sub(j.p,j.prev),onGround=j.p[1]<=j.r+.003;
   if(onGround){ground++;v[0]*=.70;v[2]*=.70;v[1]=Math.max(0,v[1])*.08;}
-  const projected=projectWorld(add(j.p,v),j.r,world);
+  const projected=projectInPlace(add(j.p,v),j.r,world);
   const clipped=sub(projected,j.p);j.prev=sub(j.p,clipped);speed+=len(clipped)/dt;
  }
  s.age+=dt;s.quiet=ground>=2&&speed/JOINTS.length<.28?s.quiet+dt:0;

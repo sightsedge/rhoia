@@ -36,7 +36,7 @@ export function reflexAttack(e,attack){
  return hostileToPlayer(e)&&permits(e,'reflex')&&e.special&&attack?.reflex===true;
 }
 export const INSTINCT={
- think:.12,detourTime:.86,poiseWindow:1.2,staggerWindow:.48,staggerDuration:.22,
+ think:.12,marchThink:.20,marchDistance:7,detourTime:.86,poiseWindow:1.2,staggerWindow:.48,staggerDuration:.22,
  cellSize:3,neighbourhood:3.1,sight:14,visionStep:.30,shotStep:.08,
  eventLifetime:1.35,maxEvents:48,
  fearRadius:6,collapseRadius:10,decay:.105,caution:.48,panic:.78,withdrawDistance:6.7,

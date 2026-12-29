@@ -111,7 +111,8 @@ export function perceive(e,nearby,scene,elapsed){
   const radius=cue.kind==='collapse'?INSTINCT.collapseRadius:INSTINCT.fearRadius;
   if(cue.source===e||time-cue.time>INSTINCT.eventLifetime||gap(e,cue)>radius||!visible(e,cue))continue;
   if(cue.kind==='casualty')shock+=hostile(e,cue.source)?-.08:.36;
-  if(cue.kind==='burst')shock+=.32;
+  if(cue.kind==='burst')shock+=hostile(e,cue.source) ? .32 : -.08;
+  if(cue.kind==='collapse'&&!hostile(e,cue.source))shock+=.25;
   if(cue.kind==='collapse'&&hostile(e,cue.source)){
    shock-=.85;e.opportunity=time+2.25;
   }
@@ -133,16 +134,17 @@ export function decide(e,nearby,scene,elapsed){
  const order=e.order,kit=loadout(e);
  if(order?.point&&['rout','regroup','withdraw','retreat','reposition'].includes(order.intent))
   return {intent:order.intent,goal:order.point};
+ const d=foe?gap(e,foe):Infinity;
+ const reach=e.v?4.25:weaponAction(e,d).reach;
  if(order?.intent==='station'&&!overwhelming&&e.fear<INSTINCT.caution){
   const offset=gap(e,order.point);
-  if(!foe||offset>order.leash||gap(e,foe)>kit.regular.reach)
+  if(!foe||offset>order.leash||d>reach)
    return {intent:'advance',goal:order.point};
  }
  // Never abandon the line to pursue a distant opponent on another flank.
- if(order?.intent==='engage'&&!overwhelming&&(!foe||gap(e,foe)>Math.max(4.5,kit.regular.reach)))
+ if(order?.intent==='engage'&&!overwhelming&&(!foe||d>Math.max(4.5,reach)))
   return {intent:'regroup',goal:order.station};
  if(!foe)return closest&&gap(e,closest)>3?{intent:'regroup',goal:closest}:{intent:'observe'};
- const d=gap(e,foe);
  const soldier=e.classification===CLASS.infantry;
  if(soldier&&overwhelming){
   if(gap(e,scene.player)<INSTINCT.withdrawDistance)return {intent:'retreat',threat:scene.player};
@@ -154,14 +156,14 @@ export function decide(e,nearby,scene,elapsed){
  }
  if(soldier&&!exposed&&e.fear>=INSTINCT.caution&&d<kit.preferred+1.2)return {intent:'withdraw'};
  if(d<kit.min)return {intent:'withdraw'};
- const reach=kit.sidearm||kit.point?weaponAction(e,d).reach:kit.regular.reach;
- if(order?.intent==='hold'&&d>reach)return {intent:'observe'};
- const range=e.v?4.25:reach;
+ // A hold is local defence. An endowed officer under that order does
+ // not start a new exchange from spell range.
+ if(order?.intent==='hold'&&d>(e.v?kit.regular.reach:reach))return {intent:'observe'};
  if(!line||!attackLane(e,foe,nearby)){
   // A blocked lane calls for a short side-step, never a reserved slot.
   return {intent:'reposition',side:e.side};
  }
- if(d>range)return {intent:'approach'};
+ if(d>reach)return {intent:'approach'};
  if(e.attackCD<=0&&e.reload<=0)return {intent:'attack'};
  if(d<kit.preferred-.4&&kit.min)return {intent:'withdraw'};
  return {intent:d>kit.preferred+.4?'approach':'maintain'};

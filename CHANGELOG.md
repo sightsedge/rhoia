@@ -1,5 +1,14 @@
 # RHOIA changelog
 
+## 0.0.13b.4 — Asymmetry
+
+- Add six Arena encounters on both battlegrounds, from a single infantry line to four opposing squadrons with two practitioners.
+- Let infantry-only lines follow standing orders under their standard. Resolve overlapping manifestations by side and distinguish friendly and hostile Discharge and Collapse.
+- Match sword and Vanguard thrusts to narrow strike paths. Allow posted officers to use available ranged attacks. Set officer durability by kit and reduce ordinary melee damage between rank-and-file soldiers.
+- Reuse the Zentian field and command rigs, mark allied practitioners, share uniform materials and limit the largest previews to representative soldiers.
+- Reduce work for distant marches, offscreen rigs, settled bodies and collision constraints. Preserve 120 Hz body physics, full attack clocks and the shared Poise window.
+- Add mixed encounter regression checks and a repeatable headless combat and casualty benchmark.
+
 ## 0.0.13b.3 — Cohesion
 
 - Add Cohesion Drill on both existing battlegrounds. Two six-person units advance and engage independently of Almar.

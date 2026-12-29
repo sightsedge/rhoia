@@ -581,7 +581,10 @@ export function traceRecoveryCorner(index){
 }
 function enemyValid(e,x,z,r=enemyType(e).radius){
  // Allow escape from already compressed spacing, never deepen overlap.
- const clearance=(o,min)=>{const next=Math.hypot(o.x-x,o.z-z),now=Math.hypot(o.x-e.x,o.z-e.z);return next>=min||next>now+1e-7;};
+ const clearance=(o,min)=>{
+  const dx=o.x-x,dz=o.z-z,next=dx*dx+dz*dz;
+  return next>=min*min||Math.sqrt(next)>Math.hypot(o.x-e.x,o.z-e.z)+1e-7;
+ };
  return valid(x,z,r)&&!propBlocked(world.dynamic,x,z,r)&&clearance(player,.49+r)&&(e.near??combat.enemies).every(o=>o===player||o===e||o.hp<=0||clearance(o,.12+r+enemyType(o).radius));
 }
 function tacticalClear(x,z,tx,tz){const n=Math.ceil(Math.hypot(tx-x,tz-z)/INSTINCT.visionStep);for(let i=1;i<n;i++){const a=x+(tx-x)*i/n,b=z+(tz-z)*i/n;if(!valid(a,b,.12)||propBlocked(world.dynamic,a,b,.12))return false;}return true;}
@@ -648,7 +651,11 @@ const grid=new Neighbours();
 function planMovement(e,dt,scene){
  e.thinkIn-=dt;
  if(e.thinkIn>1e-8&&e.plan&&!(e.opponent?.hp<=0))return;
- const frequency=e.thinkInterval??INSTINCT.think;
+ // Thin only non-contact marching decisions. Keep the individual offsets
+ // and restore the normal interval on contact or a change of orders.
+ const march=e.classification===CLASS.infantry&&e.intent==='advance'&&e.order?.intent==='station'&&
+  !e.near.some(o=>hostile(e,o))&&(!e.opponent||Math.hypot(e.x-e.opponent.x,e.z-e.opponent.z)>INSTINCT.marchDistance);
+ const frequency=e.thinkInterval??(march?INSTINCT.marchThink:INSTINCT.think);
  const elapsed=Math.min(frequency*2,combat.clock-e.lastThought);
  const previous=e.opponent;
  e.plan=decide(e,grid.around(e,e.sight??INSTINCT.sight,e.visibleUnits),scene,elapsed);
@@ -670,6 +677,10 @@ function beginStrike(e,target,attack){
 function hitByUnit(attacker,target,spec){
  if(!hostile(attacker,target)&&!combat.friendlyFire)return;
  const packet=damagePacket(spec);
+ // Two ordinary blade contacts between ranks. Shots, officers and
+ // manifestations retain full force, as do hits on the player.
+ if(!spec.shot&&attacker.classification===CLASS.infantry&&target.classification===CLASS.infantry)
+  packet.hp=Math.ceil(packet.hp*.5);
  const protectedBody=target===player?!combat.v.collapsed:target.v&&!target.v.collapsed;
  const duration=spec.stagger??(attacker.classification===CLASS.infantry?loadout(attacker).regular.stagger??0:INSTINCT.staggerDuration);
  const stagger=permits(attacker,'stagger')?(protectedBody?duration:duration||INSTINCT.staggerDuration):0;
@@ -947,6 +958,7 @@ function tickBodies(dt){
  }
 }
 function tickProps(dt){
+ if(!world.dynamic.props.length&&!world.dynamic.debris.length)return;
  const actors=[player,...combat.enemies].filter(a=>a===player?!combat.v.dead||a.physics:a.hp>0||a.physics).map(a=>({actor:a,role:a===player?'almar':a.type||'swordsman',radius:a===player?.33:enemyType(a).radius,alive:a===player?!combat.v.dead:a.hp>0,immovable:a===player&&(!!combat.witness||combat.action?.id==='attack'),valid}));
  stepProps(world.dynamic,dt,world,actors,(entry,jx,jz)=>{
   const a=entry.actor;if(a===player&&(combat.reflex||combat.witness))return;if(!applyContactImpulse(a,entry.role,jx,jz))return;

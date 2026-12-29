@@ -26,12 +26,16 @@ export function arenaPreviews() {
 export function menuScene(screen, config, pool = new Map()) {
   // The painted roster covers the canvas. Stop rendering the outgoing preview.
   if (screen === 'character') return { animated: false, draw() {} };
-  const roles =
-    screen === 'encounter' ? ENCOUNTERS[config.encounter].types : [];
-  const actors = roles.map((role, i) => {
-    const overrides = ENCOUNTERS[config.encounter].units?.[i];
-    const kit = unitConfig(role, overrides);
-    const key = JSON.stringify([role, overrides, roles.slice(0, i).filter(r => r === role).length]);
+  const lineup = screen === 'encounter' ? ENCOUNTERS[config.encounter] : null;
+  const indices = lineup?.preview ?? lineup?.types.map((_, i) => i) ?? [];
+  const counts = new Map();
+  const actors = indices.map(i => {
+    const role = lineup.types[i];
+    const kit = unitConfig(role, lineup.units?.[i]);
+    const look = JSON.stringify([role, kit.visual, kit.weaponVisual, kit.tint, kit.dyes, kit.attachments, kit.clips]);
+    const count = counts.get(look) ?? 0;
+    counts.set(look, count + 1);
+    const key = look + count;
     if (!pool.has(key)) pool.set(key, {
       arenaPreview: true,
       id: i,

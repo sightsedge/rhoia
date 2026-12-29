@@ -1,9 +1,10 @@
 {
   "name": "rhoia",
-  "version": "0.0.13-b.3",
+  "version": "0.0.13-b.4",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "bench:asymmetry": "node tools/bench-asymmetry.mjs"
   }
 }

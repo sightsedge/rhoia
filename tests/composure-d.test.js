@@ -49,6 +49,6 @@ test('a stationary targetless buffered follow-up still executes Reave',()=>{
  step(.2);
  assert.equal(combat.action.combo,2);
 });
-test('positive damage interrupts Vanguard windup; enemy strike numbers unchanged',()=>{const e=setup('wall');Object.assign(e,{x:0,z:1.4,mode:'windup',timer:1.02,attackDir:{x:0,z:-1}});assert.ok(cast('attack',{x:0,z:1}));step(.62);assert.equal(e.hp,142);assert.equal(e.mode,'guard');assert.ok(e.stagger>0);});
+test('positive damage interrupts Vanguard windup; enemy strike numbers unchanged',()=>{const e=setup('wall');Object.assign(e,{x:0,z:1.4,mode:'windup',timer:1.02,attackDir:{x:0,z:-1}});assert.ok(cast('attack',{x:0,z:1}));step(.62);assert.equal(e.hp,e.maxHP-18);assert.equal(e.mode,'guard');assert.ok(e.stagger>0);});
 test('incoming damage cancels held Refocus and floors fractional damage display',()=>{const e=setup();combat.grace=0;Object.assign(combat.v,{strain:400,collapsed:true});Object.assign(e,{x:0,z:1.2,mode:'windup',timer:.01,special:false,attackDir:{x:0,z:-1},committedAttack:{id:'attack',damage:18.75,windup:.6,range:1.65,angle:Math.PI*.66,recovery:.82}});cast('focus',null);step(.03);assert.equal(combat.action,null);assert.ok(combat.playerStagger>0);assert.equal(combat.v.hp,81.25);assert.ok(combat.texts.some(t=>t.target===player&&t.kind==='hp'&&t.value==='18'));step(.5);assert.equal(combat.action,null);});
 test('personal spacing accounts for the larger Vanguard body',()=>{const a={type:'swordsman'},b={type:'vanguard'};assert.ok(Math.abs(personalDistance(a,a)-2.12)<1e-9);assert.ok(personalDistance(a,b)>2.3);});
