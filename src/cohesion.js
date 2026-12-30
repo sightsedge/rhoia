@@ -36,14 +36,14 @@ export function drill(){
  }
  return {label:'Cohesion Drill',description:'Two opposing units · 6 per side',types,units,positions,squadrons};
 }
-export function deploy(lineup,actors){
+export function deploy(lineup,actors,offset=0){
  return (lineup.squadrons||[]).map((spec,i)=>{
   const members=actors.slice(spec.first,spec.first+formations[spec.formation].length);
   const s={...spec,anchor:{...spec.home},members,officer:members[spec.officer],
    bearer:members.find(e=>e.attachments.some(a=>a.kind==='standard')),
    morale:.82,cohesion:1,state:'formed',seen:0,age:0,last:0,next:i*.08};
   for(const e of members){
-   e.squadId=i;e.yaw=e.moveYaw=Math.atan2(s.forward.x,s.forward.z);
+   e.squadId=i+offset;e.yaw=e.moveYaw=Math.atan2(s.forward.x,s.forward.z);
    e.order={intent:'hold'};
   }
   return s;
@@ -81,9 +81,14 @@ function observe(s,live,scene,dt,command,flag,nearby){
  const losses=1-live.length/s.members.length;
  const support=(command ? .022 : 0)+(flag ? .016 : 0);
  const strain=.017+fear*.085+(1-s.cohesion)*.05+losses*.07;
- const change=support+presence-strain;
+ const recovery=s.recoveryFactor??1;
+ const change=support*recovery+presence-strain;
+ // Once a depleted formation has successfully regrouped, its empty
+ // files no longer cause a morale spiral on an uncontested march.
+ const marching=s.mission&&s.state==='formed'&&s.supplied&&s.morale>=COHESION.shake;
+
  const atRest=change>0&&s.morale>=.87&&presence===0;
- s.morale=clamp(s.morale+shock+dt*(atRest?0:change));
+ s.morale=clamp(s.morale+shock+dt*(atRest?0:marching&&presence===0?Math.max(0,change):change));
  return witness&&hostile(live[0],player);
 }
 function issue(s,scene,grid,combat){
@@ -97,7 +102,14 @@ function issue(s,scene,grid,combat){
  // Infantry-only lines can carry out a prearranged march while their
  // standard is visible. Losing an officer never grants standing orders.
  const drilled=s.standingOrders&&!s.officer&&flag;
- const directed=command||drilled;
+ // In the laboratory an army order can also reach a surviving
+ // standard. Only a living local officer contributes command morale.
+ const directed=command||drilled||!!s.mission&&flag;
+ // Losing the last secure base forces a local retreat. Do not route
+ // troops back into an isolated or enemy-held starting stronghold.
+ const fallback=s.fallback??(s.mission?s.anchor:s.home);
+ const recovery=s.recoveryFactor??1;
+ const canRally=!s.mission||s.fallback&&gap(middle,s.fallback)<cfg.command;
  const nearby=grid.around(middle,cfg.signal);
  const contact=nearby.some(o=>hostile(live[0],o)&&
   live.some(e=>gap(e,o)<cfg.contact&&scene.visible(e,o)));
@@ -119,16 +131,16 @@ function issue(s,scene,grid,combat){
  // A scattered, leaderless group cannot initiate a fresh organised advance.
  const scattered=s.cohesion<.35;
  const shaken=s.morale<cfg.shake;
- const safe=!contact&&(command||flag)&&!threatened;
+ const safe=canRally&&!contact&&(command||flag)&&!threatened;
  if(old==='routed'){
   if(safe&&s.age>=cfg.minFlight){
-   s.morale=clamp(s.morale+dt*(command ? .18 : .11));
-   if(s.morale>=cfg.rally){s.state='regrouping';s.anchor={...s.home};}
+   s.morale=clamp(s.morale+dt*recovery*(command ? .18 : .11));
+   if(s.morale>=cfg.rally){s.state='regrouping';s.anchor={x:fallback.x,z:fallback.z};}
   }
  }else if(s.morale<=cfg.rout)s.state='routed';
  else if(old==='regrouping'&&s.cohesion<cfg.regroup&&s.age<5)s.state='regrouping';
  else if(old==='disrupted'&&safe&&s.age>1.2){
-  s.morale=clamp(s.morale+dt*.11);
+  s.morale=clamp(s.morale+dt*recovery*.11);
   if(s.morale>=cfg.rally)s.state='regrouping';
  }else if(shaken||scattered||!command&&!flag)s.state='disrupted';
  else s.state=contact?'engaged':'formed';
@@ -140,7 +152,7 @@ function issue(s,scene,grid,combat){
  // Give the files time to reform after a rout before they close again.
  s.command=s.state==='routed'?'retreat':s.state==='regrouping'?'rally':
   !directed||s.state==='disrupted'?'hold':contact?'engage':'advance';
- if(s.state==='formed'&&directed&&s.cohesion>=cfg.regroup){
+ if(s.state==='formed'&&directed&&s.cohesion>=(s.mission ? .5 : cfg.regroup)){
   const distance=gap(s.anchor,s.objective),step=Math.min(1,cfg.march*dt/Math.max(.001,distance));
   s.anchor.x+=(s.objective.x-s.anchor.x)*step;
   s.anchor.z+=(s.objective.z-s.anchor.z)*step;
@@ -151,10 +163,15 @@ function issue(s,scene,grid,combat){
   if(s.state!==old)e.thinkIn=0;
   const routed=s.state==='routed',broken=s.state==='disrupted';
   const bearer=e===s.bearer;
-  const point=station(s,i,routed?s.home:s.anchor);
+  const withdrawing=s.mission?.kind==='withdraw';
+  const point=station(s,i,routed||withdrawing?fallback:s.anchor);
+  if(s.mission&&live.length<=3){
+   const origin=routed||withdrawing?fallback:s.anchor;
+   point.x=origin.x+(point.x-origin.x)*.6;point.z=origin.z+(point.z-origin.z)*.6;
+  }
   const hears=directed&&gap(e,command?s.officer:s.bearer)<=cfg.command;
   if(routed)e.order={intent:'rout',point};
-  else if(s.state==='regrouping')e.order={intent:'regroup',point};
+  else if(withdrawing||s.state==='regrouping')e.order={intent:'regroup',point};
   else if(broken&&e!==rally&&gap(e,rally)>2.8)e.order={intent:'regroup',point:{x:rally.x,z:rally.z}};
   else if(broken)e.order={intent:'hold'};
   else if(!directed&&!contact)e.order={intent:'hold'};
@@ -165,7 +182,7 @@ function issue(s,scene,grid,combat){
 }
 export function updateSquadrons(combat,scene,grid){
  for(const s of combat.squadrons||[]){
-  if(scene.time<s.next||s.state==='destroyed')continue;
+  if(scene.time<s.next||s.state==='destroyed'||s.withdrawn)continue;
   s.next=scene.time+COHESION.interval;
   issue(s,scene,grid,combat);
  }

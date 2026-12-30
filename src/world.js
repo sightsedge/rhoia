@@ -4,7 +4,12 @@ import {drawProps} from './prop-visuals.js';
 const obj=(mesh,x,y,z,sx,sy,sz,color,ry=0,rx=0,rz=0,glow=0)=>({mesh,x,y,z,sx,sy,sz,color:typeof color==='string'?rgb(color):color,ry,rx,rz,glow});
 const world={objects:[],colliders:[],bounds:{x:11.4,z:8.4},markers:[{x:-7,z:-5,name:'WEST'},{x:7,z:-5,name:'NORTH'},{x:6,z:5,name:'EAST'}]};
 world.dynamic=newPropWorld();
-export function resetProps(encounter){world.dynamic=newPropWorld(encounter==='proving'?PROVING_LAYOUT:[]);}
+const arena={bounds:world.bounds,colliders:world.colliders};
+export function resetProps(encounter,field){
+ world.bounds=field?.bounds??arena.bounds;
+ world.colliders=field?[]:arena.colliders;
+ world.dynamic=newPropWorld(!field&&encounter==='proving'?PROVING_LAYOUT:[]);
+}
 const add=(...a)=>world.objects.push(obj(...a));let seed=813;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
 add('cube',0,-.24,0,28,.4,22,'#343e36');
 for(let x=-11;x<=11;x+=2)for(let z=-8;z<=8;z+=2){let c=['#50564a','#555b4f','#484f43','#53584a','#5b5f50'][Math.floor(rand()*5)];add('cube',x,-.045,z,1.96,.10,1.96,c,0);if(rand()<.25){add('cube',x+.12,.011,z,1.2,.012,.045,'#363e36',rand()*3)}}

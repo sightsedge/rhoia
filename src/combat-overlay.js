@@ -1,3 +1,4 @@
+import {drawLogistics} from './logistics-overlay.js';
 import {hostileToPlayer} from './combatants.js';
 import {witnessLift} from './witness.js';
 import {enemyType} from './enemy-types.js';
@@ -138,5 +139,7 @@ export function drawOverlay(cam,software=false,elapsed=0,characterHeight=()=>und
   const title=cinematic.bursts.findLast(b=>b.start<=cinematic.elapsed);
   if(title&&bar>10){ctx.fillStyle=LEVELS[title.level-1].color;ctx.font='600 '+Math.max(9,Math.min(12,h*.03))+'px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(title.level===5?'ARNAGA COLLAPSE':'STRAIN '+LEVELS[title.level-1].roman+' · DISCHARGE',w/2,h-bar/2);}
  }
- drawActorText(characterHeight);
+ if(!combat.logistics||cam.survey<=.55)drawActorText(characterHeight);
+ if(combat.logistics&&(combat.logistics.result||combat.v.dead||!combat.reflex&&!combat.recovery&&!cinematic))
+  drawLogistics(ctx,combat,player,project,w,h,cam.survey);
 }

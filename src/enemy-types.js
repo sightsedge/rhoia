@@ -1,3 +1,4 @@
+import {laboratory} from './logistics-lab.js';
 import {ASYMMETRY} from './asymmetry.js';
 import {drill} from './cohesion.js';
 import {CLASS,endowedClass} from './combatants.js';
@@ -99,5 +100,6 @@ export const ENCOUNTERS={
  officers:{label:'Officer Drill',description:'Halberdier · Vanguard · Fusilier',
   types:['halberdier','vanguard','fusilier'],positions:[[.8,3.6],[-2.45,3.15],[-5.1,1.3]]},
  cohesion:drill(),
- ...ASYMMETRY
+ ...ASYMMETRY,
+ logistics:laboratory()
 };

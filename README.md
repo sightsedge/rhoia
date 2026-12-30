@@ -1,7 +1,7 @@
 # RHOIA
 Mobile-first action RPG prototype by Sight's Edge.
 
-Current development build **0.0.13b.4 — Asymmetry**, part of **0.0.13 — The Theatre of War**
+Current development build **0.0.13b.5 — Logistics**, part of **0.0.13 — The Theatre of War**
 
 In landscape, Tap to Begin requests fullscreen and starts *The Weight of Knowledge*. If fullscreen is unavailable, play continues in the browser window. Tap during the studio splash or title reveal to finish it early. Tap again to enter. Reduced motion skips the opening animation.
 
@@ -9,11 +9,30 @@ Swipe vertically or tap a neighboring row to focus it. Tap the center to confirm
 
 The Arena opens with Choose Exemplar. Tap a diamond or use the arrow keys to preview a portrait. Only Almar, The Heretic Prophet, can advance with Next. Locked portraits show their silhouettes and keep the previous playable choice.
 
-Pair Almar with either the original stone arena or The Proving Grounds and any registered enemy lineup. Choose Battleground sets the layout independently of the encounter. Tap an item on Review Encounter to change it. Returning to Main Menu keeps the last selections.
+Pair Almar with either the original stone arena or The Proving Grounds. Regular encounters use the selected battleground. Logistics Laboratory has its own test field. Tap an item on Review Encounter to change it. Returning to Main Menu keeps the last selections.
 
 Pause freezes the encounter while browsing Controls, Settings and Debug. Controls shows Almar’s attack chain, skills, movement and recovery. Both Settings screens share the same controls. Debug holds the active renderer, frame rate, fullscreen, encounter picker and restart. Start Encounter loads a preset with its default layout. Restart keeps the current lineup and arena. The Proving Grounds also enables collider and Discharge tools.
 
 The identity artwork, SES V4, Cinzel, menu effects and a browser-compatible MP3 of the supplied theme are under `assets/identity/`. The existing engine and loader use their original CDNs. The menu and combat share one renderer and use separate actors. The menu suspends simulation and releases gameplay input. The frontend emits `arnaga:launch` with `{character, arena, encounter}` IDs after a successful handoff.
+
+## 0.0.13b.5 — Logistics
+
+Choose **The Arena → Almar → either battleground → Logistics Laboratory**. The review screen will show **Test Field**. The lab uses a flat, unobstructed field with eight marked strongholds. Your battleground choice still applies when you switch back to a regular encounter.
+
+Leave the controls alone to watch the armies fight. Move or attack to follow Almar. Red is the enemy, teal is friendly. Each army starts with **12 deployed + 12 in reserve**. Momentum describes which army has the advantage. It never adds combat power.
+
+Try breaking through the middle to the enemy outpost. Forcing the defenders out cuts the supply routes to their two forward positions. Almar can clear the approach and hold off counterattacks. Two allied soldiers must arrive to raise their flag. If the defenders return, the position becomes contested and suspends its support.
+
+| Stronghold | Role |
+| --- | --- |
+| Headquarters | Origin of a side’s supply network. Capture the enemy headquarters to win. |
+| Outpost | Connects headquarters to the front. Cutting it can isolate several positions at once. |
+| Encampment | Deploys reserves and helps scattered troops rally. |
+| Fort | A defensive position that can deploy reserves and support recovery. |
+
+The inset keeps the overview’s orientation. The light dot marks Almar. Solid markers have supply, hollow markers lack it and amber marks a contested site. Dark roads no longer carry supply. A second way to win is to break the opposing army so that it cannot field, reinforce or rally a viable formation.
+
+Run `node --test tests/logistics.test.js` for the supply, command, deployment and intervention checks. The lab layout and force budgets live in `src/logistics-lab.js`. The graph and derived Momentum live in `src/logistics.js`. Army priorities and reinforcement decisions live in `src/army-command.js`. The lab advances combat at 60 Hz, checks occupation four times per simulation second and normally revisits orders once per second. Control changes trigger a fresh supply assessment and orders.
 
 ## 0.0.13b.4 — Asymmetry
 

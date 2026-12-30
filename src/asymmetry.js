@@ -2,14 +2,14 @@
 // commander or opposition without changing the ordinary soldiers' stats.
 import {station} from './cohesion.js';
 
-function line(x,officer,{south=false,ally=false}={}){
+export function line(x,officer,{south=false,ally=false,z}={}){
  const direction=south?1:-1;
- return {formation:'line',forward:{x:0,z:direction},home:{x,z:-6*direction},
+ return {formation:'line',forward:{x:0,z:direction},home:{x,z:z??-6*direction},
   objective:{x:x*.5,z:3*direction},officer:officer?4:null,standingOrders:!officer,
   leader:officer||'swordsman',ally};
 }
 
-function encounter(label,description,...lines){
+export function encounter(label,description,...lines){
  const types=[],positions=[],units={},squadrons=[];
  // Preview one example of each kit, including both colours of command.
  const display=new Map();

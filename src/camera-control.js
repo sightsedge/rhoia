@@ -11,10 +11,10 @@ function clusterTop(){return cluster.getBoundingClientRect().top;}
 function resizePan(){zone.style.setProperty('--pan-height',panBoundary(clusterTop(),innerHeight)+'px');}
 resizePan();if(typeof ResizeObserver!=='undefined')new ResizeObserver(resizePan).observe(cluster);
 window.addEventListener('resize',resizePan);
-let enabled=false,drag=null,offset={x:0,z:0},target={x:0,z:0},zoom=1,base={x:0,z:0};
+let survey=0,enabled=false,drag=null,offset={x:0,z:0},target={x:0,z:0},zoom=1,base={x:0,z:0};
 export function enablePan(value){enabled=value;if(!value)cancelPan();}
 export function cancelPan(){const d=drag;drag=null;target={x:0,z:0};if(d&&zone.hasPointerCapture(d.id))zone.releasePointerCapture(d.id);}
-export function resetCamera(){cancelPan();offset={x:0,z:0};base={x:0,z:0};zoom=1;}
+export function resetCamera(field=false){survey=field?1:0;cancelPan();offset={x:0,z:0};base={x:0,z:0};zoom=1;}
 zone.addEventListener('pointerdown',e=>{
  if(!enabled||drag||aiming||!panStartAllowed(e.clientX,e.clientY,innerWidth,clusterTop(),innerHeight)||(e.pointerType==='mouse'&&e.button!==0))return;
  e.preventDefault();drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:{...offset},halfHeight:cameraFrame({x:0,z:0,zoom},innerWidth/Math.max(1,innerHeight)).halfHeight};target={...offset};zone.setPointerCapture(e.pointerId);
@@ -29,6 +29,11 @@ window.addEventListener('blur',cancelPan);window.addEventListener('resize',cance
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelPan();});
 export function updateCamera(dt,player,combat,elapsed){
  // Captured gestures retain their purpose until release.
+ const net=combat.logistics;
+ if(net?.overview&&(drag||aiming||combat.selectedTarget||combat.action||combat.witness||
+   combat.reflex||combat.playerStagger||player.physics||Math.hypot(player.vx,player.vz)>.01))
+  net.overview=false;
+ survey=net?.overview?1:Math.max(0,survey-dt*3);
  const normal=normalCameraTarget(player);base.x=easeToward(base.x,normal.x,dt,7);base.z=easeToward(base.z,normal.z,dt,7);
  offset.x=easeToward(offset.x,target.x,dt,drag?24:11);offset.z=easeToward(offset.z,target.z,dt,drag?24:11);
  let desired=normal.zoom,shake=0;
@@ -45,5 +50,5 @@ export function updateCamera(dt,player,combat,elapsed){
  if(tracking){const p=q.phase==='result'||q.phase==='landing'?Math.min(1,q.feedback/RECOVERY_QTE.release):0,f=p*p*(3-2*p);desired=RECOVERY_QTE.zoom+(1-RECOVERY_QTE.zoom)*f;shake=0;base.x=easeToward(base.x,player.x,dt,q.phase==='ease'?5:12);base.z=easeToward(base.z,player.z,dt,q.phase==='ease'?5:12);offset.x=easeToward(offset.x,0,dt,20);offset.z=easeToward(offset.z,0,dt,20);}
  zoom=easeToward(zoom,desired,dt,combat.reflex?18:tracking?(q.phase==='ease'?4.5:8):cinematic&&!cinematic.recoveryHandoff?20:combat.witness?.phase==='activation'?15:7);
  const panBlend=combat.reflex?1:tracking||stay?0:1-.8*sample.energy,shakeTime=cinematic&&!combat.reflex?cinematic.elapsed:elapsed;
- const weight=dominanceShake(combat);return {x:base.x+offset.x*panBlend+Math.sin(shakeTime*65)*shake+weight.x,z:base.z+offset.z*panBlend+Math.cos(shakeTime*57)*shake+weight.z,zoom};
+ const weight=dominanceShake(combat);return {survey,x:base.x+offset.x*panBlend+Math.sin(shakeTime*65)*shake+weight.x,z:base.z+offset.z*panBlend+Math.cos(shakeTime*57)*shake+weight.z,zoom};
 }

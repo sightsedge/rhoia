@@ -1,5 +1,14 @@
 # RHOIA changelog
 
+## 0.0.13b.5 — Logistics
+
+- Add Logistics Laboratory to The Arena. Watch two autonomous armies from above or intervene as Almar.
+- Connect headquarters, outposts, encampments and forts. Contests suspend support and isolated positions lose reinforcement and safe withdrawal functions.
+- Require occupation by two eligible soldiers. An Exemplar can drive out defenders and deny supply. Killing an officer alone never transfers ownership.
+- Dispatch complete six-person squadrons from finite reserves. Command weighs threats, territory, available troops, officers, supply, morale and Momentum.
+- Show field strength, reserves and Momentum. Mark contested and isolated positions and report headquarters capture or army defeat.
+- Preserve the existing battlegrounds, encounters, combat timings and Arnaga costs. Add tests for network changes, recapture, reserve exhaustion, autonomous battles and player intervention.
+
 ## 0.0.13b.4 — Asymmetry
 
 - Add six Arena encounters on both battlegrounds, from a single infantry line to four opposing squadrons with two practitioners.

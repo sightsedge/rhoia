@@ -38,7 +38,7 @@ for (const { id: arena } of stages[1].items) {
           );
           assert.equal(
             world.dynamic.props.length,
-            arena === 'proving' ? PROVING_LAYOUT.length : 0,
+            arena === 'proving' && !ENCOUNTERS[encounter].logistics ? PROVING_LAYOUT.length : 0,
           );
           assert.equal(world.dynamic.broken, 0);
           world.dynamic.broken = 1;

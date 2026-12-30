@@ -57,18 +57,22 @@ export function freePlay({ show, launch, preview }) {
   function review() {
     show('review', () => {
       const cards = stages.map((stage, i) => {
-        const item = choice(stage, config);
+        const fixedField = stage.key === 'arena' && config.encounter === 'logistics';
+        const item = fixedField
+          ? { label: 'Test Field', description: 'Flat ground · 8 strongholds' }
+          : choice(stage, config);
         const button = document.createElement('button');
         for (const [tag, text] of [
           ['span', stage.name],
           ['strong', item.label],
           ['p', item.description],
-          ['span', 'Edit'],
+          ['span', fixedField ? 'Linked to encounter' : 'Edit'],
         ]) {
           const el = document.createElement(tag);
           el.textContent = text;
           button.append(el);
         }
+        button.disabled = fixedField;
         button.onclick = () => {
           cue('confirm');
           open(i, true);

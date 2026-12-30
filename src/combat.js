@@ -1,3 +1,5 @@
+import {createNetwork} from './logistics.js';
+import {updateArmies} from './army-command.js';
 import {deploy,updateSquadrons} from './cohesion.js';
 import {drawEquipment,EQUIPMENT} from './infantry-visuals.js';
 import {traceShot} from './weapon-contact.js';
@@ -52,12 +54,17 @@ function spawnEncounter(){
   return createCombatant(type,i,x,z,lineup.units?.[i]);
  });
  combat.squadrons=deploy(lineup,combat.enemies);
+ combat.logistics=lineup.logistics?createNetwork(lineup.logistics,combat.enemies):null;
  combat.hostileCount=combat.enemies.filter(hostileToPlayer).length;
  combat.grace=1.8;
 }
 export function resetCombat(encounter='baseline',arena=encounter){
  player.staggerUntil=0;player.poisePending=false;player.baRadius=ALMAR_BA_RADIUS;player.manifestationHand=null;player.physics=null;player.rigPose=null;player.attackLock=0;player.recoil=null;player.pendingDischarge=null;
- Object.assign(combat,{reaction:null,encounter:Object.hasOwn(ENCOUNTERS,encounter)?encounter:'baseline',v:newVitals(100),cooldowns:Object.fromEntries(Object.keys(PLAYER_SKILLS).map(k=>[k,0])),action:null,witness:null,witnessEnd:null,baRecovery:null,attackHeld:false,fan:null,enemies:[],javelins:[],stayImpact:null,manifestationFade:null,effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,playerStagger:0,combo:0,comboTimer:0,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,recovery:null,reflexTrail:null,hpReveal:0,tracers:[],observations:[],eventId:0,friendlyFire:INSTINCT.friendlyFire});Object.assign(combat,{selectedTarget:null,clock:0,riposte:null,riposteUntil:0,buffer:null,contacts:[]});combat.arena=arena==='proving'?'proving':'baseline';resetProps(combat.arena);spawnEncounter();
+ Object.assign(combat,{reaction:null,encounter:Object.hasOwn(ENCOUNTERS,encounter)?encounter:'baseline',v:newVitals(100),cooldowns:Object.fromEntries(Object.keys(PLAYER_SKILLS).map(k=>[k,0])),action:null,witness:null,witnessEnd:null,baRecovery:null,attackHeld:false,fan:null,enemies:[],javelins:[],stayImpact:null,manifestationFade:null,effects:[],texts:[],kills:0,cleared:false,discharges:[],speech:null,speechSeq:0,voiceDelay:0,flash:0,refocusInterrupt:0,playerStagger:0,combo:0,comboTimer:0,swordImpact:null,dischargeCinema:null,dischargeAudio:null,hitstop:0,message:'',messageTime:0,grace:2,reflex:null,recovery:null,reflexTrail:null,hpReveal:0,tracers:[],observations:[],eventId:0,friendlyFire:INSTINCT.friendlyFire});Object.assign(combat,{selectedTarget:null,clock:0,riposte:null,riposteUntil:0,buffer:null,contacts:[]});combat.arena=arena==='proving'?'proving':'baseline';
+ const field=ENCOUNTERS[combat.encounter].logistics;
+ resetProps(combat.arena,field);
+ if(field)Object.assign(player,field.start,{vx:0,vz:0,yaw:0});
+ spawnEncounter();
 }
 function message(s){combat.message=s;combat.messageTime=1.7;}
 function clear(x,z,tx,tz){const dx=tx-x,dz=tz-z,d=Math.hypot(dx,dz),n=Math.ceil(d/.2);for(let i=1;i<n;i++)if(!valid(x+dx*i/n,z+dz*i/n,.03))return false;return true;}
@@ -814,6 +821,10 @@ function followPlan(e,dt,target,scene){
  beginStrike(e,target,e.v?committedPractitionerAttack(e,attack):attack);
 }
 function updateEnemies(dt,slowOnly=false){
+ if(combat.logistics&&!slowOnly){
+  updateArmies(combat,player,createCombatant,valid);
+  if(combat.logistics.result)return;
+ }
  grid.rebuild(combat.enemies,player);
  const scene={player,witness:!!combat.witness,events:combat.observations,time:combat.clock,
   exposed:!!(combat.playerStagger>0||player.physics||combat.action?.id==='focus'||combat.baRecovery),
@@ -968,7 +979,20 @@ function tickProps(dt){
 }
 // Slice strike boundaries, preserving fractional time across a chain.
 export function updateCombat(dt,input={x:0,y:0}){
+ const field=combat.logistics;
+ if(!field||combat.v.dead)return advanceCombat(dt,input);
+ // Both armies share one clock across refresh rates. Within each step
+ // advanceCombat still splits on the exact strike and reload boundaries.
+ field.remainder+=dt;
+ while(field.remainder+1e-9>=field.rules.step&&!field.result&&!combat.v.dead){
+  field.remainder-=field.rules.step;
+  advanceCombat(field.rules.step,input);
+ }
+ if(combat.v.dead||field.result)field.remainder=0;
+}
+function advanceCombat(dt,input){
  do{
+  if(combat.logistics?.result)return;
   const a=combat.action;
   const ticking=!combat.v.dead&&!combat.reflex&&(combat.hitstop<=0||combat.witness);
   let remaining=ticking&&a?.id==='attack'?(a.hit?a.duration:a.windup)-a.t:Infinity;
@@ -1078,7 +1102,7 @@ function updateCombatStep(dt,input){
  combat.messageTime=Math.max(0,combat.messageTime-dt);
  combat.voiceDelay=Math.max(0,combat.voiceDelay-dt);combat.flash=Math.max(0,combat.flash-dt);combat.refocusInterrupt=Math.max(0,combat.refocusInterrupt-dt);
  tickPresentation(dt);
- if(combat.witness){tickWitness(dt,input);if(combat.grace>0)combat.grace=Math.max(0,combat.grace-dt);else updateEnemies(dt);tickProps(dt);flushPending();if(!combat.cleared&&combat.enemies.every(e=>e.hp<=0||!hostileToPlayer(e))){combat.cleared=true;message('ENCOUNTER CLEARED');}return;}
+ if(combat.witness){tickWitness(dt,input);if(combat.grace>0)combat.grace=Math.max(0,combat.grace-dt);else updateEnemies(dt);tickProps(dt);flushPending();if(!combat.logistics&&!combat.cleared&&combat.enemies.every(e=>e.hp<=0||!hostileToPlayer(e))){combat.cleared=true;message('ENCOUNTER CLEARED');}return;}
  const a=combat.action;
  if(combat.recovery||physicsBusy(player)||combat.playerStagger>0||locked(player)&&a?.id!=='reflex'){
   if(a||combat.baRecovery){combat.action=null;resetCombo();}
@@ -1133,7 +1157,7 @@ function updateCombatStep(dt,input){
  if(combat.action?.id!=='focus')tickVitals(combat.v,dt);
  if(combat.grace>0)combat.grace=Math.max(0,combat.grace-dt);else if(!enemiesUpdated)updateEnemies(dt);
  tickProps(dt);flushPending();syncTarget();
- if(!combat.cleared&&combat.enemies.every(e=>e.hp<=0||!hostileToPlayer(e))){combat.cleared=true;message('ENCOUNTER CLEARED');}
+ if(!combat.logistics&&!combat.cleared&&combat.enemies.every(e=>e.hp<=0||!hostileToPlayer(e))){combat.cleared=true;message('ENCOUNTER CLEARED');}
 }
 function drawArchetype(r,e){
  const profile=enemyType(e),practitioner=!!e.v,heavy=profile.classification===CLASS.officer,scale=heavy?1.30:practitioner?1.10:.92,stride=Math.sin(e.walkPhase)*e.walkBlend,bob=Math.abs(stride)*.045,wind=e.mode==='windup'?Math.max(0,Math.min(1,1-e.timer/enemyAttack(e).windup)):0,follow=e.mode==='recovery'?e.timer/profile.recovery:0;

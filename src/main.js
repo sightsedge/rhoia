@@ -1,3 +1,4 @@
+import {drawField} from './logistics-field.js';
 import { arenaPreviews, menuScene } from './frontend/preview.js';
 import {withDeadline} from './frontend/loading.js';
 import {identity} from './frontend/identity.js';
@@ -32,14 +33,18 @@ const portrait=matchMedia('(orientation: portrait)');
 let previousMode='',startingEncounter=false,inMenu=true,menuDirty=true,pauseDirty=false;
 function suspended(){return inMenu||startingEncounter||paused||portrait.matches||document.hidden;}
 function syncControls(){
- const blocked=suspended(),q=!!combat.reflex,mode=blocked?'paused':q?'reflex':combat.v.dead?'dead':combat.recovery?'recovery':ready?'play':'loading';
+ const blocked=suspended()||!!combat.logistics?.result,q=!!combat.reflex,mode=blocked?'paused':q?'reflex':combat.v.dead?'dead':combat.recovery?'recovery':ready?'play':'loading';
  if(mode!==previousMode){previousMode=mode;enableMovement(movementTrackingAllowed(mode));enableSkills(mode==='play');enableTargetTaps(mode==='play');enablePan(mode==='play'||mode==='dead');if(blocked)stopVoice();}
  document.body.classList.toggle('reflexActive',q&&!blocked);updateReflexUI(!blocked&&ready);updateRecoveryUI(!blocked&&ready);
 }
 function orientationChanged(){last=0;menuDirty=true;pauseDirty=paused;syncControls();}
 portrait.addEventListener?.('change',orientationChanged);window.addEventListener('resize',orientationChanged);document.addEventListener('visibilitychange',orientationChanged);
 let encounter='baseline', arena='baseline';
-function reset(){stopVoice();lastSpeech=null;lastImpact=null;lastDischarge=null;lastSweep=null;lastDominance=null;lastWitness=null;keys.clear();resetAnchor();cancelAim();Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0});resetCamera();Object.assign(cam,{x:0,z:0,zoom:1});resetCombat(encounter,arena);debug.reset(encounter,arena);elapsed=0;if(paused)frontend.close();paused=false;resetClock();previousMode='';syncControls();updateHUD();}
+function reset(){stopVoice();lastSpeech=null;lastImpact=null;lastDischarge=null;lastSweep=null;lastDominance=null;lastWitness=null;keys.clear();resetAnchor();cancelAim();Object.assign(player,{x:0,z:0,yaw:0,vx:0,vz:0,phase:0,distance:0});resetCombat(encounter,arena);
+ resetCamera(!!combat.logistics);
+ Object.assign(cam,{x:player.x,z:player.z,zoom:1,survey:combat.logistics?1:0});
+ $('#missionBox').hidden=!!combat.logistics;
+ debug.reset(encounter,arena);elapsed=0;if(paused)frontend.close();paused=false;resetClock();previousMode='';syncControls();updateHUD();}
 function updateHUD(){
  const witness=combat.witness,collapse=witnessCollapseProgress(combat),preShatter=!!combat.witnessEnd&&collapse===0&&!combat.v.dead,ornate=!!witness||preShatter,remaining=witness?.remaining??0;
  $('#witnessVignette').style.opacity=String(witnessVignette(combat));
@@ -107,7 +112,7 @@ function playerPresentation(){
   moveInput:Math.hypot(input.x,input.y)>.015,clock:combat.clock
  };
 }
-function render(){renderer.begin(cam);drawWorld(renderer,elapsed,empty,false);drawEnemies(renderer,elapsed);drawAlmar(renderer,elapsed,playerPose(),playerPresentation());if(renderer.effects)renderer.effects.collect(sink=>drawWorldEffects(sink,elapsed));renderer.end?.();if(ready&&renderer.characterStatus)setRenderer('BABYLON '+BABYLON_VERSION+' · '+renderer.characterStatus(player));drawOverlay(cam,!!renderer.software,elapsed,a=>renderer.characterHeight?.(a),!!renderer.effects);}
+function render(){renderer.begin(cam);if(combat.logistics)drawField(renderer,combat.logistics);else drawWorld(renderer,elapsed,empty,false);drawEnemies(renderer,elapsed);drawAlmar(renderer,elapsed,playerPose(),playerPresentation());if(renderer.effects)renderer.effects.collect(sink=>drawWorldEffects(sink,elapsed));renderer.end?.();if(ready&&renderer.characterStatus)setRenderer('BABYLON '+BABYLON_VERSION+' · '+renderer.characterStatus(player));drawOverlay(cam,!!renderer.software,elapsed,a=>renderer.characterHeight?.(a),!!renderer.effects);}
 function frame(ms){
  if(startingEncounter){requestAnimationFrame(frame);return;}
  const raw=last?(ms-last)/1000:0,dt=Math.min(.05,raw);last=ms;
@@ -124,7 +129,7 @@ function frame(ms){
   }
   requestAnimationFrame(frame);return;
  }
- if(!suspended()){
+ if(!suspended()&&!combat.logistics?.result){
   tickRecoveryQTE(Math.max(0,raw));
   const wasReflex=!!combat.reflex,cinema=combat.dischargeCinema,simDt=combat.witness?dt:dt*recoveryScale(combat.recovery,simulationScale(cinema,wasReflex,REFLEX.slow));elapsed+=simDt;updateCombat(simDt,readInput());
   if(cinema&&combat.dischargeCinema===cinema&&!wasReflex&&!combat.reflex)combat.dischargeCinema=advanceCinema(cinema,raw);
